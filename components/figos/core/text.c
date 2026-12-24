@@ -1,5 +1,6 @@
 #include "fig_os.h"
 #include "text.h"
+#include "glyphs.h"
 #include "esp_timer.h"
 
 #include <math.h>
@@ -39,10 +40,16 @@ typedef struct {
     int ascent, descent, upem;        // font units (descent positive)
     int cap;                          // cap height: the top of 'H' (font units)
     uint32_t ckrn;                    // offset of the class-kerning table in the font data, 0 if none
+#if !GFX_BANDS
     uint16_t lgi[256];                // glyph index of each Latin-1 codepoint (0xFFFF: not looked up yet)
+#endif
 } font_t;
 
+#if GFX_BANDS
+static font_t *fontp[TF_COUNT];       // each opened when it's first used (180 bytes of internal RAM)
+#else
 static font_t *fonts;                 // TF_COUNT of them, in PSRAM
+#endif
 static uint8_t *gamma_lut;            // 256 entries, in PSRAM
 static uint8_t *scratch;              // the rasteriser's arena
 static size_t scratch_used;
@@ -69,6 +76,48 @@ static bool layers_init(void);
 
 static bool ready;
 
+static bool font_load(font_t *f, int i)
+{
+    const uint8_t *d = text_fonts[i].data;
+    f->ok = stbtt_InitFont(&f->info, d, stbtt_GetFontOffsetForIndex(d, 0)) != 0;
+    if (!f->ok) { ESP_LOGE(TAG, "font %s didn't load", text_fonts[i].name); return false; }
+    int a, de, g;
+    stbtt_GetFontVMetrics(&f->info, &a, &de, &g);
+    f->ascent = a; f->descent = -de;
+    int bx0, by0, bx1, by1;
+    f->cap = stbtt_GetCodepointBox(&f->info, 'H', &bx0, &by0, &bx1, &by1) ? by1 : a * 7 / 10;
+    f->upem = ttUSHORT(f->info.data + f->info.head + 18);
+    f->ckrn = stbtt__find_table(f->info.data, f->info.fontstart, "CKRN");
+    if (f->ckrn && ttUSHORT(f->info.data + f->ckrn) != 1) f->ckrn = 0;
+#if !GFX_BANDS
+    memset(f->lgi, 0xFF, sizeof f->lgi);
+#endif
+    return true;
+}
+
+#if GFX_BANDS
+static font_t *font_of(int id)
+{
+    if ((unsigned)id >= TF_COUNT) return NULL;
+    if (!fontp[id]) {
+        font_t *f = heap_caps_calloc(1, sizeof *f, MALLOC_CAP_8BIT);
+        if (!f) return NULL;
+        font_load(f, id);
+        fontp[id] = f;
+    }
+    return fontp[id]->ok ? fontp[id] : NULL;
+}
+static void init(void)
+{
+    if (ready) return;
+    ready = true;
+    gamma_lut = heap_caps_malloc(256, MALLOC_CAP_8BIT);
+    if (!gamma_lut) { ESP_LOGE(TAG, "no memory for the fonts"); return; }
+    for (int i = 0; i < 256; i++) gamma_lut[i] = (uint8_t)lroundf(255.0f * powf(i / 255.0f, 1.0f / TEXT_GAMMA));
+    glyphs_init();
+    layers_init();
+}
+#else
 static void init(void)
 {
     if (ready) return;
@@ -77,34 +126,23 @@ static void init(void)
     scratch = heap_caps_malloc(SCRATCH_BYTES, PSRAM);
     gamma_lut = heap_caps_malloc(256, PSRAM);
     if (!fonts || !scratch || !gamma_lut) { ESP_LOGE(TAG, "no memory for the fonts"); return; }
-    for (int i = 0; i < TF_COUNT; i++) {
-        font_t *f = &fonts[i];
-        const uint8_t *d = text_fonts[i].data;
-        f->ok = stbtt_InitFont(&f->info, d, stbtt_GetFontOffsetForIndex(d, 0)) != 0;
-        if (!f->ok) { ESP_LOGE(TAG, "font %s didn't load", text_fonts[i].name); continue; }
-        int a, de, g;
-        stbtt_GetFontVMetrics(&f->info, &a, &de, &g);
-        f->ascent = a; f->descent = -de;
-        int bx0, by0, bx1, by1;
-        f->cap = stbtt_GetCodepointBox(&f->info, 'H', &bx0, &by0, &bx1, &by1) ? by1 : a * 7 / 10;
-        f->upem = ttUSHORT(f->info.data + f->info.head + 18);
-        f->ckrn = stbtt__find_table(f->info.data, f->info.fontstart, "CKRN");
-        if (f->ckrn && ttUSHORT(f->info.data + f->ckrn) != 1) f->ckrn = 0;
-        memset(f->lgi, 0xFF, sizeof f->lgi);
-    }
+    for (int i = 0; i < TF_COUNT; i++) font_load(&fonts[i], i);
     for (int i = 0; i < 256; i++) gamma_lut[i] = (uint8_t)lroundf(255.0f * powf(i / 255.0f, 1.0f / TEXT_GAMMA));
     glyphs_init();
     layers_init();
 }
 
 static inline font_t *font_of(int id) { return (unsigned)id < TF_COUNT && fonts && fonts[id].ok ? &fonts[id] : NULL; }
+#endif
 
 static int glyph_index(font_t *f, uint32_t cp)
 {
+#if !GFX_BANDS
     if (cp < 256) {
         if (f->lgi[cp] == 0xFFFF) f->lgi[cp] = (uint16_t)stbtt_FindGlyphIndex(&f->info, (int)cp);
         return f->lgi[cp];
     }
+#endif
     return stbtt_FindGlyphIndex(&f->info, (int)cp);
 }
 
@@ -146,6 +184,59 @@ static const char *utf8_next(const char *s, const char *end, uint32_t *cp)
 
 static inline const char *end_of(const char *s, int n) { return n < 0 ? s + strlen(s) : s + strnlen(s, (size_t)n); }
 
+volatile int64_t text_raster_us; volatile int text_raster_n;   // rasterising glyphs (gfx logs slow frames with it)
+
+#if GFX_BANDS
+// ----- glyphs: kept in flash (glyphs.h) -----
+
+static void glyphs_init(void)
+{
+    uint32_t id = 2166136261u;                     // which fonts these are: each one's checksum
+    for (int i = 0; i < TF_COUNT; i++) {
+        const uint8_t *d = text_fonts[i].data;
+        id = dl_hash(id, d + stbtt__find_table((uint8_t *)(uintptr_t)d, stbtt_GetFontOffsetForIndex(d, 0), "head") + 8, 4);
+    }
+    glyphs_open(id);
+}
+
+/// A glyph at this size (¼ px) and quarter-pixel position: from the store, or rasterised into it. 0: nothing to draw.
+#define STRIP 4096
+static gref_t glyph_ref(int fid, int gi, int q, int phase)
+{
+    const uint64_t key = GKEY(fid, q, phase, gi);
+    gref_t r = glyphs_find(key);
+    if (r != GREF_NONE) return r;
+    font_t *f = font_of(fid);
+    if (!f || !gamma_lut) return 0;
+    float sc = em_scale(f, q), sx = phase / 4.0f;
+    int x0, y0, x1, y1;
+    stbtt_GetGlyphBitmapBoxSubpixel(&f->info, gi, sc, sc, sx, 0, &x0, &y0, &x1, &y1);
+    int w = x1 - x0, h = y1 - y0;
+    if (w <= 0 || h <= 0) w = h = 0;
+    if (!glyphs_new(key, w, h, x0, y0)) return 0;
+    if (w && w <= GLYPH_MAX_W) {
+        // drawn a strip at a time: a numeral of the face whole would take 15 KB
+        const int rows = h * w <= STRIP ? h : STRIP / w;
+        uint8_t *bm = heap_caps_malloc((size_t)w * rows, MALLOC_CAP_8BIT);
+        stbtt_vertex *v = NULL;
+        int nv = bm ? stbtt_GetGlyphShape(&f->info, gi, &v) : 0;
+        int64_t t0 = esp_timer_get_time();
+        for (int y = 0; bm && y < h; y += rows) {
+            stbtt__bitmap b = { w, h - y < rows ? h - y : rows, w, bm };
+            memset(bm, 0, (size_t)w * rows);
+            const int down = y && y0 + y == 0;     // (stb takes a bitmap at row 0 for a whole glyph: this strip isn't one)
+            stbtt_Rasterize(&b, 0.35f, v, nv, sc, sc, sx, down, x0, y0 + y + down, 1, f->info.userdata);
+            for (int i = 0; i < w * b.h; i++) bm[i] = gamma_lut[bm[i]];
+            glyphs_rows(bm, b.h);
+        }
+        if (v) stbtt_FreeShape(&f->info, v);
+        heap_caps_free(bm);
+        text_raster_us += esp_timer_get_time() - t0; text_raster_n++;
+    }
+    r = glyphs_done();
+    return r == GREF_NONE ? 0 : r;
+}
+#else
 // ----- glyph cache: open addressing, bitmaps in a two-half arena -----
 //
 // A glyph's bitmap goes into the newer half of the arena. When that half is full, the older half's glyphs are
@@ -173,7 +264,6 @@ static uint8_t *arena[2];
 static size_t arena_used;             // in the newer half
 static int newer, gcount;
 static text_stats_t st_counts;
-volatile int64_t text_raster_us; volatile int text_raster_n;   // rasterising glyphs (gfx logs slow frames with it)
 
 static void glyphs_init(void)
 {
@@ -283,6 +373,7 @@ static const gslot_t *glyph(int fid, int gi, int q, int phase)
     *s = (gslot_t){ key, bm, (int16_t)w, (int16_t)h, (int16_t)x0, (int16_t)y0, (uint8_t)half };
     return s;
 }
+#endif
 
 // ----- runs: a line's glyphs, one after another -----
 
@@ -349,6 +440,21 @@ static inline void snap(float x, int *ix, int *phase)
 // drawing straight into the frame
 typedef struct { float x; int y; uint32_t c; int a; } draw_ctx;
 
+#if GFX_BANDS
+static gpos_t held[48];                // the glyphs of the run being drawn (recorded together)
+static int nheld;
+static void flush(const draw_ctx *d) { if (nheld) glyphs_draw(held, nheld, 0, 0, d->c, d->a, NULL); nheld = 0; }
+static void place_frame(void *vctx, const placed_t *p, int q)
+{
+    draw_ctx *d = vctx;
+    int ix, ph;
+    snap(d->x + p->x, &ix, &ph);
+    gref_t r = glyph_ref(p->fid, p->gi, q, ph);
+    if (!r) return;
+    if (nheld == 48) flush(d);
+    held[nheld++] = (gpos_t){ r, (int16_t)ix, (int16_t)d->y };
+}
+#else
 static void place_frame(void *vctx, const placed_t *p, int q)
 {
     draw_ctx *d = vctx;
@@ -360,6 +466,8 @@ static void place_frame(void *vctx, const placed_t *p, int q)
     gfx_touch(gx, gy, gx + g->w, gy + g->h);
     for (int j = 0; j < g->h; j++) gfx_cov_row(gx, gy + j, g->bm + j * g->w, g->w, d->c, d->a);
 }
+static inline void flush(const draw_ctx *d) { }
+#endif
 
 float fig_text_draw_n(const fig_text_style_t *st, float x, float y, const char *s, int n, fig_color_t c, float a)
 {
@@ -375,10 +483,14 @@ float fig_text_draw_n(const fig_text_style_t *st, float x, float y, const char *
     {   // reference px → the panel: the style and the pen at its scale, rasterised there (the width given back in reference px)
         fig_text_style_t ps = fig_text_scaled(st, FIG_REF_K);
         d.x = gfx_px(x); d.y = (int)floorf(gfx_px(y) + 0.5f);
-        return run(&ps, s, n, place_frame, &d) / FIG_REF_K;
+        float w = run(&ps, s, n, place_frame, &d) / FIG_REF_K;
+        flush(&d);
+        return w;
     }
 #endif
-    return run(st, s, n, place_frame, &d);
+    float w = run(st, s, n, place_frame, &d);
+    flush(&d);
+    return w;
 }
 
 float fig_text_draw(const fig_text_style_t *st, float x, float y, const char *s, fig_color_t c, float a)
@@ -533,6 +645,220 @@ bool fig_text_span_circle(void *ctx, int line, float top, float bottom, float *x
     return true;
 }
 
+#if GFX_BANDS
+// ----- layers: a laid-out string and where each of its glyphs goes on the panel (their bitmaps are in the store) -----
+
+typedef struct {
+    fig_text_layer_t pub;             // (.cov NULL: nothing outside this file reads it)
+    uint32_t hash, tick;
+    float size, line, tracking, wrap_w;
+    char *str;                        // the string, then the glyphs, in one block (NULL: free)
+    gpos_t *g;                        // panel px from the layer's top left
+    int16_t box[4];                   // what they cover
+    int16_t ng, max_lines;
+    uint16_t bytes;
+    uint8_t font, align;
+} layer_t;
+
+#define LAYERS 80
+#undef TEXT_LAYER_BUDGET
+#define TEXT_LAYER_BUDGET (14 * 1024 * (sizeof(void *) / 4))
+static layer_t *layers;
+static size_t layer_bytes;
+static uint32_t layer_tick;
+static int layer_misses;
+
+static bool layers_init(void)
+{
+    layers = heap_caps_calloc(LAYERS, sizeof(layer_t), MALLOC_CAP_8BIT);
+    return layers != NULL;
+}
+static void layer_free(layer_t *l)
+{
+    if (!l->str) return;
+    heap_caps_free(l->str);
+    layer_bytes -= l->bytes;
+    memset(l, 0, sizeof *l);
+}
+
+typedef struct { float x; int y, n, cap; gpos_t *g; } layer_ctx;
+static void place_layer(void *vctx, const placed_t *p, int q)
+{
+    layer_ctx *d = vctx;
+    int ix, ph;
+    snap(d->x + p->x, &ix, &ph);
+    gref_t r = glyph_ref(p->fid, p->gi, q, ph);
+    if (r && d->n < d->cap) d->g[d->n++] = (gpos_t){ r, (int16_t)ix, (int16_t)d->y };
+}
+
+const fig_text_layer_t *fig_text_layer(const fig_text_style_t *st, const char *s, float wrap_w, int max_lines, fig_text_align_t align)
+{
+    init();
+    if (!layers || !s) return NULL;
+    if (wrap_w <= 0) max_lines = 1;
+    if (max_lines <= 0 || max_lines > 16) max_lines = 16;
+    size_t slen = strlen(s);
+    struct { uint8_t font, align; int16_t max_lines; float size, line, tracking, wrap_w; } k = {
+        st->font, (uint8_t)align, (int16_t)max_lines, st->size, st->line, st->tracking, wrap_w };
+    uint32_t h = dl_hash(dl_hash(2166136261u, &k, sizeof k), s, slen);
+    layer_t *slot = NULL;
+    for (int i = 0; i < LAYERS; i++) {
+        layer_t *l = &layers[i];
+        if (!l->str) { if (!slot) slot = l; continue; }
+        if (l->hash == h && l->font == k.font && l->align == k.align && l->max_lines == k.max_lines && l->size == k.size &&
+            l->line == k.line && l->tracking == k.tracking && l->wrap_w == k.wrap_w && strcmp(l->str, s) == 0) {
+            l->tick = ++layer_tick;
+            return &l->pub;
+        }
+    }
+    layer_misses++;
+
+    fig_text_line_t *lines = heap_caps_malloc(16 * sizeof *lines, MALLOC_CAP_8BIT);
+    if (!lines) return NULL;
+    int n, chars = 0;
+    float box_w;
+    if (wrap_w > 0) {
+        fig_text_box_t box = { 0, wrap_w, NULL, NULL, max_lines };
+        n = fig_text_wrap(st, s, 0, &box, lines, 16);
+        box_w = wrap_w;
+    } else {
+        lines[0] = (fig_text_line_t){ s, (int)slen, run(st, s, (int)slen, NULL, NULL), 0, 0, false };
+        lines[0].x1 = lines[0].width;
+        n = 1;
+        box_w = lines[0].width;
+    }
+    for (int i = 0; i < n; i++) chars += lines[i].n + lines[i].ellipsis;        // (bytes: no fewer than its glyphs)
+    size_t at = (slen + 1 + 7) & ~(size_t)7, bytes = at + (size_t)chars * sizeof(gpos_t);
+    if (bytes > TEXT_LAYER_BUDGET) { heap_caps_free(lines); return NULL; }
+    while (layer_bytes + bytes > TEXT_LAYER_BUDGET || !slot) {                  // room: the least recently used go
+        layer_t *old = NULL;
+        for (int i = 0; i < LAYERS; i++) if (layers[i].str && (!old || layers[i].tick < old->tick)) old = &layers[i];
+        if (!old) break;
+        layer_free(old);
+        if (!slot) slot = old;
+    }
+    char *blk = slot ? heap_caps_malloc(bytes, MALLOC_CAP_8BIT) : NULL;
+    if (!blk) { heap_caps_free(lines); return NULL; }
+    memcpy(blk, s, slen + 1);
+    fig_text_style_t rs = fig_text_scaled(st, FIG_REF_K);                        // laid out in st's px, placed in the panel's
+    layer_ctx d = { 0, 0, 0, chars, (gpos_t *)(void *)(blk + at) };
+    float base = fig_text_baseline(st);
+    for (int i = 0; i < n; i++) {
+        d.x = align_x(&lines[i], align) * FIG_REF_K; d.y = (int)floorf((i * st->line + base) * FIG_REF_K + 0.5f);
+        float w = run(&rs, lines[i].s, lines[i].n, place_layer, &d);
+        if (lines[i].ellipsis) { d.x += w; run(&rs, ELLIPSIS, -1, place_layer, &d); }
+    }
+    int b[4] = { 1 << 14, 1 << 14, -(1 << 14), -(1 << 14) };
+    for (int i = 0; i < d.n; i++) {
+        const ghdr_t *g = glyphs_at(d.g[i].g);
+        int x = d.g[i].x + g->ox, y = d.g[i].y + g->oy;
+        if (x < b[0]) b[0] = x;
+        if (y < b[1]) b[1] = y;
+        if (x + g->w > b[2]) b[2] = x + g->w;
+        if (y + g->h > b[3]) b[3] = y + g->h;
+    }
+    if (!d.n) b[0] = b[1] = b[2] = b[3] = 0;
+    *slot = (layer_t){ { 0, 0, 0, 0, box_w, n * st->line, (int16_t)n, n > 0 && lines[n - 1].ellipsis, NULL }, h, ++layer_tick,
+                       k.size, k.line, k.tracking, k.wrap_w, blk, d.g, { (int16_t)b[0], (int16_t)b[1], (int16_t)b[2], (int16_t)b[3] },
+                       (int16_t)d.n, k.max_lines, (uint16_t)bytes, k.font, k.align };
+    slot->pub.ox = (int16_t)floorf(b[0] / FIG_REF_K); slot->pub.oy = (int16_t)floorf(b[1] / FIG_REF_K);
+    slot->pub.w = (int16_t)(ceilf(b[2] / FIG_REF_K) - slot->pub.ox); slot->pub.h = (int16_t)(ceilf(b[3] / FIG_REF_K) - slot->pub.oy);
+    layer_bytes += bytes;
+    heap_caps_free(lines);
+    return &slot->pub;
+}
+
+#ifdef HOST
+/// A layer's coverage in reference px (w × h of its public part), for the harness's checks of what text covers.
+const uint8_t *text__layer_cov(const fig_text_layer_t *l)
+{
+    extern void glyphs_pixels(gref_t r, uint8_t *o);
+    static uint8_t *cov; static size_t cap;
+    const layer_t *L = (const layer_t *)(const void *)l;
+    size_t n = (size_t)(l->w > 0 ? l->w : 0) * (l->h > 0 ? l->h : 0);
+    if (n > cap) { free(cov); cov = malloc(n); cap = cov ? n : 0; }
+    if (!cov || !n) return NULL;
+    memset(cov, 0, n);
+    for (int i = 0; i < L->ng; i++) {
+        const ghdr_t *g = glyphs_at(L->g[i].g);
+        uint8_t *px = malloc((size_t)g->w * g->h);
+        if (!px) continue;
+        glyphs_pixels(L->g[i].g, px);
+        for (int y = 0; y < g->h; y++) for (int x = 0; x < g->w; x++) {
+            int X = (int)floorf((L->g[i].x + g->ox + x + 0.5f) / FIG_REF_K) - l->ox, Y = (int)floorf((L->g[i].y + g->oy + y + 0.5f) / FIG_REF_K) - l->oy;
+            if (X < 0 || Y < 0 || X >= l->w || Y >= l->h) continue;
+            uint8_t *o = &cov[Y * l->w + X], v = px[y * g->w + x];
+            if (v > *o) *o = v;
+        }
+        free(px);
+    }
+    return cov;
+}
+#endif
+
+void fig_text_layer_draw(const fig_text_layer_t *l, float x, float y, fig_color_t c, float a)
+{
+    if (!l || l->w <= 0 || l->h <= 0) return;
+    const layer_t *L = (const layer_t *)(const void *)l;
+    glyphs_draw(L->g, L->ng, (int)floorf(gfx_px(x) + 0.5f), (int)floorf(gfx_px(y) + 0.5f), rgb8(c), alpha256(a), L->box);
+}
+
+void fig_text_layer_draw_scaled(const fig_text_layer_t *l, float x, float y, float k, fig_color_t c, float a)
+{
+    if (!l || l->w <= 0 || l->h <= 0 || !(k > 0.01f)) return;
+    if (fabsf(k - 1) < 1e-4f) { fig_text_layer_draw(l, x, y, c, a); return; }
+    const layer_t *L = (const layer_t *)(const void *)l;
+    glyphs_draw_scaled(L->g, L->ng, gfx_px(x), gfx_px(y), k, rgb8(c), alpha256(a), L->box);
+}
+
+// ----- curved text's glyphs (ui/curved_text.c) -----
+
+/// The size a font is kept at for drawing it at px (panel px): its type role's nearest; px itself when it has none.
+float text__rest_px(int font, float px)
+{
+    static const fig_text_style_t *const ROLES[] = { &FIG_TYPE_ARC_LARGE, &FIG_TYPE_ARC_MEDIUM, &FIG_TYPE_ARC_SMALL, &FIG_TYPE_TITLE_LARGE,
+        &FIG_TYPE_TITLE_MEDIUM, &FIG_TYPE_TITLE_SMALL, &FIG_TYPE_LABEL_LARGE, &FIG_TYPE_LABEL_MEDIUM, &FIG_TYPE_LABEL_SMALL, &FIG_TYPE_BODY_LARGE,
+        &FIG_TYPE_BODY_MEDIUM, &FIG_TYPE_BODY_SMALL, &FIG_TYPE_BODY_EXTRA_SMALL, &FIG_TYPE_BODY_SMALL_PROMINENT, &FIG_TYPE_BODY_MEDIUM_PROMINENT };
+    float best = px, bd = 1e9f;
+    for (size_t i = 0; i < sizeof ROLES / sizeof *ROLES; i++) {
+        if (ROLES[i]->font != font) continue;
+        float p = ROLES[i]->size * FIG_REF_K, d = fabsf(p - px);
+        if (d < bd) { bd = d; best = p; }
+    }
+    return best;
+}
+/// The font as stb_truetype knows it (curved text lays its own glyphs out).
+const void *text__font(int font) { init(); font_t *f = font_of(font); return f ? &f->info : NULL; }
+uint32_t text__glyph(int font, uint32_t cp, float px, int phase)
+{
+    init();
+    font_t *f = font_of(font);
+    if (!f) return 0;
+    int gi = glyph_index(f, cp);
+    return glyph_ref(font, gi, size_q(px), phase);
+}
+
+// ----- housekeeping -----
+
+void text_flush(void) { for (int i = 0; layers && i < LAYERS; i++) layer_free(&layers[i]); }
+/// Before a frame is recorded: a store that filled up starts again, and the layers' glyphs with it.
+void text__frame(void)
+{
+    if (!glyphs_frame()) return;
+    text_flush();
+    gfx_invalidate();
+}
+void text_stats(text_stats_t *out)
+{
+    memset(out, 0, sizeof *out);
+    int bytes;
+    glyphs_stats(&out->glyphs, &bytes, &out->glyph_misses);
+    out->glyph_arena_used = (size_t)bytes;
+    for (int i = 0; layers && i < LAYERS; i++) out->layers += layers[i].str != NULL;
+    out->layer_misses = layer_misses;
+    out->layer_bytes = layer_bytes;
+}
+#else
 // ----- layers -----
 
 typedef struct {
@@ -906,6 +1232,7 @@ void text_flush(void)
     for (int i = 0; players && i < LAYERS; i++) layer_free_in(&players[i], &player_bytes);
 #endif
 }
+#endif
 
 // ----- the old gfx_text calls, on Google Sans Flex -----
 //

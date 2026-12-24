@@ -18,3 +18,8 @@ void text_flush(void);
 /// A layer drawn in panel px (gfx.h), its top-left at (x, y), scaled k; hashed as fig_text_layer_draw_scaled hashes, so a
 /// probe draws nothing. For the icons, which rasterise at the panel's size themselves.
 void text__layer_draw_px(const fig_text_layer_t *l, float x, float y, float k, fig_color_t c, float a);
+
+// GFX_BANDS (glyphs.h): curved text's glyphs, upright, at the size its font is kept at
+float text__rest_px(int font, float px);
+const void *text__font(int font);
+uint32_t text__glyph(int font, uint32_t cp, float px, int phase);

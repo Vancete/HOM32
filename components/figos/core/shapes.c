@@ -1,6 +1,7 @@
 // Fast antialiased shapes as spans (see shapes.h for the method). gfx.c's shape functions call these.
 #include "fig_os.h"
 #include "shapes.h"
+#include "dl.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -80,10 +81,15 @@ void shape_round_inset(int y, int *x0, int *x1)
 
 // ----- the frame's hash (gfx.h): every entry point hashes what it was asked to draw; in a probe it draws nothing -----
 
+#if GFX_BANDS
+#define PROBE(tag, ...) ((void)0)        // (a list of operations is compared instead: dl.h)
+#define PROBE_XY(tag, xy, n, ...) ((void)0)
+#else
 #define PROBE(tag, ...) do { const float pv_[] = { __VA_ARGS__ }; gfx_hash_f(100 + (tag), pv_, (int)(sizeof pv_ / sizeof pv_[0])); \
                              if (gfx_probing()) return; } while (0)
 #define PROBE_XY(tag, xy, n, ...) do { const float pv_[] = { __VA_ARGS__ }; gfx_hash_f(100 + (tag), pv_, (int)(sizeof pv_ / sizeof pv_[0])); \
                                        gfx_hash_f(150, (xy), 2 * ((n) > 0 ? (n) : 0)); if (gfx_probing()) return; } while (0)
+#endif
 #define COLF(c, a) (c).r, (c).g, (c).b, (a)
 #define COLC(c) (float)(c).r, (float)(c).g, (float)(c).b, (float)(c).a
 
@@ -98,6 +104,9 @@ typedef struct {
 
 typedef struct {
     uint8_t *fb;
+#if GFX_BANDS
+    int stride;             // bytes a row of the band (fb is biased to pixel (0, 0): dl.h)
+#endif
     int cx0, cy0, cx1, cy1; // clip, [x0, x1) × [y0, y1)
     bool round, touch;
     const int16_t *rx0, *rx1; // shape_clip_rows: each row's own [x0, x1), rows ry0…ry1 (NULL: off)
@@ -111,6 +120,50 @@ typedef struct {
 
 static ctx_t dctx = { .cx0 = 0, .cy0 = 0, .cx1 = FIG_W, .cy1 = FIG_H, .round = false, .touch = true };
 
+#if GFX_BANDS
+static ctx_t *begin(void)   // a recorded operation running again: into its band, inside its clip
+{
+    ctx_t *c = &dctx;
+    c->fb = dl_tgt.fb; c->stride = dl_tgt.stride;
+    c->cx0 = dl_tgt.x0; c->cy0 = dl_tgt.y0; c->cx1 = dl_tgt.x1; c->cy1 = dl_tgt.y1;
+    const dl_clip_t *k = dl_tgt.clip;
+    c->round = k->round; c->rx0 = k->rx0; c->rx1 = k->rx1; c->ry0 = k->ry0; c->ry1 = k->ry1;
+    return c;
+}
+static void end(ctx_t *c) { (void)c; }
+
+// what's asked for while recording: kept here, and copied with each operation (dl_add)
+static int rq_x0, rq_y0, rq_x1 = FIG_W, rq_y1 = FIG_H;
+static bool rq_round;
+static const int16_t *rq_rx0, *rq_rx1;
+static int rq_ry0, rq_ry1;
+void shape__clip_now(dl_clip_t *k)
+{
+    int x0 = rq_x0, y0 = rq_y0, x1 = rq_x1, y1 = rq_y1, f0, g0, f1, g1;
+    if (gfx__frame_clip_px(&f0, &g0, &f1, &g1)) {
+        if (x0 < f0) x0 = f0;
+        if (y0 < g0) y0 = g0;
+        if (x1 > f1) x1 = f1;
+        if (y1 > g1) y1 = g1;
+    }
+    k->x0 = (int16_t)x0; k->y0 = (int16_t)y0; k->x1 = (int16_t)x1; k->y1 = (int16_t)y1;
+    k->round = rq_round;
+    if (rq_rx0) { k->rx0 = rq_rx0; k->rx1 = rq_rx1; k->ry0 = (int16_t)rq_ry0; k->ry1 = (int16_t)rq_ry1; }
+}
+void shape__clip_apply(void) { }
+static void clip_px(int x0, int y0, int x1, int y1)
+{
+    rq_x0 = x0 < 0 ? 0 : x0; rq_y0 = y0 < 0 ? 0 : y0;
+    rq_x1 = x1 > FIG_W ? FIG_W : x1; rq_y1 = y1 > FIG_H ? FIG_H : y1;
+}
+void shape_clip(int x0, int y0, int x1, int y1)   // (reference px)
+{
+    clip_px((int)floorf(gfx_px(x0)), (int)floorf(gfx_px(y0)), (int)ceilf(gfx_px(x1)), (int)ceilf(gfx_px(y1)));
+}
+void shape_clip_round(bool on) { rq_round = on; }
+void shape_clip_reset(void) { clip_px(0, 0, FIG_W, FIG_H); rq_round = false; rq_rx0 = rq_rx1 = NULL; }
+void shape_clip_rows(const int16_t *x0, const int16_t *x1, int y0, int y1) { rq_rx0 = x0; rq_rx1 = x1; rq_ry0 = y0; rq_ry1 = y1; }
+#else
 static ctx_t *begin(void)
 {
     ctx_t *c = &dctx;
@@ -164,6 +217,7 @@ void shape_clip_rows(const int16_t *x0, const int16_t *x1, int y0, int y1)
     if (x0 && x1 && y1 > y0) { gfx_hash_bytes(x0 + y0, (size_t)(y1 - y0) * 2); gfx_hash_bytes(x1 + y0, (size_t)(y1 - y0) * 2); }
     dctx.rx0 = x0; dctx.rx1 = x1; dctx.ry0 = y0; dctx.ry1 = y1;
 }
+#endif
 
 static paint_t paint_f(fig_color_t c, float a)
 {
@@ -237,7 +291,11 @@ static inline void mark(ctx_t *c, int y, int x0, int x1)
     c->px += x1 - x0;
 }
 
+#if GFX_BANDS
+static inline uint8_t *at(const ctx_t *c, int x, int y) { return c->fb + y * c->stride + x * 3; }
+#else
 static inline uint8_t *at(const ctx_t *c, int x, int y) { return c->fb + (y * FIG_W + x) * 3; }
+#endif
 
 // ----- spans -----
 
@@ -289,6 +347,7 @@ static void span_cov(ctx_t *c, int y, int x0, int x1, const paint_t *p, uint32_t
     run_a(c, y, x0, x1, p, a);
 }
 
+#if !GFX_BANDS                          // (nothing in the OS draws a lone span)
 void shape_span(int y, int x0, int x1, shape_col col)
 {
     if ((unsigned)y >= FIG_H || !col.a) return;
@@ -312,6 +371,7 @@ void shape_span_over(int y, int x0, int x1, uint8_t pr, uint8_t pg, uint8_t pb, 
     }
     end(c);
 }
+#endif
 
 // ----- circles: E = sx·dx² + sy·dy² − m² (a circle: sx = sy = 1, m = r; an ellipse: m = min(rx, ry), sx = (m/rx)²)
 // is d² − m² for the circle of radius m that the ellipse's coverage is measured against. The rim's coverage is
@@ -570,18 +630,21 @@ static inline int klass(int x, bool on, int s0, int s1, int f0, int f1)
     return x >= f0 && x <= f1 ? IN : EDGE;
 }
 
-static void arc(ctx_t *c, float cx, float cy, float r, float w, float a0, float a1, const paint_t *p)
+typedef struct {
+    float cx, cy, ro, ri, hw;            // the sweep's outer and inner radius, half its width
+    float d0x, d0y, d1x, d1y;            // the ends' directions
+    float p0x, p0y, p1x, p1y;            // the caps' centres
+    float i0, i1;                        // where the ends' rays cross a row: dx for one dy
+    int y0, y1;                          // the rows it reaches
+    int full, wide;
+} arc_t;
+
+static bool arc_prep(arc_t *A, float cx, float cy, float r, float w, float a0, float a1)
 {
-    if (!okf(cx) || !okf(cy) || !okf(a0) || !okf(a1) || !(w > 0) || !(r >= 0) || !(r + w / 2 <= MAXR) || !p->aq) return;
+    if (!okf(cx) || !okf(cy) || !okf(a0) || !okf(a1) || !(w > 0) || !(r >= 0) || !(r + w / 2 <= MAXR)) return false;
     if (a1 < a0) { float t = a0; a0 = a1; a1 = t; }
     bool full = a1 - a0 >= TAU;
     float hw = w / 2, ro = r + hw, ri = r - hw;
-    bool wide = a1 - a0 > TAU / 2;
-    circ_t ko, ki, kc;
-    circ_init(&ko, ro, ro);
-    bool has_in = ri > -0.5f;
-    if (has_in) circ_init(&ki, ri, ri);
-    circ_init(&kc, hw, hw);
     float d0x = cosf(a0), d0y = sinf(a0), d1x = cosf(a1), d1y = sinf(a1);
     float p0x = cx + r * d0x, p0y = cy + r * d0y, p1x = cx + r * d1x, p1y = cy + r * d1y;
     float i0 = fabsf(d0y) > 1e-7f ? d0x / d0y : 0, i1 = fabsf(d1y) > 1e-7f ? d1x / d1y : 0;
@@ -601,6 +664,21 @@ static void arc(ctx_t *c, float cx, float cy, float r, float w, float a0, float 
         if (ty0 > y0) y0 = ty0;
         if (ty1 < y1) y1 = ty1;
     }
+    *A = (arc_t){ cx, cy, ro, ri, hw, d0x, d0y, d1x, d1y, p0x, p0y, p1x, p1y, i0, i1, y0, y1, full, a1 - a0 > TAU / 2 };
+    return true;
+}
+
+static void arc_rows(ctx_t *c, const arc_t *A, const paint_t *p)
+{
+    const float cx = A->cx, cy = A->cy, d0x = A->d0x, d0y = A->d0y, d1x = A->d1x, d1y = A->d1y;
+    const float p0x = A->p0x, p0y = A->p0y, p1x = A->p1x, p1y = A->p1y, i0 = A->i0, i1 = A->i1;
+    const bool full = A->full, wide = A->wide;
+    circ_t ko, ki, kc;
+    circ_init(&ko, A->ro, A->ro);
+    bool has_in = A->ri > -0.5f;
+    if (has_in) circ_init(&ki, A->ri, A->ri);
+    circ_init(&kc, A->hw, A->hw);
+    int y0 = A->y0, y1 = A->y1;
     if (y0 < c->cy0) y0 = c->cy0;
     if (y1 > c->cy1 - 1) y1 = c->cy1 - 1;
     for (int y = y0; y <= y1; y++) {
@@ -679,6 +757,12 @@ static void arc(ctx_t *c, float cx, float cy, float r, float w, float a0, float 
             }
         }
     }
+}
+
+static void arc(ctx_t *c, float cx, float cy, float r, float w, float a0, float a1, const paint_t *p)
+{
+    arc_t A;
+    if (p->aq && arc_prep(&A, cx, cy, r, w, a0, a1)) arc_rows(c, &A, p);
 }
 
 // ----- strokes: per row, each segment that reaches it adds its body (|distance across| is linear along the row)
@@ -981,6 +1065,118 @@ static void rect(ctx_t *c, int x, int y, int w, int h, const paint_t *p)
 
 // ----- public -----
 
+#if GFX_BANDS
+// Each call is recorded with everything it needs in panel pixels, and the box it draws in; drawing a band runs the same
+// rasterisers as the frame buffer's build.
+typedef struct { int16_t x, y, w, h; paint_t p; } rect_op;
+typedef struct { float x, y, w, h, r; paint_t p; } rrect_op;
+typedef struct { float cx, cy, rx, ry; paint_t p; } ell_op;
+typedef struct { arc_t a; paint_t p; } arc_op;
+typedef struct { paint_t p; float w; int n; float xy[]; } xy_op;
+
+static void x_rect(const void *v) { const rect_op *o = v; ctx_t *c = begin(); rect(c, o->x, o->y, o->w, o->h, &o->p); }
+static void x_rrect(const void *v) { const rrect_op *o = v; ctx_t *c = begin(); rrect(c, o->x, o->y, o->w, o->h, o->r, &o->p); }
+static void x_ell(const void *v) { const ell_op *o = v; ctx_t *c = begin(); ellipse(c, o->cx, o->cy, o->rx, o->ry, &o->p); }
+static void x_arc(const void *v) { const arc_op *o = v; ctx_t *c = begin(); arc_rows(c, &o->a, &o->p); }
+static void x_stroke(const void *v) { const xy_op *o = v; ctx_t *c = begin(); stroke(c, o->xy, o->n, o->w, &o->p); }
+static void x_poly(const void *v) { const xy_op *o = v; ctx_t *c = begin(); poly(c, o->xy, o->n, &o->p); }
+
+static void r_rect(int x, int y, int w, int h, paint_t p)
+{
+    if (!p.a8 || w <= 0 || h <= 0) return;
+    int x1 = x + w, y1 = y + h;                              // (kept in 16 bits)
+    if (x < -16000) x = -16000;
+    if (y < -16000) y = -16000;
+    if (x1 > 16000) x1 = 16000;
+    if (y1 > 16000) y1 = 16000;
+    rect_op *o = dl_add(x_rect, sizeof *o, DL_SHAPE, x, y, x1, y1);
+    if (!o) return;
+    o->x = (int16_t)x; o->y = (int16_t)y; o->w = (int16_t)(x1 - x); o->h = (int16_t)(y1 - y); o->p = p;
+    if (p.a8 == 255) dl_solid();
+}
+static void r_rrect(float x, float y, float w, float h, float r, paint_t p)
+{
+    if (!okf(x) || !okf(y) || !okf(w) || !okf(h) || !okf(r) || !(w > 0) || !(h > 0) || !p.aq) return;
+    rrect_op *o = dl_add(x_rrect, sizeof *o, DL_SHAPE, ifloor(x), ifloor(y), iceil(x + w), iceil(y + h));
+    if (!o) return;
+    o->x = x; o->y = y; o->w = w; o->h = h; o->r = r; o->p = p;
+    if (p.a8 == 255 && w > 40 && h > 40) dl_solid();
+}
+static void r_ell(float cx, float cy, float rx, float ry, paint_t p)
+{
+    if (!(rx > 0) || !(ry > 0) || !okf(cx) || !okf(cy) || !(rx <= MAXR) || !(ry <= MAXR) || !p.aq) return;
+    ell_op *o = dl_add(x_ell, sizeof *o, DL_SHAPE, ifloor(cx - rx - 1), ifloor(cy - ry - 1), iceil(cx + rx + 1) + 1, iceil(cy + ry + 1) + 1);
+    if (!o) return;
+    o->cx = cx; o->cy = cy; o->rx = rx; o->ry = ry; o->p = p;
+    if (p.a8 == 255 && rx > 30 && ry > 30) dl_solid();
+}
+static void r_arc(float cx, float cy, float r, float w, float a0, float a1, paint_t p)
+{
+    arc_t A;
+    memset(&A, 0, sizeof A);
+    if (!p.aq || !arc_prep(&A, cx, cy, r, w, a0, a1)) return;
+    // its columns: the ends' caps, and the circle's sides when it sweeps past them
+    float xa = cx - A.ro, xb = cx + A.ro;
+    if (!A.full) {
+        if (a1 < a0) { float t = a0; a0 = a1; a1 = t; }
+        float la = fminf(A.p0x, A.p1x) - A.hw, lb = fmaxf(A.p0x, A.p1x) + A.hw;
+        if (TAU * ceilf(a0 / TAU) > a1) xb = lb;                                 // (3 o'clock isn't in the sweep)
+        if (TAU / 2 + TAU * ceilf((a0 - TAU / 2) / TAU) > a1) xa = la;           // (nor 9)
+    }
+    arc_op *o = dl_add(x_arc, sizeof *o, DL_SHAPE, ifloor(xa - 1.5f), A.y0, iceil(xb + 1.5f), A.y1 + 1);
+    if (o) { o->a = A; o->p = p; }
+}
+static void r_xy(dl_fn fn, const float *xy, int n, float w, paint_t p)
+{
+    if (n < 2 || !p.aq) return;
+    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f, m = w / 2 + 1.5f;
+    for (int i = 0; i < n; i++) {
+        float x = xy[2 * i], y = xy[2 * i + 1];
+        if (!okf(x) || !okf(y)) return;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+    }
+    xy_op *o = dl_add(fn, sizeof *o + sizeof(float) * 2 * n, DL_SHAPE, ifloor(x0 - m), ifloor(y0 - m), iceil(x1 + m) + 1, iceil(y1 + m) + 1);
+    if (!o) return;
+    o->p = p; o->w = w; o->n = n;
+    memcpy(o->xy, xy, sizeof(float) * 2 * n);
+}
+
+bool shape__covers(dl_fn fn, const void *v, int x0, int y0, int x1, int y1)
+{
+    if (fn == x_rect) return true;                           // (its box is all of it)
+    if (fn == x_ell) {
+        const ell_op *o = v;
+        float dx = fmaxf(fabsf(x0 - o->cx), fabsf(x1 - o->cx)) / (o->rx - 1), dy = fmaxf(fabsf(y0 - o->cy), fabsf(y1 - o->cy)) / (o->ry - 1);
+        return dx * dx + dy * dy < 1;
+    }
+    if (fn == x_rrect) {
+        const rrect_op *o = v;
+        if (x0 < o->x || y0 < o->y || x1 > o->x + o->w || y1 > o->y + o->h) return false;
+        float r = fminf(o->r, fminf(o->w, o->h) / 2);
+        bool rows = y0 >= o->y + r && y1 <= o->y + o->h - r, colsin = x0 >= o->x + r && x1 <= o->x + o->w - r;
+        return rows || colsin;
+    }
+    return false;
+}
+
+void shape_fill_rect(int x, int y, int w, int h, shape_col col) { r_rect(x, y, w, h, paint_c(col)); }
+void shape_fill_rrect(float x, float y, float w, float h, float r, shape_col col) { r_rrect(x, y, w, h, r, paint_c(col)); }
+void shape_fill_circle(float cx, float cy, float r, shape_col col) { r_ell(cx, cy, r, r, paint_c(col)); }
+void shape_fill_ellipse(float cx, float cy, float rx, float ry, shape_col col) { r_ell(cx, cy, rx, ry, paint_c(col)); }
+void shape_arc(float cx, float cy, float r, float w, float a0, float a1, shape_col col) { r_arc(cx, cy, r, w, a0, a1, paint_c(col)); }
+void shape_ring(float cx, float cy, float r, float w, shape_col col) { shape_arc(cx, cy, r, w, 0, TAU, col); }
+void shape_stroke(const float *xy, int n, float w, shape_col col) { r_xy(x_stroke, xy, n, w, paint_c(col)); }
+void shape_fill_poly(const float *xy, int n, shape_col col) { r_xy(x_poly, xy, n, 0, paint_c(col)); }
+void shapes_fill_rect_f(int x, int y, int w, int h, fig_color_t col, float a) { r_rect(x, y, w, h, paint_f(col, a)); }
+void shapes_fill_rrect_f(float x, float y, float w, float h, float r, fig_color_t col, float a) { r_rrect(x, y, w, h, r, paint_f(col, a)); }
+void shapes_fill_ellipse_f(float cx, float cy, float rx, float ry, fig_color_t col, float a) { r_ell(cx, cy, rx, ry, paint_f(col, a)); }
+void shapes_arc_f(float cx, float cy, float r, float w, float a0, float a1, fig_color_t col, float a) { r_arc(cx, cy, r, w, a0, a1, paint_f(col, a)); }
+void shapes_stroke_f(const float *xy, int n, float w, fig_color_t col, float a) { r_xy(x_stroke, xy, n, w, paint_f(col, a)); }
+void shapes_fill_poly_f(const float *xy, int n, fig_color_t col, float a) { r_xy(x_poly, xy, n, 0, paint_f(col, a)); }
+#else
 void shape_fill_rect(int x, int y, int w, int h, shape_col col) { PROBE(1, x, y, w, h, COLC(col)); ctx_t *c = begin(); paint_t p = paint_c(col); rect(c, x, y, w, h, &p); end(c); }
 void shape_fill_rrect(float x, float y, float w, float h, float r, shape_col col) { PROBE(2, x, y, w, h, r, COLC(col)); ctx_t *c = begin(); paint_t p = paint_c(col); rrect(c, x, y, w, h, r, &p); end(c); }
 void shape_fill_circle(float cx, float cy, float r, shape_col col) { PROBE(3, cx, cy, r, COLC(col)); ctx_t *c = begin(); paint_t p = paint_c(col); ellipse(c, cx, cy, r, r, &p); end(c); }
@@ -996,10 +1192,11 @@ void shapes_fill_ellipse_f(float cx, float cy, float rx, float ry, fig_color_t c
 void shapes_arc_f(float cx, float cy, float r, float w, float a0, float a1, fig_color_t col, float a) { PROBE(15, cx, cy, r, w, a0, a1, COLF(col, a)); ctx_t *c = begin(); paint_t p = paint_f(col, a); arc(c, cx, cy, r, w, a0, a1, &p); end(c); }
 void shapes_stroke_f(const float *xy, int n, float w, fig_color_t col, float a) { PROBE_XY(16, xy, n, (float)n, w, COLF(col, a)); ctx_t *c = begin(); paint_t p = paint_f(col, a); stroke(c, xy, n, w, &p); end(c); }
 void shapes_fill_poly_f(const float *xy, int n, fig_color_t col, float a) { PROBE_XY(17, xy, n, (float)n, COLF(col, a)); ctx_t *c = begin(); paint_t p = paint_f(col, a); poly(c, xy, n, &p); end(c); }
+#endif
 
 // ----- on the board: timings, new against gfx.c's old float versions (shapes_ref.c), into a scratch frame -----
 
-#ifdef ESP_PLATFORM
+#if defined(ESP_PLATFORM) && !GFX_BANDS
 #include <stdio.h>
 #include "esp_heap_caps.h"
 #include "esp_timer.h"
@@ -1149,6 +1346,20 @@ static float edge_right(const edge_geo_t *g, float yy, float h)
 }
 
 void shape_fill_edge_dx(float h, float bp, int dx, shape_col col) { shape_fill_edge_xf(h, bp, 1, (float)dx, 0, col); }
+#if GFX_BANDS
+typedef struct { float h, bp, k, tx, ty; shape_col col; } edge_op;
+static void edge_xf(float h, float bp, float k, float tx, float ty, shape_col col);
+static void x_edge(const void *v) { const edge_op *o = v; edge_xf(o->h, o->bp, o->k, o->tx, o->ty, o->col); }
+void shape_fill_edge_xf(float h, float bp, float k, float tx, float ty, shape_col col)
+{
+    if (h < 0.5f || !col.a || !(k > 0.01f) || !okf(tx) || !okf(ty)) return;
+    edge_geo_t g = edge_geo(h, bp);
+    const float C = FIG_REF_C, kp = k * FIG_REF_K, cx = FIG_CX + gfx_px(tx), cy = FIG_CY + gfx_px(ty);
+    float hw = fmaxf(g.rx, g.ccx + g.cr - C) * kp + 1;
+    edge_op *o = dl_add(x_edge, sizeof *o, DL_SHAPE, ifloor(cx - hw), ifloor(cy + (FIG_REF_H - bp - h - C) * kp), iceil(cx + hw) + 1, iceil(cy + (FIG_REF_H - bp - C) * kp) + 1);
+    if (o) { o->h = h; o->bp = bp; o->k = k; o->tx = tx; o->ty = ty; o->col = col; }
+}
+#endif
 
 // One pixel's share [0, 256] of the sub-row span [l, r) (both in 1/256 px).
 static inline uint32_t span_share(int32_t x8, int32_t l, int32_t r)
@@ -1157,7 +1368,11 @@ static inline uint32_t span_share(int32_t x8, int32_t l, int32_t r)
     return b > a ? (uint32_t)(b - a) : 0;
 }
 
+#if GFX_BANDS
+static void edge_xf(float h, float bp, float k, float tx, float ty, shape_col col)
+#else
 void shape_fill_edge_xf(float h, float bp, float k, float tx, float ty, shape_col col)
+#endif
 {
     if (h < 0.5f || !col.a || !(k > 0.01f) || !okf(tx) || !okf(ty)) return;
     { const float v[9] = { h, bp, COLC(col), k, tx, ty }; gfx_hash_f(123, v, 9); }
@@ -1234,16 +1449,46 @@ static bool rows_ref(void *vctx, float y, float *x0, float *x1)
     return true;
 }
 #endif
+#if GFX_BANDS
+typedef struct { shape_rows_fn rows; float y0, y1; paint_t p; uint32_t pad; } rows_op;      // (the caller's struct follows, aligned)
+static void rows_fill(float y0f, float y1f, shape_rows_fn rows, void *ctx, const paint_t *q);
+static void x_rows(const void *v)
+{
+    const rows_op *o = v;
+    rows_fill(o->y0, o->y1, o->rows, (void *)(uintptr_t)((const uint8_t *)v + sizeof *o), &o->p);
+}
+void shape_fill_rows_n(float y0, float y1, float x0, float x1, shape_rows_fn rows, const void *ctx, size_t size, fig_color_t col, float a)
+{
+    if (a <= 0 || !okf(y0) || !okf(y1) || !okf(x0) || !okf(x1)) return;
+    paint_t p = paint_f(col, a);
+    if (!p.aq) return;
+    rows_op *o = dl_add(x_rows, sizeof *o + size, DL_SHAPE, ifloor(gfx_px(x0)) - 1, ifloor(gfx_px(y0)), iceil(gfx_px(x1)) + 2, iceil(gfx_px(y1)));
+    if (!o) return;
+    o->rows = rows; o->y0 = y0; o->y1 = y1; o->p = p;
+    memcpy((uint8_t *)o + sizeof *o, ctx, size);
+}
+static void rows_fill(float y0f, float y1f, shape_rows_fn rows, void *ctx, const paint_t *q)
+{
+#else
+void shape_fill_rows_n(float y0, float y1, float x0, float x1, shape_rows_fn rows, const void *ctx, size_t size, fig_color_t col, float a)
+{
+    shape_fill_rows(y0, y1, rows, (void *)(uintptr_t)ctx, col, a);
+}
 void shape_fill_rows(float y0f, float y1f, shape_rows_fn rows, void *ctx, fig_color_t col, float a)
 {
     if (a <= 0 || !okf(y0f) || !okf(y1f)) return;
+#endif
 #if GFX_SCALED
     rows_ref_t rr = { rows, ctx };
     rows = rows_ref; ctx = &rr;
     y0f = gfx_px(y0f); y1f = gfx_px(y1f);
 #endif
     ctx_t *c = begin();
+#if GFX_BANDS
+    const paint_t p = *q;
+#else
     paint_t p = paint_f(col, a);
+#endif
     int y0 = ifloor(y0f), y1 = iceil(y1f);
     if (y0 < c->cy0) y0 = c->cy0;
     if (y1 > c->cy1) y1 = c->cy1;
@@ -1285,6 +1530,7 @@ void shape_fill_rows(float y0f, float y1f, shape_rows_fn rows, void *ctx, fig_co
     end(c);
 }
 
+#if !GFX_BANDS                          // (the untransformed bowl: nothing in the OS draws it any more)
 void shape_fill_edge(float h, float bp, shape_col col, int16_t *clip_x0, int16_t *clip_x1)
 {
     if (h < 0.5f || !col.a) return;
@@ -1343,6 +1589,8 @@ void shape_fill_edge(float h, float bp, shape_col col, int16_t *clip_x0, int16_t
     }
     end(c);
 }
+
+#endif
 
 bool shape_edge_contains(float h, float bp, float pad, float x, float y)
 {

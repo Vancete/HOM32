@@ -8,6 +8,8 @@
 
 #include "esp_heap_caps.h"
 #include "text.h"
+#include "glyphs.h"
+#include "shapes.h"
 
 #define SLOTS 24
 
@@ -21,6 +23,13 @@ static int cmp_f(const void *a, const void *b) { float d = ((const float *)a)[0]
 
 /// Non-zero coverage of the icon at size px into cov (size × size): 4 sub-rows a row, crossings sorted with their
 /// winding, each span added at quarter-pixel resolution. Once per icon and size, so floats are fine here.
+#if GFX_BANDS
+static void row_done(uint8_t *row, int size) { glyphs_rows(row, 1); }          // cov is one row, sent on as it's done
+#define ROW_AT(cov, y) (cov)
+#else
+static inline void row_done(uint8_t *row, int size) { }
+#define ROW_AT(cov, y) ((cov) + (y) * size)
+#endif
 static void raster(const icon_path_t *ip, int size, uint8_t *cov)
 {
     const float k = size / (24.0f * 64);
@@ -63,12 +72,38 @@ static void raster(const icon_path_t *ip, int size, uint8_t *cov)
         }
         for (int x = 0; x < size; x++) {
             int v = acc[4 * x] + acc[4 * x + 1] + acc[4 * x + 2] + acc[4 * x + 3];   // 0…16
-            cov[y * size + x] = (uint8_t)(v >= 16 ? 255 : v * 16);
+            ROW_AT(cov, y)[x] = (uint8_t)(v >= 16 ? 255 : v * 16);
         }
+        row_done(ROW_AT(cov, y), size);
     }
     free(e); free(acc); free(xs);
 }
 
+#if GFX_BANDS
+// each icon at each size is rasterised once, into the glyph store (glyphs.h)
+void icon_draw(int id, float cx, float cy, float size, float k, fig_color_t c, float a)
+{
+    if (id <= 0 || id >= FIG_ICON_COUNT || size < 2 || a <= 0.004f) return;
+    int s = (int)(size * FIG_REF_K + 0.5f);
+    if (s < 2) s = 2;
+    if (s > GLYPH_MAX_W) { k *= (float)s / GLYPH_MAX_W; s = GLYPH_MAX_W; }
+    const uint64_t key = GKEY(GKEY_ICON, s, 0, id);
+    gref_t r = glyphs_find(key);
+    if (r == GREF_NONE) {
+        uint8_t row[GLYPH_MAX_W];
+        if (!glyphs_new(key, s, s, 0, 0)) return;
+        raster(&FIG_ICON_PATHS[id - 1], s, row);
+        r = glyphs_done();
+        if (r == GREF_NONE) return;
+    }
+    const float x = gfx_px(cx) - s * k / 2, y = gfx_px(cy) - s * k / 2;
+    const uint32_t rgb = (uint32_t)(shape_u8(c.r) << 16 | shape_u8(c.g) << 8 | shape_u8(c.b));
+    const int al = a >= 1 ? 256 : (int)(a * 256 + 0.5f);
+    const gpos_t g = { r, 0, 0 };
+    if (fabsf(k - 1) < 1e-4f && fabsf(x - floorf(x)) < 1e-4f && fabsf(y - floorf(y)) < 1e-4f) glyphs_draw(&g, 1, (int)x, (int)y, rgb, al, NULL);
+    else glyphs_draw_scaled(&g, 1, x, y, k, rgb, al, NULL);
+}
+#else
 static const fig_text_layer_t *layer(int id, int size)
 {
     if (!slots) { slots = heap_caps_calloc(SLOTS, sizeof(slot_t), MALLOC_CAP_SPIRAM); if (!slots) return NULL; }
@@ -109,3 +144,4 @@ void icon_draw(int id, float cx, float cy, float size, float k, fig_color_t c, f
     if (fabsf(k - 1) < 1e-4f) fig_text_layer_draw(l, cx - s / 2.0f, cy - s / 2.0f, c, a);
     else fig_text_layer_draw_scaled(l, cx - d / 2, cy - d / 2, k, c, a);
 }
+#endif

@@ -21,6 +21,7 @@
 #include "console.h"
 #include "esp_rom_crc.h"
 #include "gfx.h"
+#include "dl.h"
 #include "host.h"
 #include "host_ext.h"
 #include "third_party/stb_truetype.h"
@@ -144,6 +145,10 @@ static uint8_t *leds_image(const uint8_t *rgb, int *h)
 // main.c is compiled with gfx_begin/gfx_end renamed to these: the real ones, plus the checks.
 void host_gfx_begin(void)
 {
+#if GFX_BANDS
+    if (opt.fresh) gfx_invalidate();
+    gfx_begin();
+#else
     gfx_begin();
     uint8_t *fb = gfx_rgb();
     if (opt.fresh) { memset(fb, 0, NPX * 3); gfx_invalidate(); }
@@ -170,21 +175,59 @@ void host_gfx_begin(void)
             }
         }
     }
+#endif
     host_sem_frame_begin();
     { extern double host_sem_us; semUs0 = host_sem_us; }
     drawT0 = mono_us();
 }
+
+#if GFX_BANDS
+/// What the panel holds after a frame: last_rgb; with --check, the whole list drawn again must be exactly that.
+static void bands_check(void)
+{
+    extern uint8_t host_lcd888[];
+    memcpy(last_rgb, host_lcd888, sizeof last_rgb);
+    static uint8_t full[NPX * 3];
+    if (!opt.check || !gfx__raster(full, 0, 0, FIG_W, FIG_H)) return;
+    int n = 0, x0 = FIG_W, y0 = FIG_H, x1 = -1, y1 = -1;
+    // (a fade's arithmetic starts where the redrawn part does: one level more or less is the same picture)
+    for (int i = 0; i < NPX; i++) if (abs(full[i * 3] - last_rgb[i * 3]) > 1 || abs(full[i * 3 + 1] - last_rgb[i * 3 + 1]) > 1 || abs(full[i * 3 + 2] - last_rgb[i * 3 + 2]) > 1) {
+        n++;
+        int x = i % FIG_W, y = i / FIG_W;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+    }
+    if (!n) return;
+    chk.staleFrames++; chk.stalePx += n;
+    if (chk.firstStale >= 0) return;
+    chk.firstStale = frame + 1;
+    char p[512];
+    outpath(p, sizeof p, "stale-panel", ".png"); png_write_rgb(p, last_rgb, FIG_W, FIG_H);
+    outpath(p, sizeof p, "stale-full", ".png"); png_write_rgb(p, full, FIG_W, FIG_H);
+    fprintf(stderr, "check: after frame %d the panel isn't the whole list drawn: %d px (%d,%d–%d,%d): %s\n", frame + 1, n, x0, y0, x1, y1, p);
+}
+#endif
 
 void host_gfx_end(void)
 {
     extern double host_sem_us;                    // (the semantics recorder's own time, taken out: sem.c)
     double drawUs = mono_us() - drawT0 - (host_sem_us - semUs0);   // the frame's drawing, on the Mac (the cost model scales it)
     if (drawUs < 0) drawUs = 0;
-    memcpy(last_rgb, gfx_rgb(), sizeof last_rgb);
     int px0 = host_panel_px;
+#if GFX_BANDS
+    host_sem_frame_end();
+    layoutDue = true;
+    gfx_end();                                    // (draws what changed, too)
+    bands_check();
+    if (!gfx_sent()) return;                      // nothing differed: host_gfx_skip counts the frame
+#else
+    memcpy(last_rgb, gfx_rgb(), sizeof last_rgb);
     host_sem_frame_end();
     layoutDue = true;
     gfx_end();                                    // the sender (priority 6) runs right here and fills host_panel
+#endif
     sentPx += host_panel_px - px0;
     frame++;
     frame_stats(drawUs, host_panel_px - px0);

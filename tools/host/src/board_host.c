@@ -44,6 +44,28 @@ esp_err_t esp_lcd_panel_draw_bitmap(esp_lcd_panel_handle_t p, int x0, int y0, in
     return ESP_OK;
 }
 
+#if GFX_BANDS
+// a board with no frame buffer (gfx_bands.c): its bands are RGB888. The panel keeps them so, and host_panel holds what the
+// frame buffer's build would have sent for the same pixels, so every check and picture reads the same.
+uint8_t host_lcd888[FIG_W * FIG_H * 3];
+void board_lcd_write(int x0, int y0, int x1, int y1, const uint8_t *rgb)
+{
+    if (x0 < 0 || y0 < 0 || x1 > FIG_W || y1 > FIG_H || x0 >= x1 || y0 >= y1 || ((x0 | y0 | x1 | y1) & 1)) {
+        fprintf(stderr, "host: board_lcd_write outside the panel, or odd: %d,%d %d,%d\n", x0, y0, x1, y1);
+        exit(1);
+    }
+    const int w = x1 - x0;
+    static uint16_t row[FIG_W];
+    for (int y = y0; y < y1; y++, rgb += w * 3) {
+        memcpy(host_lcd888 + (y * FIG_W + x0) * 3, rgb, (size_t)w * 3);
+        gfx__conv_row(rgb, row, w, x0, y);
+        for (int i = 0; i < w; i++) host_panel[y * FIG_W + x0 + i] = (uint16_t)(row[i] >> 8 | row[i] << 8);
+    }
+    host_panel_bands++;
+    host_panel_px += w * (y1 - y0);
+}
+#endif
+
 esp_err_t esp_lcd_panel_io_tx_param(esp_lcd_panel_io_handle_t io, int cmd, const void *param, size_t size)
 {
     (void)io; (void)cmd; (void)param; (void)size;
@@ -60,7 +82,14 @@ esp_lcd_panel_handle_t board_lcd(void) { return &the_panel; }
 esp_lcd_panel_io_handle_t board_lcd_io(void) { return &the_io; }
 int host_brightness = 100;               // (shots are darkened by it: the screen-off timer's dim shows)
 void board_brightness(int pct) { host_brightness = pct; }
-void board_screen(bool on) { if (!on) memset(host_panel, 0, sizeof(uint16_t) * FIG_W * FIG_H); }   // asleep: dark
+void board_screen(bool on)
+{
+    if (on) return;
+    memset(host_panel, 0, sizeof(uint16_t) * FIG_W * FIG_H);          // asleep: dark
+#if GFX_BANDS
+    memset(host_lcd888, 0, sizeof host_lcd888);
+#endif
+}
 void board_pmu_longpress(bool on) { (void)on; }
 void board_pmu_guard(void) {}
 void board_power_off(void) { fprintf(stderr, "host: board_power_off() at t=%.3f (on the board: everything off)\n", host_now()); }

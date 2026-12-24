@@ -38,6 +38,9 @@ void board_leds(const uint8_t *rgb, int n);
 void *board_i2c(void);
 /// Wait until everything sent to the panel has gone (gfx.c's last band).
 void board_lcd_sync(void);
+/// GFX_BANDS boards: rgb ((x1 − x0) × (y1 − y0) × 3 bytes, DMA memory) starts on its way to the panel once what was given
+/// before has gone; it must stay as it is until the next call (or board_lcd_sync) returns. Even windows.
+void board_lcd_write(int x0, int y0, int x1, int y1, const uint8_t *rgb);
 /// The panel's QSPI clock in MHz (setting "pclk").
 extern int board_pclk_mhz;
 

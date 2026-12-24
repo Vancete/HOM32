@@ -16,6 +16,7 @@
 // Angles are radians, 0 at 3 o'clock, increasing clockwise on the screen (y points down).
 #pragma once
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "gfx.h"
@@ -98,6 +99,9 @@ void shape__clip_apply(void);
 /// doesn't call it while probing.
 typedef bool (*shape_rows_fn)(void *ctx, float y, float *x0, float *x1);
 void shape_fill_rows(float y0, float y1, shape_rows_fn rows, void *ctx, fig_color_t col, float a);
+/// The same with what a recorded frame needs (GFX_BANDS): the columns it stays in (reference px) and the size of *ctx, which is
+/// copied with it. rows is then asked later, when the band is drawn: only from ctx and what stays the same until gfx_end.
+void shape_fill_rows_n(float y0, float y1, float x0, float x1, shape_rows_fn rows, const void *ctx, size_t size, fig_color_t col, float a);
 
 /// The EdgeButton silhouette (Compose's EdgeButtonShape, the prototype's edgePath(h)) h px tall, bp px from the bottom
 /// edge, concentric with the screen: two corner arcs over half an ellipse; below 92 px it narrows into the compact

@@ -7,6 +7,7 @@
 
 #include "figos.h"
 #include "widgets.h"
+#include "dl.h"
 
 // A mask's frame placement: its top left (ox, oy) and the frame px a mask px covers (k), the frame pixels whose centres
 // map inside it ([p0, p1] × [q0, q1]: u = (p + 0.5 − ox) / k − 0.5 within 0…w − 1), and the 16.16 steps.
@@ -39,6 +40,20 @@ typedef struct {
     const uint32_t *last; int lastD;              //   (for this palette and dim)
 } scratch_t;
 static scratch_t *S;
+#if GFX_BANDS
+// Drawn when its band is (dl.h): the drawing below is the operation, clipped to the band instead of the frame.
+#define CLIP_X0 dl_tgt.x0
+#define CLIP_X1 dl_tgt.x1
+#define ROW_CLIP(a, b) (a = dl_tgt.y0, b = dl_tgt.y1)
+#define PX_AT(x, y) dl_at(x, y)
+#define DRAWN(x0, y0, x1, y1) ((void)0)
+#else
+#define CLIP_X0 0
+#define CLIP_X1 FIG_W
+#define ROW_CLIP(a, b) gfx__cov_clip_px(&a, &b)
+#define PX_AT(x, y) (gfx_rgb() + ((y) * FIG_W + (x)) * 3)
+#define DRAWN(x0, y0, x1, y1) gfx_touch(x0, y0, x1, y1)
+#endif
 static bool scratch(void)
 {
     if (!S && (S = EXT_CALLOC(sizeof *S)) != NULL) S->lastD = -1;
@@ -146,14 +161,14 @@ static void picture_draw(const fig_icon_masks_t *m, float bx, float by, float s,
     int p0 = hg ? G.p0 : Ac.p0, p1 = hg ? G.p1 : Ac.p1, q0 = hg ? G.q0 : Ac.q0, q1 = hg ? G.q1 : Ac.q1;
     if (ha) { if (Ac.p0 < p0) p0 = Ac.p0; if (Ac.p1 > p1) p1 = Ac.p1; if (Ac.q0 < q0) q0 = Ac.q0; if (Ac.q1 > q1) q1 = Ac.q1; }
     int cy0, cy1;
-    gfx__cov_clip_px(&cy0, &cy1);
-    if (p0 < 0) p0 = 0;
-    if (p1 > FIG_W - 1) p1 = FIG_W - 1;
+    ROW_CLIP(cy0, cy1);
+    if (p0 < CLIP_X0) p0 = CLIP_X0;
+    if (p1 > CLIP_X1 - 1) p1 = CLIP_X1 - 1;
     if (q0 < cy0) q0 = cy0;
     if (q1 > cy1 - 1) q1 = cy1 - 1;
     int n = p1 - p0 + 1;
     if (p0 > p1 || q0 > q1 || n > 256) return;
-    gfx_touch(p0, q0, p1 + 1, q1 + 1);
+    DRAWN(p0, q0, p1 + 1, q1 + 1);
     const int dr = disc >> 16 & 255, dg = disc >> 8 & 255, db = disc & 255;
     const int gr = gc >> 16 & 255, gg = gc >> 8 & 255, gb = gc & 255;
     const int ar = ac >> 16 & 255, ag = ac >> 8 & 255, ab = ac & 255;
@@ -163,7 +178,6 @@ static void picture_draw(const fig_icon_masks_t *m, float bx, float by, float s,
     if (hg) cols(&G, p0, n, CG);
     if (ha) cols(&Ac, p0, n, CA);
     memset(cg, 0, n); memset(ca, 0, n);
-    uint8_t *fb = gfx_rgb();
     int gl = 0, gh = -1, al = 0, ah = -1;                 // the columns each sampled last (cleared before the next)
     for (int q = q0; q <= q1; q++) {
         if (gh >= gl) memset(cg + gl, 0, gh - gl + 1);
@@ -173,7 +187,7 @@ static void picture_draw(const fig_icon_masks_t *m, float bx, float by, float s,
         if (!anyg && !anya) continue;
         int i0 = anyg ? gl : al, i1 = anyg ? gh : ah;
         if (anya && anyg) { if (al < i0) i0 = al; if (ah > i1) i1 = ah; }
-        uint8_t *px = fb + (q * FIG_W + p0 + i0) * 3;
+        uint8_t *px = PX_AT(p0 + i0, q);
         for (int i = i0; i <= i1; i++, px += 3) {
             int kg = anyg ? cg[i] : 0, ka = anya ? ca[i] : 0;
             if (!(kg | ka)) continue;
@@ -205,14 +219,14 @@ static void colour_draw(const fig_app_icon_t *ic, const fig_icon_image_t *im, fl
     place_t P;
     if (!place(&P, &im->m, im->d, bx, by, s)) return;
     int p0 = P.p0, p1 = P.p1, q0 = P.q0, q1 = P.q1, cy0, cy1;
-    gfx__cov_clip_px(&cy0, &cy1);
-    if (p0 < 0) p0 = 0;
-    if (p1 > FIG_W - 1) p1 = FIG_W - 1;
+    ROW_CLIP(cy0, cy1);
+    if (p0 < CLIP_X0) p0 = CLIP_X0;
+    if (p1 > CLIP_X1 - 1) p1 = CLIP_X1 - 1;
     if (q0 < cy0) q0 = cy0;
     if (q1 > cy1 - 1) q1 = cy1 - 1;
     const int n = p1 - p0 + 1;
     if (p0 > p1 || q0 > q1 || n > 256) return;
-    gfx_touch(p0, q0, p1 + 1, q1 + 1);
+    DRAWN(p0, q0, p1 + 1, q1 + 1);
     // the palette, dimmed once per draw (not per pixel)
     uint32_t *dp = S->dp;
     const uint32_t *pal = ic->pal;
@@ -231,7 +245,6 @@ static void colour_draw(const fig_app_icon_t *ic, const fig_icon_image_t *im, fl
     cols(&P, p0, n, Cp);
     const fig_mask_t *m = P.m;
     const int w = m->w, hmax = (m->h - 1) << 16;
-    uint8_t *fb = gfx_rgb();
     for (int q = q0; q <= q1; q++) {
         if (q < P.q0 || q > P.q1 || Cp->a > Cp->b) continue;
         int32_t v = (int32_t)(((q + 0.5f - P.oy) / P.k - 0.5f) * 65536.0f);
@@ -246,7 +259,7 @@ static void colour_draw(const fig_app_icon_t *ic, const fig_icon_image_t *im, fl
             while (i0 <= i1 && Cp->sx[i0] < f - 1) i0++;
             while (i1 >= i0 && Cp->sx[i1] > l) i1--;
         }
-        uint8_t *px = fb + (q * FIG_W + p0 + i0) * 3;
+        uint8_t *px = PX_AT(p0 + i0, q);
         const uint32_t iy = 256 - wy;
         for (int i = i0; i <= i1; i++, px += 3) {
             const int sx = Cp->sx[i];
@@ -281,6 +294,21 @@ static void colour_draw(const fig_app_icon_t *ic, const fig_icon_image_t *im, fl
     }
 }
 
+#if GFX_BANDS
+typedef struct { const fig_app_icon_t *ic; const void *im; float bx, by, s; int16_t D, A; uint32_t pad; } icon_op;     // (im NULL: the RGBA form, s its size)
+static void x_colour(const void *v) { const icon_op *o = v; colour_draw(o->ic, o->im, o->bx, o->by, o->s, o->D, o->A); }
+static void x_flat(const void *v)
+{
+    const icon_op *o = v;
+    picture_draw(o->im, o->bx, o->by, o->s, dim_rgb(o->ic->disc, o->D), dim_rgb(o->ic->glyph, o->D), dim_rgb(o->ic->accent, o->D), o->A);
+}
+static void icon_add(dl_fn fn, const fig_app_icon_t *ic, const void *im, float bx, float by, float s, int D, int A)
+{
+    icon_op *o = dl_add(fn, sizeof *o, DL_TEXT, (int)floorf(bx), (int)floorf(by), (int)ceilf(bx + s) + 1, (int)ceilf(by + s) + 1);
+    if (o) { o->ic = ic; o->im = im; o->bx = bx; o->by = by; o->s = s; o->D = (int16_t)D; o->A = (int16_t)A; }
+}
+#endif
+
 /// The flat and colour forms: the disc with the OS's analytic circle, then the masks (or the colour art) of the smallest
 /// made size at or above it.
 static void flat_draw(const fig_xf_t *f, float a, const fig_app_icon_t *ic, float cx, float cy, float d, float dim)
@@ -305,40 +333,25 @@ static void flat_draw(const fig_xf_t *f, float a, const fig_app_icon_t *ic, floa
     if (ic->nc && ic->pal) {   // the colour form (API 1.8)
         const fig_icon_image_t *im = &ic->img[0];
         for (int i = 0; i < ic->nc && i < 6; i++) if (ic->img[i].d >= sp - 0.01f && ic->img[i].d < im->d) im = &ic->img[i];
+#if GFX_BANDS
+        icon_add(x_colour, ic, im, bx, by, sp, D, A);
+#else
         colour_draw(ic, im, bx, by, sp, D, A);
+#endif
         return;
     }
     const fig_icon_masks_t *m = &ic->mask[0];
     for (int i = 0; i < ic->nm && i < 6; i++) if (ic->mask[i].d >= sp - 0.01f && ic->mask[i].d < m->d) m = &ic->mask[i];
+#if GFX_BANDS
+    icon_add(x_flat, ic, m, bx, by, sp, D, A);
+#else
     picture_draw(m, bx, by, sp, dim_rgb(ic->disc, D), dim_rgb(ic->glyph, D), dim_rgb(ic->accent, D), A);
+#endif
 }
 
-bool fig_app_icon_art(const fig_xf_t *f, float a, const fig_app_icon_t *ic, float cx, float cy, float d, float dim)
+/// The RGBA form at (x0, y0), s px across.
+static void art_draw(const fig_app_icon_t *ic, int x0, int y0, int s, int D, int A)
 {
-    if (!ic) return false;
-    bool flat = !ic->n && (ic->nm || (ic->nc && ic->pal));
-    if (!flat && !ic->n) return false;
-    if (a <= 0.004f) return true;
-    if (flat) { flat_draw(f, a, ic, cx, cy, d, dim); return true; }
-#if GFX_SCALED
-    // drawn on the panel: its size and place in panel px
-    int s = (int)(gfx_px(d * f->k) + 0.5f);
-    if (s < 4) return true;
-    if (s > ic->size[0].w) s = ic->size[0].w;
-    int x0 = (int)floorf(gfx_px(FIG_X(f, cx)) - s / 2.0f + 0.5f), y0 = (int)floorf(gfx_px(FIG_Y(f, cy)) - s / 2.0f + 0.5f);
-#else
-    int s = (int)(d * f->k + 0.5f);
-    if (s < 4) return true;
-    if (s > ic->size[0].w) s = ic->size[0].w;                    // never above its largest (drawn smaller instead)
-    int x0 = (int)floorf(FIG_X(f, cx) - s / 2.0f + 0.5f), y0 = (int)floorf(FIG_Y(f, cy) - s / 2.0f + 0.5f);
-#endif
-    int A = (int)(fminf(a, 1) * 256 + 0.5f), D = (int)(fminf(fmaxf(dim, 0), 1) * 256 + 0.5f);
-    {   // the frame's hash (gfx.h)
-        uintptr_t p = (uintptr_t)ic;
-        const float v[7] = { (float)(p & 0xFFFFFF), (float)(p >> 24), (float)x0, (float)y0, (float)s, (float)A, (float)D };
-        gfx_hash_f(140, v, 7);
-        if (gfx_probing()) return true;
-    }
     // the pre-made size to sample: this size exactly, else the smallest above it (scaled down while drawing, bilinear in
     // 16.16 fixed point, premultiplied). No resampling into caches: the launcher's sphere asks for a new size for every
     // row on every frame, and a resample per size cost ~500 ms a frame.
@@ -347,12 +360,11 @@ bool fig_app_icon_art(const fig_xf_t *f, float a, const fig_app_icon_t *ic, floa
     const uint32_t *px = bm->px;
     int sw = bm->w;
     int cy0, cy1;
-    gfx__cov_clip_px(&cy0, &cy1);
-    int i0 = x0 < 0 ? -x0 : 0, i1 = x0 + s > FIG_W ? FIG_W - x0 : s;
+    ROW_CLIP(cy0, cy1);
+    int i0 = x0 < CLIP_X0 ? CLIP_X0 - x0 : 0, i1 = x0 + s > CLIP_X1 ? CLIP_X1 - x0 : s;
     int j0 = y0 < cy0 ? cy0 - y0 : 0, j1 = y0 + s > cy1 ? cy1 - y0 : s;
-    if (i0 >= i1 || j0 >= j1) return true;
-    gfx_touch(x0 + i0, y0 + j0, x0 + i1, y0 + j1);
-    uint8_t *fb = gfx_rgb();
+    if (i0 >= i1 || j0 >= j1) return;
+    DRAWN(x0 + i0, y0 + j0, x0 + i1, y0 + j1);
     int AD = (A * D) >> 8;
     const int32_t step = (int32_t)(((int64_t)sw << 16) / s);       // source px per output px, 16.16
     const int32_t off = step / 2 - 32768;                           // sample at pixel centres
@@ -360,7 +372,7 @@ bool fig_app_icon_art(const fig_xf_t *f, float a, const fig_app_icon_t *ic, floa
         int32_t fy = off + j * step; if (fy < 0) fy = 0;
         int sy = fy >> 16, wy = (fy >> 8) & 255, sy1 = sy + 1 < sw ? sy + 1 : sy;
         const uint32_t *r0 = px + sy * sw, *r1 = px + sy1 * sw;
-        uint8_t *q = fb + ((y0 + j) * FIG_W + x0 + i0) * 3;
+        uint8_t *q = PX_AT(x0 + i0, y0 + j);
         for (int i = i0; i < i1; i++, q += 3) {
             int32_t fx = off + i * step; if (fx < 0) fx = 0;
             int sx = fx >> 16, wx = (fx >> 8) & 255, sx1 = sx + 1 < sw ? sx + 1 : sx;
@@ -388,6 +400,42 @@ bool fig_app_icon_art(const fig_xf_t *f, float a, const fig_app_icon_t *ic, floa
             q[2] = (uint8_t)(b + (q[2] * inv + 127) / 255);
         }
     }
+}
+#if GFX_BANDS
+static void x_art(const void *v) { const icon_op *o = v; art_draw(o->ic, (int)o->bx, (int)o->by, (int)o->s, o->D, o->A); }
+#endif
+
+bool fig_app_icon_art(const fig_xf_t *f, float a, const fig_app_icon_t *ic, float cx, float cy, float d, float dim)
+{
+    if (!ic) return false;
+    bool flat = !ic->n && (ic->nm || (ic->nc && ic->pal));
+    if (!flat && !ic->n) return false;
+    if (a <= 0.004f) return true;
+    if (flat) { flat_draw(f, a, ic, cx, cy, d, dim); return true; }
+#if GFX_SCALED
+    // drawn on the panel: its size and place in panel px
+    int s = (int)(gfx_px(d * f->k) + 0.5f);
+    if (s < 4) return true;
+    if (s > ic->size[0].w) s = ic->size[0].w;
+    int x0 = (int)floorf(gfx_px(FIG_X(f, cx)) - s / 2.0f + 0.5f), y0 = (int)floorf(gfx_px(FIG_Y(f, cy)) - s / 2.0f + 0.5f);
+#else
+    int s = (int)(d * f->k + 0.5f);
+    if (s < 4) return true;
+    if (s > ic->size[0].w) s = ic->size[0].w;                    // never above its largest (drawn smaller instead)
+    int x0 = (int)floorf(FIG_X(f, cx) - s / 2.0f + 0.5f), y0 = (int)floorf(FIG_Y(f, cy) - s / 2.0f + 0.5f);
+#endif
+    int A = (int)(fminf(a, 1) * 256 + 0.5f), D = (int)(fminf(fmaxf(dim, 0), 1) * 256 + 0.5f);
+    {   // the frame's hash (gfx.h)
+        uintptr_t p = (uintptr_t)ic;
+        const float v[7] = { (float)(p & 0xFFFFFF), (float)(p >> 24), (float)x0, (float)y0, (float)s, (float)A, (float)D };
+        gfx_hash_f(140, v, 7);
+        if (gfx_probing()) return true;
+    }
+#if GFX_BANDS
+    icon_add(x_art, ic, NULL, x0, y0, s, D, A);
+#else
+    art_draw(ic, x0, y0, s, D, A);
+#endif
     return true;
 }
 

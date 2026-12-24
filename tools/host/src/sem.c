@@ -120,12 +120,19 @@ static bool outside_glass(float x, float y)
 /// how many of those pixels fall outside the glass (cut by it).
 static void host_sem_text_layer_body(const fig_text_layer_t *l, float x, float y, float k, float a)
 {
-    if (!live() || !l || !l->cov || a <= 0.004f) return;
+    if (!live() || !l || a <= 0.004f) return;
+#if GFX_BANDS
+    extern const uint8_t *text__layer_cov(const fig_text_layer_t *l);     // (a layer there is glyphs, not a bitmap)
+    const uint8_t *cov = text__layer_cov(l);
+#else
+    const uint8_t *cov = l->cov;
+#endif
+    if (!cov) return;
     float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
     int out = 0, ink = 0;
     for (int j = 0; j < l->h; j++)
         for (int i = 0; i < l->w; i++) {
-            if (l->cov[j * l->w + i] < 64) continue;
+            if (cov[j * l->w + i] < 64) continue;
             float px = x + (l->ox + i + 0.5f) * k, py = y + (l->oy + j + 0.5f) * k;
             if (px < x0) x0 = px;
             if (px > x1) x1 = px;

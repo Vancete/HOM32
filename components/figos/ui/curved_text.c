@@ -1,6 +1,7 @@
 #include "sem.h"
 #include "fig_os.h"
 #include "curved_text.h"
+#include "glyphs.h"
 #include "esp_timer.h"
 
 #include <math.h>
@@ -25,6 +26,12 @@
 #define ANGLES 1024                      // angle buckets a turn
 #define SLOTS 512                        // glyphs kept
 
+#if GFX_BANDS                            // the glyphs are the store's, upright, turned as they're drawn (glyphs.h)
+static stbtt_fontinfo *font(int id) { return (stbtt_fontinfo *)(uintptr_t)text__font(id); }
+static void init(void) { }
+void ct_stats(int *h, int *m, int *k) { if (h) *h = 0; if (m) *m = 0; if (k) *k = 0; }
+void ct_flush(void) { }
+#else
 // the fonts text.c knows (Google Sans Flex instances per type role), opened here on first use
 static stbtt_fontinfo *fonts;                 // [TF_COUNT], PSRAM (4.7 KB of internal RAM was the network's)
 static bool opened[TF_COUNT];
@@ -66,6 +73,8 @@ void ct_flush(void)
     kept = 0;
 }
 
+#endif
+
 static uint32_t utf8(const char **s)
 {
     const uint8_t *p = (const uint8_t *)*s;
@@ -77,6 +86,7 @@ static uint32_t utf8(const char **s)
     return c;
 }
 
+#if !GFX_BANDS
 /// One outline point turned (font units, y up), and the turned bounds grown to hold it.
 static void turn(stbtt_vertex_type *x, stbtt_vertex_type *y, float c, float s, float *lx, float *ly, float *hx, float *hy)
 {
@@ -174,6 +184,7 @@ static void blit(const cglyph_t *g, int ox, int oy, int cr, int cg, int cb, int 
         }
     }
 }
+#endif
 
 fig_curved_style_t fig_curved_top(const fig_text_style_t *t)
 {
@@ -256,7 +267,11 @@ static const char *fit(const fig_curved_style_t *st, const metrics_t *m, const c
 void fig_curved_draw(const fig_curved_style_t *st, const char *text, fig_color_t c, float a)
 {
     init();
+#if GFX_BANDS
+    if (!text || !*text || a <= 0 || !font(st->font)) return;
+#else
     if (!slots || !text || !*text || a <= 0) return;
+#endif
     {   // the frame's hash (gfx.h)
         const float v[13] = { st->font, st->px, st->side, st->cx, st->cy, st->radius, st->angle, st->max_sweep, st->spacing, c.r, c.g, c.b, a };
         gfx_hash_f(80, v, 13);
@@ -280,6 +295,12 @@ void fig_curved_draw(const fig_curved_style_t *st, const char *text, fig_color_t
                             st->px / FIG_REF_K, th0 * 180 / PI, (th0 + dir * total / m.rb) * 180 / PI, a));
     int cr = (int)(fminf(fmaxf(c.r, 0), 1) * 255 + 0.5f), cg = (int)(fminf(fmaxf(c.g, 0), 1) * 255 + 0.5f);
     int cb = (int)(fminf(fmaxf(c.b, 0), 1) * 255 + 0.5f), a256 = (int)(fminf(a, 1) * 256);
+#if GFX_BANDS
+    const float rest = text__rest_px(st->font, st->px), k = st->px / rest;
+    const uint32_t rgb = (uint32_t)(cr << 16 | cg << 8 | cb);
+    gturn_t turned[40]; gpos_t flat[40];
+    int nt = 0, nf = 0;
+#endif
     float pen = 0;
     uint32_t prev = 0;
     while (*s) {
@@ -293,6 +314,15 @@ void fig_curved_draw(const fig_curved_style_t *st, const char *text, fig_color_t
         float phi = th + dir * (PI / 2);
         float bx = st->cx + m.rb * cosf(th), by = st->cy + m.rb * sinf(th);
         float ox = bx - cosf(phi) * adv / 2, oy = by - sinf(phi) * adv / 2;   // its origin, half an advance back
+#if GFX_BANDS
+        if (cp != ' ') {
+            float co = cosf(phi), si = sinf(phi);
+            if (co > 0 && fabsf(si) < 0.004f && fabsf(k - 1) < 0.004f) {       // upright: the kept glyph as it is
+                int q = (int)floorf(ox * 4 + 0.5f);
+                if (nf < 40) flat[nf++] = (gpos_t){ text__glyph(st->font, cp, rest, q & 3), (int16_t)(q >> 2), (int16_t)floorf(oy + 0.5f) };
+            } else if (nt < 40) turned[nt++] = (gturn_t){ text__glyph(st->font, cp, rest, 0), ox, oy, co, si };
+        }
+#else
         if (cp != ' ') {
             float t = phi / TAU;
             int ab = (int)lroundf((t - floorf(t)) * ANGLES) & (ANGLES - 1);
@@ -302,7 +332,12 @@ void fig_curved_draw(const fig_curved_style_t *st, const char *text, fig_color_t
             if (sy == 4) { sy = 0; iy++; }
             blit(glyph(st->font, m.size4, cp, ab, sx, sy), ix, iy, cr, cg, cb, a256);
         }
+#endif
         pen += adv;
         prev = cp;
     }
+#if GFX_BANDS
+    if (nf) glyphs_draw(flat, nf, 0, 0, rgb, a256, NULL);
+    if (nt) glyphs_draw_turned(turned, nt, k, rgb, a256);
+#endif
 }

@@ -152,8 +152,9 @@ static void bean(const fig_xf_t *f, float cx, float cy, fig_color_t c, float a)
     gfx_hash_f(151, g, sizeof g / sizeof g[0]);
     if (gfx_probing() || !beanTab) return;
     float y0 = b.oy - BEAN_H / 2 * b.k - 1, y1 = b.oy + BEAN_H / 2 * b.k + 1;
-    b.side = 0; shape_fill_rows(y0, y1, bean_rows, &b, c, a);
-    b.side = 1; shape_fill_rows(y0, y1, bean_rows, &b, c, a);
+    const float hw = BEAN_W / 2 * b.k + 1;
+    b.side = 0; shape_fill_rows_n(y0, y1, b.cx - hw, b.seam, bean_rows, &b, sizeof b, c, a);
+    b.side = 1; shape_fill_rows_n(y0, y1, b.seam, b.cx + hw, bean_rows, &b, sizeof b, c, a);
 }
 
 static void quad(const fig_xf_t *f, float x0, float y0, float x1, float y1, float w, fig_color_t c, float a)

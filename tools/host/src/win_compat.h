@@ -28,4 +28,14 @@ static inline int setenv(const char *k, const char *v, int overwrite)
     if (!overwrite && getenv(k)) return 0;
     return _putenv_s(k, v);
 }
+
+// strcasestr: a BSD name MinGW's string.h doesn't have (core/portal_http.c reads HTTP headers with it).
+#include <string.h>
+static inline char *figos_strcasestr(const char *s, const char *find)
+{
+    size_t n = strlen(find);
+    for (; *s || !n; s++) if (!_strnicmp(s, find, n)) return (char *)s;
+    return NULL;
+}
+#define strcasestr figos_strcasestr
 #endif

@@ -193,11 +193,13 @@ static void vseg_fill(vseg_t *v, const fig_xf_t *f, fig_color_t c, float a)
     gfx_hash_f(141, g, sizeof g / sizeof g[0]);
     if (gfx_probing()) return;
     float y0 = v->y0 * v->k + v->oy, y1 = v->y1 * v->k + v->oy;
+    const float x0 = (v->b[0].line ? v->b[0].x : v->b[0].cx - v->b[0].rx) * v->k + v->ox;          // the columns it stays in
+    const float x1 = (v->b[1].line ? v->b[1].x : v->b[1].cx + v->b[1].rx) * v->k + v->ox;
     if (v->concave) {
         v->seam = gfx_ref(roundf(gfx_px(v->bc * v->k + v->ox)));   // (a whole panel pixel: gfx.h)
-        v->mode = ROWS_L; shape_fill_rows(y0, y1, vseg_rows, v, c, a);
-        v->mode = ROWS_R; shape_fill_rows(y0, y1, vseg_rows, v, c, a);
-    } else { v->mode = ROWS_ALL; shape_fill_rows(y0, y1, vseg_rows, v, c, a); }
+        v->mode = ROWS_L; shape_fill_rows_n(y0, y1, x0, v->seam, vseg_rows, v, sizeof *v, c, a);
+        v->mode = ROWS_R; shape_fill_rows_n(y0, y1, v->seam, x1, vseg_rows, v, sizeof *v, c, a);
+    } else { v->mode = ROWS_ALL; shape_fill_rows_n(y0, y1, x0, x1, vseg_rows, v, sizeof *v, c, a); }
 }
 
 // ----- a horizontal segment: a capsule cut across -----
@@ -247,7 +249,7 @@ static void hseg_fill(hseg_t *h, const fig_xf_t *f, fig_color_t c, float a)
     const float g[] = { h->top, h->bot, h->xl, h->xr, h->e, h->rd, h->r, h->rest, h->k, h->ox, h->oy, c.r, c.g, c.b, a };
     gfx_hash_f(142, g, sizeof g / sizeof g[0]);
     if (gfx_probing()) return;
-    shape_fill_rows(h->top * h->k + h->oy, h->bot * h->k + h->oy, hseg_rows, h, c, a);
+    shape_fill_rows_n(h->top * h->k + h->oy, h->bot * h->k + h->oy, h->xl * h->k + h->ox, h->xr * h->k + h->ox, hseg_rows, h, sizeof *h, c, a);
 }
 
 // ----- the pill's measures: slider.md's tables -----

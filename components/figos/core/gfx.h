@@ -15,6 +15,21 @@
 // gfx_touch, shape_round_inset) are in panel pixels. GFX_SCALED is 0 on the 466 board: every map is the identity there
 // and its code is the code it was.
 #define GFX_SCALED (FIG_W != FIG_REF_W)
+// GFX_BANDS: a board with no PSRAM has no frame buffer; the drawing calls record a list that is compared with the last
+// frame's and drawn in bands (dl.h, gfx_bands.c). gfx_rgb is NULL there, and the probe, retain and picture calls do nothing.
+#ifndef GFX_BANDS
+#define GFX_BANDS 0
+#endif
+#if GFX_BANDS
+/// After the frame's drawing: true when it has to be drawn once more (the list didn't fit: the frame goes out in windows).
+bool gfx_again(void);
+/// Whether the last gfx_end sent anything.
+bool gfx_sent(void);
+/// Before gfx_begin: the boxes of the moving part of what `who` shows now (reference px; n 0: none). While nothing else
+/// changes, what's drawn under gfx_moving(true) changes only inside them and the last frame's.
+void gfx_moving_boxes(int b[][4], int n, const void *who);
+void gfx_moving(bool on);
+#endif
 static inline float gfx_px(float v) { return v * FIG_REF_K; }       // reference px → panel px
 static inline float gfx_ref(float v) { return v / FIG_REF_K; }      // panel px → reference px
 /// The frame clip (gfx_frame_clip) and the text rows' clip (gfx_cov_clip) in panel pixels, for writers in panel pixels.

@@ -481,7 +481,11 @@ void fig__menu_draw(void)
     if (ca > 0.004f && tool) {                                          // a tool blind: its tool, then its handle
         float edge = fminf(D.hb.value, bottom);
         if (tool->draw) tool->draw(&f, ca);
+#if GFX_BANDS
+        if (tool->draw_moving) { gfx_moving(true); tool->draw_moving(&f, ca); gfx_moving(false); }
+#else
         if (tool->draw_moving && !fig__nav_still_only) tool->draw_moving(&f, ca);
+#endif
         fig_rrect(&f, C - 24, edge - HANDLE_H / 2 - 3, 48, 6, 3, th->onSurfaceVariant, ca * 0.7f);
     } else if (ca > 0.004f && SL) {
         float edge = fminf(D.hb.value, bottom);

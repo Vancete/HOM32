@@ -23,6 +23,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "sem.h"
 #include "freertos/task.h"
 #include "net.h"
 #include "pm.h"
@@ -713,6 +714,21 @@ static void frame(float dt, double tn)
     skippedLast = false;
     { extern void fig__leds_step(float dt); fig__leds_step(locked && dt > 0.1f ? 0.1f : dt); }   // the lights (leds.c)
     if (locked) { gfx_skip(); skippedLast = true; return; }   // nothing drawn or sent while the screen is off
+#if GFX_BANDS
+    {   // the frame is recorded, compared with the last one, and only what differs drawn and sent (gfx_bands.c): no probe,
+        // no retained frames
+        int mb[FIG_MOVING_MAX][4];
+        gfx_moving_boxes(mb, moving_parts_now(mb, FIG_MOVING_MAX), fig_menu_up() ? NULL : fig_nav_top());
+        phase = "draw";
+        gfx_begin();
+        draw_all();
+        while (gfx_again()) { FIG_SEM(host_sem_frame_begin()); draw_all(); }
+        phase = "end (drawing and sending the bands)";
+        gfx_end();
+        if (!gfx_sent()) { gfx_skip(); skippedLast = true; }
+        return;
+    }
+#else
     // unchanged frames: when the last frame drawn was the one before it again, draw this one as a probe first (only the
     // hash of what it would draw); the same as the panel shows: nothing is drawn or sent (gfx.h)
     if (!edge && gfx_probe_worth()) {
@@ -799,6 +815,7 @@ static void frame(float dt, double tn)
     draw_all();
     phase = "end (queueing the frame)";
     gfx_end();
+#endif
 }
 
 #ifndef HOST

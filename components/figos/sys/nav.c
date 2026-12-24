@@ -808,7 +808,11 @@ static void draw(const fig_screen_t *s, fig_xf_t f, float a)
         fig_gfx_fill_circle(FIG_X(&g, 233), FIG_Y(&g, 233), 234 * g.k, F->field, a);
     }
     s->draw(&g, a);
+#if GFX_BANDS
+    if (s->draw_moving) { gfx_moving(true); s->draw_moving(&g, a); gfx_moving(false); }
+#else
     if (s->draw_moving && !fig__nav_still_only) s->draw_moving(&g, a);   // its moving part (API 1.9), over the rest
+#endif
     if (s->edge_action) {                          // the scaffold's bottom action, through the same transform
         int icon; bool tonal;
         const char *l = edge_label(s, &icon, &tonal);

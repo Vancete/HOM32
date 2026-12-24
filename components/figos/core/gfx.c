@@ -25,6 +25,8 @@
 #include "console.h"
 #include "shot_codec.h"
 
+#if !GFX_BANDS                          // (a board with no PSRAM draws its frame from a list instead: gfx_bands.c)
+
 // The frame is 8 bits a channel (651 KB of PSRAM), so blending and gradients keep their precision; it becomes the
 // panel's 16 bits only on the way out, with an ordered dither, so the tube's long gradients don't band. There are two:
 // one is drawn while the other goes to the panel, from the second core.
@@ -881,6 +883,7 @@ void gfx_scale_rect(int x0, int y0, int x1, int y1, int k)
     if (y1 > FIG_H) y1 = FIG_H;
     for (int y = y0; y < y1; y++) gfx_scale_row(y, x0, x1, k);
 }
+#endif
 
 #if GFX_SCALED
 // the app-facing calls take reference px (fig_gfx.h): mapped to the panel here
@@ -975,6 +978,7 @@ const fig_display_t *fig_display(void)
     return &d;
 }
 
+#if !GFX_BANDS
 // ----- the frame over the console -----
 
 // Rows as shot_codec.h has them, in base64 through the console (which drops what the Mac doesn't read in time; damaged
@@ -1141,3 +1145,4 @@ static void cmd_burst(const char *a, const char *b)
 void gfx_capture_init(void) { fig_console_add("panel", cmd_panel); fig_console_add("burst", cmd_burst); }
 uint16_t *gfx__shadow(void) { return shadow; }
 int gfx__burst_count(void) { return bs.n; }
+#endif
