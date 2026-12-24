@@ -84,6 +84,9 @@ def check_idf(add):
     if not py or not os.path.exists(py) or not os.path.isdir(tools):
         add('ESP-IDF tools', FAIL, 'its Python environment or the ESP32-S3 compiler is not installed', inst); return
     add('ESP-IDF tools', OK, 'the ESP32-S3 compiler and Python environment')
+    c6 = [w for d, w in (('riscv32-esp-elf', 'compiler'), ('riscv32-esp-elf-gdb', 'debugger (it decodes core dumps)')) if not os.path.isdir(os.path.join(os.path.dirname(tools), d))]
+    add('ESP32-C6 tools', WARN if c6 else OK, f'not installed: its {" and its ".join(c6)}; only the Waveshare C6 2.16 needs them' if c6 else 'the ESP32-C6 compiler and debugger',
+        inst.replace('esp32s3', 'esp32s3,esp32c6') if c6 else None)
     et = run(py, '-I', '-m', 'esptool', 'version')
     add('esptool', OK if et else FAIL, et or 'ESP-IDF\'s Python has no esptool', None if et else inst)
     ser = run(py, '-I', '-c', 'import serial; print(serial.__version__)')

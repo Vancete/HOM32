@@ -35,6 +35,10 @@ bin/figos sim home tour --profile waveshare-c6-amoled-2.16
 bin/figos check NAME --quick --profile waveshare-c6-amoled-2.16
 ```
 
+`make test BOARD=waveshare-c6-amoled-2.16` in `tools/host` runs figOS's scenarios on it, and this board's own
+(`scenarios-480/`). `bin/figos-board coredump` decodes a crash with ESP-IDF's RISC-V debugger; `bin/figos doctor --board`
+says when it isn't installed.
+
 `flash` refuses a firmware built for another chip. The firmware has its own sdkconfig (`sdkconfig.defaults.c6-amoled-2.16`),
 partition table (`partitions-c6-16mb.csv`) and component lock (`dependencies.lock.esp32c6`).
 

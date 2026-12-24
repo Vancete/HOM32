@@ -281,10 +281,14 @@ OS_STATIC_KB ?= $(if $(WIN),14.3,13.8)
 FIGOS_HOST_TIMING ?= warn
 export FIGOS_HOST_TIMING
 ifneq ($(SIZE),466)
+# (the C6 board: its own scenarios too; it has no installed apps, and no copy of what the panel was sent)
+ifeq ($(BOARD),waveshare-c6-amoled-2.16)
+BOARD_TEST = MORE="$(if $(filter $(FIGOS),$(ROOT)),$(wildcard scenarios-480/*.scn))" SKIP="p7-capture p12-installed-apps"
+endif
 # another size: every scenario with the damage checks (no ESP_LOGE, nothing drawn outside what is sent, the panel equal
 # to a full render every frame); no goldens yet (phase 7 of design/os/multi-size.md)
 test: $(TB)/figos-host
-	MORE="$(if $(filter waveshare-c6-amoled-2.16,$(BOARD)),$(if $(filter $(FIGOS),$(ROOT)),$(wildcard scenarios-480/*.scn)))" ./test.sh $(TB) --no-goldens
+	$(BOARD_TEST) ./test.sh $(TB) --no-goldens
 else
 test: $(TB)/figos-host
 	@if [ "$(ROOT)" = "$(FIGOS)" ]; then $(PYTHON) $(FIGOS)/tools/gen-app-icons.py --check; fi

@@ -4,7 +4,7 @@
 # scenario fully re-rendered every frame (--fresh), frame by frame.
 #   test.sh [BUILD_DIR] [--update | --no-goldens]   (--no-goldens: a size with no goldens yet; the checks only)
 #   SCENARIOS, GOLDEN: the folders of .scn files and of goldens (default: tools/host/scenarios, tools/host/golden)
-#   MORE: scenario files run as well (a board's own: scenarios-480/)
+#   MORE: scenario files run as well (a board's own: scenarios-480/); SKIP: names of scenarios left out (of what a board hasn't)
 # The OS's motion (screen transitions, dialogs, blinds, the system's screens): with SCN/../os-motion.txt (figOS's:
 # tools/host/os-motion.txt), each run is judged against its scenario's line there (host.c, budgets: "OS motion");
 # --os-baseline writes that file again from this build's runs (make os-baseline), after an intended change.
@@ -31,6 +31,7 @@ OSB=$SCN/../os-motion.txt
 if [ -n "$OSREC" ]; then : > "$OSB.new"; fi
 for scn in "$SCN"/*.scn $MORE; do
   name=$(basename "$scn" .scn)
+  case " $SKIP " in *" $name "*) say "skip $name: this board hasn't what it plays"; continue;; esac
   allow=; [ -f "$SCN/../allow.txt" ] && allow="--allow $SCN/../allow.txt"     # (figOS's: tools/host/allow.txt)
   os=; [ -f "$OSB" ] && [ -z "$NOGOLD" ] && os="--os-budget --os-baseline $OSB"
   [ -n "$OSREC" ] && os="--os-budget --os-record $OSB.new"
@@ -63,6 +64,7 @@ fi
 say "== damage-limited frames against full renders"
 for scn in "$SCN"/*.scn $MORE; do
   name=$(basename "$scn" .scn)
+  case " $SKIP " in *" $name "*) continue;; esac
   $H run "$scn" --out "$OUT/$name.fresh" --fresh --hashes "$OUT/$name.fresh.txt" > /dev/null || fail=1
   frames=$(wc -l < "$OUT/$name.limited.txt" | tr -d ' ')
   # (tr: Windows writes the hashes with CRLF, and MSYS2's awk drops a record's last \r but not the one paste leaves inside)

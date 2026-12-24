@@ -508,7 +508,7 @@ def coredump(rest):
     open(raw, 'wb').write(data)
     print(f'core dump: {raw} ({len(data)} bytes)')
     shaline = next((l for l in lines if l.startswith('@CD task')), '')
-    want = shaline.split(' sha ')[-1].strip() if ' sha ' in shaline else ''
+    want = shaline.split(' sha ')[-1].split()[0] if ' sha ' in shaline else ''        # (then, in brackets, what the board thinks of it)
     elfs = [e for e in glob.glob(f'{D}/elf/*.elf') if want and os.path.basename(e).startswith(want)]
     if not elfs: print(f'no kept ELF starts with {want or "?"}: flash (or migrate) keeps them in {D}/elf/'); return
     print(f'ELF: {elfs[0]}')
