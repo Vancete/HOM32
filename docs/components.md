@@ -11,37 +11,34 @@ Every number here was read from the header or the code in `components/figos/` (t
 
 Two things hold for every component:
 
-- **Nothing has a disabled state.** No toolkit call takes a disabled flag. `FIG_STATE_DISABLED` (0.38) is used in one
-  place in the OS, the text view's Undo and Delete. To show that something can't be used now, draw its content at
-  `a * FIG_STATE_DISABLED` yourself and ignore its taps. Better still, leave it out until it can be used. Notes shows its
-  edit tools only with a cursor or a selection.
+- **Nothing has a disabled state.** No toolkit call takes a disabled flag. `FIG_STATE_DISABLED` (0.38) is a
+  token nothing uses now. To show that something can't be used now, draw its content at
+  `a * FIG_STATE_DISABLED` yourself and ignore its taps. Better still, leave it out until it can be used.
 - **Pressed is a state layer.** A pressed container gets its content colour over it at `FIG_STATE_PRESSED` (0.10).
   Components that take a `pressed` argument draw it. Your own containers draw it with
   `fig_rrect(f, x, y, w, h, r, on, a * FIG_STATE_PRESSED)`.
 
-Sample UI (`apps/playground`) shows every component live. `console playground PAGE` in a scenario, or
-`bin/figos dev console playground PAGE`, opens a page at once. The pages are named in each block below.
+Where a component has a page in the simulator, its block says so: figOS's test firmware (`tools/host/src/os_test_main.c`) has
+fixture screens for the sliders and the circular controls, opened with `console pills PAGE` and `console circular PAGE` in the
+scenarios `p6-pills.scn` and `p8-circular.scn`. Not every component has a place in the hub now; those say "none now".
 
 ## Contents
 
 - Buttons: [Button (list row)](#button-a-list-row), [EdgeButton](#edgebutton), [Stacked EdgeButton](#stacked-edgebutton),
   [CompactButton](#compactbutton)
 - Lists: [List](#list), [ListHeader and ListSubHeader](#listheader-and-listsubheader), [List footer](#list-footer)
-- Layers: [Top bar](#top-bar), [Blind](#blind), [Tool blind](#tool-blind), [Slide-up sheet](#slide-up-sheet),
+- Layers: [Top bar](#top-bar), [Blind](#blind), [Slide-up sheet](#slide-up-sheet),
   [AlertDialog](#alertdialog), [AlertDialog with its own buttons](#alertdialog-with-its-own-buttons),
-  [ConfirmationDialog](#confirmationdialog), [Notification](#notification), [Talk bar](#talk-bar),
-  [Link status](#link-status)
+  [ConfirmationDialog](#confirmationdialog), [Notification](#notification)
 - Sliders: [Pill slider](#pill-slider), [Rim slider](#rim-slider), [Split card](#split-card)
 - Circular controls: [Carousel](#carousel), [Dot dial](#dot-dial), [Twin wheels](#twin-wheels),
   [Mode dial](#mode-dial), [Thermostat](#thermostat), [Completing ring](#completing-ring),
   [Slice chart](#slice-chart), [Cross pad](#cross-pad)
-- Text: [Text and text layers](#text-and-text-layers), [Curved text](#curved-text), [TimeText](#timetext),
-  [Text view](#text-view)
+- Text: [Text and text layers](#text-and-text-layers), [Curved text](#curved-text), [TimeText](#timetext)
 - Small parts: [Indicators](#indicators), [Loading indicator](#loading-indicator), [Switch](#switch),
   [Segmented slider (earlier style)](#segmented-slider-earlier-style), [Stepper (earlier style)](#stepper-earlier-style),
   [Divider and scrim](#divider-and-scrim)
-- The face and the launcher: [Tile](#tile), [Complications](#complications), [Ongoing activity](#ongoing-activity),
-  [App icon](#app-icon)
+- The face: [Tile](#tile), [Complications](#complications), [App icon](#app-icon)
 
 ---
 
@@ -96,8 +93,7 @@ L->h[i] = (int16_t)fig_button_height(&b, FIG_ROW_W); L->w[i] = FIG_ROW_W; L->r0[
 fig_button_draw(f, a, &b, 0, 0, w, h, r, 1, pressed);
 ```
 
-**Reference.** Sample UI, `console playground rows` (radio, switch, check, action) and `console playground sections`
-(secondary labels in `tertiary` and `error`). The template's home list.
+**In use.** The devices (`hub/hub.c`), Settings.
 
 ### EdgeButton
 
@@ -136,12 +132,11 @@ static const fig_screen_t MAIN = { …, .edge_action = edge, .edge_tap = edge_ta
 By hand, only for what `.edge_action` and a list footer can't do:
 `fig_edge_button(f, a, FIG_EDGE_ACTION_H, icon, "Label", tonal, pressed)` with `fig_edge_button_hit(FIG_EDGE_ACTION_H, x, y)`.
 
-**Reference.** `apps/pomodoro` (Start/Pause), the template's session screen (Pause/Resume), `apps/controller` (Pair,
-Allow, Retry from Link's status). Sample UI, `console playground edge`.
+**In use.** The keyboard's Connect (`sys/keyboard.c`), a device's and a list's footers.
 
 ### Stacked EdgeButton
 
-**For.** An EdgeButton with its label above its icon, the launcher's "List view" and "Grid view".
+**For.** An EdgeButton with its label above its icon.
 
 **Not for.** An ordinary bottom action. Use the [EdgeButton](#edgebutton).
 
@@ -155,7 +150,7 @@ fig_edge_button_stacked(f, a, FIG_EDGE_M, FIG_ICON_LIST, "List view", false, pre
 // a list's footer in this form: fig_list_footer_stacked(L, icon, "Label", tonal)
 ```
 
-**Reference.** The launcher (`sys/launcher.c`). Sample UI, `console playground stacked`.
+**In use.** None now.
 
 ### CompactButton
 
@@ -174,7 +169,7 @@ round `surfaceContainer`, and the icon in `primary`. The label is `onSurface`. T
 float w = fig_compact_button(f, a, x, y, FIG_ICON_ADD, "Add", true /* outlined */, pressed);
 ```
 
-**Reference.** Sample UI, `console playground small`. No shipped app uses it.
+**In use.** None now.
 
 ---
 
@@ -186,7 +181,7 @@ float w = fig_compact_button(f, a, x, y, FIG_ICON_ADD, "Add", true /* outlined *
 in chord mode. Items shrink to 0.6 and fade to 0.5 toward the top and bottom, and their inner corner stays inside a
 circle 207 px round the centre.
 
-**Not for.** A few large items picked by picture (the [carousel](#carousel)), or text to read (the [text view](#text-view)).
+**Not for.** A few large items picked by picture (the [carousel](#carousel)).
 
 **Anatomy.**
 - `fig_list_alloc()` returns a list in PSRAM. It holds at most `FIG_LIST_MAX` (48) items.
@@ -201,15 +196,13 @@ circle 207 px round the centre.
 **States.**
 - Rest and scrolling (drag, Android's fling, overscroll).
 - Pressed: `L->pressed` is the item a finger is on. Your item callback gets `pressed` and draws the layer. To keep a
-  header from lighting up, set `L->pressed = -1` in `.press` when the pressed item isn't a target (the template's
-  `home_press`).
+  header from lighting up, set `L->pressed = -1` in `.press` when the pressed item isn't a target.
 - Knob and LEDs: the list takes the knob and lights the LEDs with no app code.
 - ScrollAway: `fig_list_step` reports the first item's offset, and TimeText scrolls away with the list.
 
 **Rules.**
 - Call `fig_list_reset` again when the number of rows or a row's height changes.
-- Rebuild rows only when what they show changes. Keep a version counter (`apps/controller`'s `deck_version`, Notes'
-  `N.ver`).
+- Rebuild rows only when what they show changes. Compare a version (`fig_things_version()`).
 - Draw and hit-test from the same numbers.
 
 ```c
@@ -232,8 +225,7 @@ static void enter(void)
 // .tap: int i = fig_list_hit(L, x, y); if (i >= 1) { fig_sfx(FIG_SFX_CLICK); … }
 ```
 
-**Reference.** The template's home screen, `apps/notes` (the notes, a Link card, the empty row, Settings set apart),
-`apps/controller` (the deck). Sample UI, `console playground rows` and `console playground sections`.
+**In use.** The devices (`hub/rows.c`), Settings (`sys/settings_app.c`).
 
 ### ListHeader and ListSubHeader
 
@@ -244,7 +236,7 @@ static void enter(void)
 
 **Anatomy.** The ListHeader is `FIG_TYPE_TITLE_MEDIUM`, centred, in `onBackground`. Its item is `FIG_LIST_HEADER_W`
 (320) × `FIG_LIST_HEADER_H` (92) with `r0` 0, and the text's top at 32. The ListSubHeader is `FIG_TYPE_TITLE_SMALL`, left
-aligned, in `onSurface`. Sample UI's sub-header items are 64 px tall and `FIG_ROW_W` wide, with the text at x 28.
+aligned, in `onSurface`. Sub-header items are 64 px tall and `FIG_ROW_W` wide, with the text at x 28.
 
 **States.** Rest only. Neither is a target. Keep `L->pressed` at −1 on them.
 
@@ -253,7 +245,7 @@ fig_list_header(f, a, "Sections", w / 2, 32);
 fig_list_subheader(f, a, "Today", 28, 20);
 ```
 
-**Reference.** Sample UI, `console playground sections`.
+**In use.** The devices: "Home" and each room.
 
 ### List footer
 
@@ -261,7 +253,7 @@ fig_list_subheader(f, a, "Today", 28, 20);
 112 px) as it reaches its end.
 
 **Not for.** An app's settings. Don't draw the list's action as its last row either. The footer is the list's action.
-A last row that opens a page, such as Notes' Settings, stays an ordinary row.
+A last row that opens a page, such as Settings, stays an ordinary row.
 
 **Anatomy.** As the [EdgeButton](#edgebutton). The list adds room for it under the last item (8 + 112 + 36 px). Its
 height follows the list's end while it moves and eases in after.
@@ -275,7 +267,7 @@ fig_list_footer(L, FIG_ICON_ADD, "Add", false);        // before fig_list_reset
 if (fig_list_hit(L, x, y) == FIG_LIST_FOOTER) { fig_sfx(FIG_SFX_CLICK); add(); }
 ```
 
-**Reference.** The template's "Clear", the notifications list's "Clear all", Sample UI `console playground sections`.
+**In use.** The devices' "Add device", the notifications' "Clear all".
 
 ---
 
@@ -321,9 +313,7 @@ static const fig_top_bar_t *bar(void)
 static const fig_screen_t MAIN = { …, .top_bar = bar };
 ```
 
-**Reference.** `apps/pomodoro` is the reference bar (the phase as the button, TimeText beside it). `apps/weather` (the
-place), `apps/controller` ("Studio Mac" or "No Mac"), `apps/tiles` (the score as a status). Sample UI,
-`console playground bar`.
+**In use.** The devices (`hub/hub.c`: the room, TimeText beside it).
 
 ### Blind
 
@@ -364,35 +354,7 @@ static const fig_menu_t PLACES = { .app = &APP, .title = "Places", .count = coun
                                    .settings_menu = &SETTINGS_M };
 ```
 
-**Reference.** `apps/pomodoro` (a full blind, Settings with a submenu per length), `apps/weather` (the places, then
-Settings with a switch, an action and a fact), `apps/level` (actions set apart from the modes). Sample UI,
-`console playground bar`.
-
-### Tool blind
-
-**For.** A blind that holds one live tool instead of rows. Notes' "Quick note" blind is the recording.
-
-**Not for.** Choices or settings. A tool blind has no rows. An app with a tool blind puts its Settings as the last row
-of its main list, set apart, pushed from the content.
-
-**Anatomy.** `fig_menu_t.tool = &TOOL`, a `fig_blind_tool_t`. `.height` is the blind's bottom edge in px, and the handle
-sits in its last 44 px. `.draw` draws the content through `f`, in screen px. `.draw_moving` and `.moving_box` send only
-a part that moves (a level). The capsule's label is the action ("Quick note"), and its icon is the tool's.
-
-**States.**
-- `.opened` runs once it commits to coming down.
-- `.closed` runs once, whichever way it goes up. What closing means is the app's. Notes saves on every way up, and its ×
-  sets "drop it" and calls `fig_menu_close()`.
-- `.press` and `.tap` get touches on the content above the handle's strip.
-
-```c
-static const fig_blind_tool_t TOOL = { .height = 404, .opened = start, .closed = finish, .draw = draw,
-                                       .draw_moving = level, .moving_box = level_box, .press = press, .tap = tap };
-static const fig_menu_t QUICK = { .app = &APP, .title = "Quick note", .tool = &TOOL };
-// open it from code (the top button, a permission answered): fig_top_bar_open(bar(), 0)
-```
-
-**Reference.** `apps/notes`. Sample UI, `console playground tool`.
+**In use.** The rooms (`hub/hub.c`).
 
 ### Slide-up sheet
 
@@ -421,7 +383,7 @@ and otherwise it springs back. A tap on the top handle, back, and the bottom but
 //        drag: return fig_sheet_drag(&SHEET, L, phase, axis, dy);
 ```
 
-**Reference.** Sample UI, `console playground sheet`. No shipped app uses it.
+**In use.** None now.
 
 ### AlertDialog
 
@@ -461,9 +423,7 @@ fig_alert_open(&(fig_alert_t){ .app = &APP, .icon = FIG_ICON_CLOSE, .title = "Cl
 
 `fig_alert_put_away()` closes it unanswered (its `.on_swiped` runs). `fig_alert_close()` closes it with no callback.
 
-**Reference.** The template ("Clear today?", "End this session?"), `apps/tiles` ("New game?" on the top button),
-`apps/controller` (a confirm before a dangerous action; "Not done" and "Didn't hear back" as dismiss-only errors).
-Sample UI, the Layers page's AlertDialog row (it opens over the list; there is no console page).
+**In use.** "Remove Lamp?" (`hub/device.c`), "Start over?" (`hub/pair.c`), the water alarm (`hub/hub.c`).
 
 ### AlertDialog with its own buttons
 
@@ -483,7 +443,7 @@ fig_alert_open(&(fig_alert_t){ .app = &APP, .icon = -1, .content_h = 3 * 76 + 2 
                                .dismiss_only = true, .on_content_tap = size_tap });
 ```
 
-**Reference.** The power menu (`sys/power.c`). Sample UI, the Layers page's "Dialog, own buttons" row.
+**In use.** The power menu (`sys/power.c`).
 
 ### ConfirmationDialog
 
@@ -503,8 +463,7 @@ rounded square in `errorDim` with a 104 px × in `onError`, which shakes. The te
 fig_confirm_show(true, "Zero set", &APP);
 ```
 
-**Reference.** `apps/level` ("Zero set", "No reading"), the template ("Cleared", "Session done"). Sample UI, the Layers
-page's Confirmation row.
+**In use.** "Removed" (`hub/device.c`).
 
 ### Notification
 
@@ -523,68 +482,11 @@ OS copies up to 47 bytes of title and 119 of text. It slides on `FIG_SPRING_WEAR
 one showing. Opening one removes it from the list.
 
 ```c
-fig_notify_with(&APP, "Timer", "Time's up", open_main, NULL, 0);   // copies up to 32 bytes of data for on_tap
+fig_notify_with(&HUB_APP, "Washing machine", "Done", open_main, NULL, 0);   // copies up to 32 bytes of data for on_tap
 // opened from the list, fig_nav_depth() == 1: push your screen in on_tap
 ```
 
-**Reference.** `apps/timer`, `apps/pomodoro`, the template. Sample UI, the Layers page's Notification row.
-
-### Talk bar
-
-**For.** The bar at the top of the screen while the user speaks: × on the left cancels, 11 bars move with the voice, ✓
-on the right sends.
-
-**Not for.** Recording that the user doesn't watch. Don't use it as a general progress bar.
-
-**Anatomy.** × at (131, 124) and ✓ at (335, 124), each a 32 px radius disc. × is `surfaceContainerHigh` with
-`onSurface`, and `errorContainer` with `onErrorContainer` when armed. ✓ is `primary` with `onPrimary`. A finger sliding
-toward one grows it by 20 %, and past 0.75 of the way it is armed, with `FIG_SFX_ARMED`. After the talk, a 40 px ring
-round ✓ fills during the grace before sending (`fig_talkbar_grace`). It fades on `FIG_SPRING_WEAR_FAST_EFFECTS` and
-slides on `FIG_SPRING_WEAR_EXPRESSIVE_FAST_SPATIAL`.
-
-**States.** Hidden, talking, sliding toward ×, armed on ×, armed on ✓, grace (sending), fading out.
-
-```c
-static fig_talkbar_t bar;
-// talk starts: fig_talkbar_begin(&bar); step: fig_talkbar_step(&bar, dt);
-// draw_moving: fig_talkbar_draw(&bar, f, a, fig_theme(), voice, fig_now());
-// a finger's slide: fig_talkbar_slide(&bar, dx); on release: bool drop = fig_talkbar_cancel_armed(&bar); fig_talkbar_end(&bar);
-```
-
-**Reference.** Notes' Quick note blind. Sample UI, `console playground talk`.
-
-### Link status
-
-**For.** Saying what is wrong with an app's figOS Link connection, in the OS's words, with its one fix: "Notes Host isn't
-running on MacBook Pro", "MacBook Pro may be asleep".
-
-**Not for.** Your own wording. Never write "Mac not connected" yourself. Don't use it for an app with no host.
-
-**Anatomy.**
-- As a screen (`fig_link_status_draw(f, a, &st, cy)`): a 32 px radius disc at (233, cy) with a 36 px icon,
-  `primaryContainer` with `onPrimaryContainer`, or `warningContainer` with `onWarningContainer` when it's something the
-  user can fix. The title in `FIG_TYPE_TITLE_MEDIUM`, 372 px wide, up to 3 lines, `onSurface`. The body in
-  `FIG_TYPE_BODY_SMALL`, `onSurfaceVariant`. `cy` 120 leaves room for the EdgeButton.
-- As a list row (`fig_link_status_card`, `fig_link_status_card_h(&st, FIG_ROW_W)` for its height): a 72 px icon column,
-  `FIG_PAD_SCREEN` padding, the title in `FIG_TYPE_TITLE_SMALL`, the body in `FIG_TYPE_BODY_SMALL` up to 4 lines, and a
-  line in `FIG_TYPE_LABEL_SMALL` saying what a tap does. Container `warningContainer` for a problem, else
-  `surfaceContainer`.
-
-**States.** One per cause (`FIG_LINK_ST_*`). While it connects or wakes the Mac (`fig_link_status_busy`), the disc is
-the [Loading indicator](#loading-indicator), contained: give the screen `.draw_moving` calling
-`fig_link_status_moving(f, a, &st, cy)` and `.moving_box` returning `fig_link_status_box(&st, cy, b)`.
-`fig_link_status_problem` says whether to show it. The fix is `st.action`
-("Retry", "Wake", "Pair", "Allow", or NULL), done by `fig_link_status_act`. The card row is one target with a pressed
-layer.
-
-```c
-fig_link_status(&APP, host, &st);                       // a few times a second, not every frame
-// a screen: draw fig_link_status_draw(f, a, &st, 120); .edge_action returns st.action; .edge_tap calls
-// fig_link_status_act(&APP, &st, answer, ctx)
-```
-
-**Reference.** `apps/controller` (a whole screen per state), `apps/notes` (a card above the list). Sample UI,
-`console playground link`.
+**In use.** The system's (`sys/notify.c`).
 
 ---
 
@@ -645,9 +547,7 @@ static void enter(void) { P = (fig_pill_t){ .axis = FIG_PILL_V, .size = FIG_PILL
 `fig_pill_level(f, a, x, y, w, h, r, level, c)` draws a level as a tonal band behind an icon in a capsule (quick
 settings' tiles).
 
-**Reference.** `apps/timer` (the setting page over an EdgeButton: `.floor`, `.tonal`, `.center_value`),
-`apps/controller` (the sound page: two halves), Settings › Display (an M row). Sample UI, `console playground disc`,
-`halves`, `row`, `inline`. The golden tour is `tools/host/scenarios/p6-pills.scn`.
+**In use.** A light's two halves and a blind's disc (`hub/control.c`), Settings › Display (an M row). `console pills` in `p6-pills.scn`.
 
 ### Rim slider
 
@@ -663,13 +563,13 @@ in degrees. Colours as the pill, with `.tone`. Its hit area reaches 60 px in fro
 value springs on `FIG_SPRING_WEAR_EXPRESSIVE_DEFAULT_SPATIAL`. No disabled state.
 
 ```c
-static fig_rim_slider_t R;             // apps/controller's dial: 296° from 7 o'clock round the top
+static fig_rim_slider_t R;             // 296° from 7 o'clock round the top
 R = (fig_rim_slider_t){ .r = 160, .width = 18, .a0 = 212, .a1 = 508, .dot = 13, .gap = 10.5f, .value = &v, .changed = changed };
 // enter: fig_rim_slider_init(&R); forward _step, _draw (in .draw_moving), _moving_box, _press, _tap, _drag;
 // .swipe_claim: return fig_rim_slider_hit(&R, x, y);
 ```
 
-**Reference.** `apps/controller` (the dial). Sample UI, `console playground rim`.
+**In use.** None now. `p6-pills.scn`.
 
 ### Split card
 
@@ -689,7 +589,7 @@ inside the chord, nothing goes in the last 50 px but an EdgeButton or a rim slid
 fig_split(f, a, &(fig_split_t){ .edge = 276, .from = FIG_SPLIT_TOP, .draw_card = card });
 ```
 
-**Reference.** Sample UI, `console playground split`.
+**In use.** None now. `p6-pills.scn`.
 
 ---
 
@@ -731,7 +631,7 @@ the middle calls `.picked` (grow the next screen out of it with `fig_nav_open_fr
 static fig_carousel_t K = { .n = 5, .value = &cur, .draw_item = item, .name = name, .picked = picked };
 ```
 
-**Reference.** `apps/timer` (the presets). Sample UI, `console playground carousel`.
+**In use.** None now. `p8-circular.scn`.
 
 ### Dot dial
 
@@ -750,7 +650,7 @@ band moves one detent toward the finger, and a tap within 4° of the dot does no
 static fig_dot_dial_t D = { .value = &deg, .steps = 6, .text = text, .changed = changed };
 ```
 
-**Reference.** `apps/timer` (Custom). Sample UI, `console playground dot`.
+**In use.** None now. `p8-circular.scn`.
 
 ### Twin wheels
 
@@ -770,7 +670,7 @@ static fig_wheels_t W = { .w = { { .n = 24, .cyclic = true, .value = &hh }, { .n
                           .label = label, .changed = changed };
 ```
 
-**Reference.** `apps/timer` (the Alarm page). Sample UI, `console playground wheels`.
+**In use.** Settings › Date & time (`sys/datetime_ui.c`). `p8-circular.scn`.
 
 ### Mode dial
 
@@ -788,7 +688,7 @@ static const fig_mode_item_t MODES[] = { { FIG_ICON_SUNNY, "Morning", "Kitchen o
 static fig_mode_dial_t M = { .items = MODES, .n = 4, .value = &mode, .changed = changed };
 ```
 
-**Reference.** Sample UI, `console playground mode`.
+**In use.** None now. `p8-circular.scn`.
 
 ### Thermostat
 
@@ -806,7 +706,7 @@ half of the knob is one step. `.changed` runs on release or a tap, with `*previo
 static fig_thermo_t T = { .value = &target, .previous = &was, .field = FIG_FIELD_HEAT, .changed = changed };
 ```
 
-**Reference.** Sample UI, `console playground thermo`.
+**In use.** A thermostat's page (`hub/control.c`). `p8-circular.scn`.
 
 ### Completing ring
 
@@ -826,7 +726,7 @@ static const fig_ring_param_t PARAMS[] = { { "Brightness", &bright, pct }, { "Wa
 static fig_ring_t R = { .params = PARAMS, .n = 2, .cur = &param, .field = FIG_FIELD_RING, .changed = changed };
 ```
 
-**Reference.** Sample UI, `console playground ring`.
+**In use.** None now. `p8-circular.scn`.
 
 ### Slice chart
 
@@ -845,7 +745,7 @@ static const fig_slice_t S[] = { { "Work", &w }, { "Rest", &r }, { "Play", &p } 
 static fig_slices_t C = { .items = S, .n = 3, .total = 1, .changed = changed };
 ```
 
-**Reference.** Sample UI, `console playground slices`.
+**In use.** None now. `p8-circular.scn`.
 
 ### Cross pad
 
@@ -864,7 +764,7 @@ static fig_pad_t P = { .mode = FIG_XYPAD_DRIVEN, .x = &px, .y = &py, .field = FI
 // each step: fig_pad_drive(&P, x, y, angle, vline);
 ```
 
-**Reference.** `apps/level`. Sample UI, `console playground pad`.
+**In use.** None now. `p8-circular.scn`.
 
 ---
 
@@ -874,7 +774,7 @@ static fig_pad_t P = { .mode = FIG_XYPAD_DRIVEN, .x = &px, .y = &py, .field = FI
 
 **For.** Every line and block of text an app draws, in a type role.
 
-**Not for.** Text along the rim ([curved text](#curved-text)) or text the user edits ([text view](#text-view)).
+**Not for.** Text along the rim ([curved text](#curved-text)).
 
 **Anatomy.**
 - Roles (`fig_text.h`; sizes on the 466 panel): `FIG_TYPE_DISPLAY_*` (80, 60, 48), `FIG_TYPE_TITLE_*` (36, 32, 28),
@@ -894,7 +794,7 @@ fig_text_c(&FIG_TYPE_NUMERAL_LARGE, "4:32", f, FIG_REF_C, 124, th->onSurface, a)
 fig_layer(fig_text_layer(&FIG_TYPE_BODY_MEDIUM, body, 340, 4, FIG_TEXT_CENTER), f, FIG_REF_C - 170, 238, th->onSurfaceVariant, a);
 ```
 
-**Reference.** `apps/tiles` (`fig_text_fit` sizes each tile's number), `apps/weather`. Sample UI, `console playground type`.
+**In use.** Every screen.
 
 ### Curved text
 
@@ -917,13 +817,13 @@ st.cx = FIG_X(f, FIG_REF_C); st.cy = FIG_Y(f, FIG_REF_C); st.radius *= f->k; st.
 fig_curved_draw(&st, "and the bottom", th->onSurfaceVariant, a);
 ```
 
-**Reference.** Sample UI, `console playground curved`.
+**In use.** TimeText and the top bar on a round glass.
 
 ### TimeText
 
-**For.** The time on the top arc, in time-related apps only (Timer with its Stopwatch, and Pomodoro).
+**For.** The time on the top arc, on the devices and the system's screens.
 
-**Not for.** Any other app. Notes, Controller, Weather, Level, Tilt Maze and 2048 show no clock.
+**Not for.** A page of one value or one device, where it says nothing.
 
 **Anatomy.** `FIG_TYPE_ARC_MEDIUM` in `timeText`, 70° at most. A lead (`.lead`, a short status before the time) is in
 `primary`, and alternatives split by `\n` give the first that fits. A new lead fades in over 250 ms. With no time set it
@@ -936,40 +836,7 @@ reads "Time not set", and beside a top bar button "--:--".
 static const fig_screen_t MAIN = { …, .time = true, .top_bar = bar };   // the bar has { .kind = FIG_SLOT_TIME }
 ```
 
-**Reference.** `apps/pomodoro`, `apps/timer`.
-
-### Text view
-
-**For.** Text the user reads and edits on the round glass: a note opened full, with a cursor, selection, handles, the
-loupe, undo, delete and dictation.
-
-**Not for.** A short label or a list of records.
-
-**Anatomy.** The first paragraph (`.title_first_line`) in `FIG_TYPE_TITLE_MEDIUM`, centred and wrapped to the glass's
-chord. `.meta` under it. The rest in `FIG_TYPE_BODY_LARGE` in a column from x 64 to 402. Lines near the glass shrink and
-fade and never reflow. Lines are 42 px apart, and 50 while editing. The cursor is 3 px in `primary`, blinking. The
-selection is `primary` at 34 %. The handles are teardrops with 96 px targets. The loupe is 212 × 72 at 1.6×. Its springs
-are `FIG_SPRING_WEAR_STANDARD_DEFAULT_SPATIAL` for the line spacing and scrolling, and
-`FIG_SPRING_WEAR_EXPRESSIVE_DEFAULT_SPATIAL` for the edit tools.
-
-**States.**
-- Read only (`.editable = false`): a tap calls `.on_readonly_tap` ("Edit it on your Mac").
-- Editing: a cursor or a selection, with the edit tools (undo, the mic as an EdgeButton, delete) shown.
-- Disabled tools: Undo with nothing to undo and Delete with nothing to delete are drawn at `FIG_STATE_DISABLED`. This is
-  the only disabled state in the OS.
-- Dictation pending: a pill at the cursor with the level, then three dots or a label.
-- While editing, a swipe right from anywhere ends the editing, and a second one is back. The left edge band is always
-  back.
-
-```c
-static fig_textview_t *tv;            // tv = fig_textview_alloc(&APP) in enter; ≤ FIG_TEXT_MAX (16 KB)
-// screen (not const): .raw → fig_textview_touch, .step → fig_textview_step + NOTE.swipe = fig_textview_swipe(tv),
-// .draw → fig_textview_draw, .draw_moving/.moving_box → fig_textview_draw_moving/_moving_box,
-// .top_press → fig_textview_end_editing
-```
-
-**Reference.** `apps/notes`. Sample UI, `console playground text` (read only) and `console playground edit`.
-design/round-shell/notes.md is the spec.
+**In use.** The devices, Settings.
 
 ---
 
@@ -997,7 +864,7 @@ fig_page_indicator(f, a, 3, page);           // page: a float while it moves
 fig_level_indicator(f, a, volume);
 ```
 
-**Reference.** Sample UI, `console playground indicators`.
+**In use.** Every list; the home's pages.
 
 ### Loading indicator
 
@@ -1026,9 +893,7 @@ static bool box(int b[4]) { return waiting && fig_loading_box(FIG_REF_C, 200, FI
 // in the fig_screen_t: .draw_moving = moving, .moving_box = box
 ```
 
-**Reference.** Settings › Wi-Fi › Use your phone (`sys/wifi_ui.c`, M, between the steps), the [Link status](#link-status)
-screen while it connects (contained, in the icon's disc), `apps/controller` (contained, getting the deck),
-`apps/weather` (S, the first fetch).
+**In use.** None now: the hub's waits say in words what they wait for, and count.
 
 ### Switch
 
@@ -1047,7 +912,7 @@ blind a `FIG_MENU_SWITCH` row.
 fig_switch(f, a, x, y, sw.value);            // sw: a spring on FIG_SPRING_WEAR_FAST_EFFECTS
 ```
 
-**Reference.** Sample UI, `console playground small` and `console playground rows`.
+**In use.** A row in the devices.
 
 ### Segmented slider (earlier style)
 
@@ -1060,7 +925,7 @@ and n segments between them, the filled ones 24 px tall in `primary`.
 **States.** Rest. Pressed: a 48 px radius disc of `onSurface` at `FIG_STATE_PRESSED` behind − or + (`pressed` −1 or +1).
 No disabled state.
 
-**Reference.** Sample UI, `console playground small`. No shipped app uses it.
+**In use.** None now.
 
 ### Stepper (earlier style)
 
@@ -1072,9 +937,9 @@ For a new value with a few steps, prefer a vertical [pill](#pill-slider) with `.
 y 164, and the value in `FIG_TYPE_NUMERAL_LARGE` at y 204.
 
 **States.** Rest. Pressed: the pressed button gets `onSurface` at `FIG_STATE_PRESSED`. No disabled state. It doesn't take
-the knob by itself: Sample UI's page offers it with `fig_rotary_offer` and lights the LEDs with `fig_rotary_level`.
+the knob by itself: offer it with `fig_rotary_offer` and light the LEDs with `fig_rotary_level`.
 
-**Reference.** Sample UI, `console playground stepper`.
+**In use.** None now.
 
 ### Divider and scrim
 
@@ -1084,11 +949,11 @@ under something that floats over scrolling content.
 
 **Not for.** Separating list rows. The list's 8 px gap does that.
 
-**Reference.** `apps/weather` (the divider at y 287), `apps/notes` (the scrim under its toast).
+**In use.** None now.
 
 ---
 
-## The face and the launcher
+## The face
 
 design/os/face-model.md describes the faces and what an app can put on them.
 
@@ -1112,7 +977,7 @@ static void tile_start(void) { start_pause(); fig_sfx(FIG_SFX_CLICK); }
 static const fig_tile_t TILE = { .draw = tile_draw, .tap = tile_tap, .button = tile_button, .on_button = tile_start };
 ```
 
-**Reference.** `apps/timer`, `apps/pomodoro`, `apps/weather` (no button).
+**In use.** The hub's (`hub/hub.c`, "Lights off").
 
 ### Complications
 
@@ -1144,47 +1009,25 @@ static const fig_comp_provider_t NOW = { .id = "weather.now", .name = "Now",
 // when the data changes: fig_comp_changed("weather.now")
 ```
 
-**Reference.** `apps/weather` (`weather.now`, `valid_until`), `apps/timer` (`timer.left`, a countdown; `stopwatch.time`, a
-count-up), the OS's `sys.battery`.
-
-### Ongoing activity
-
-**For.** A task the user started and may want to return to while it runs: a timer, a focus session. The OS shows a chip
-with a ring at 6 o'clock on every face that doesn't already show the app.
-
-**Not for.** Something that runs without the user starting it, or a state that never ends.
-
-**Anatomy.** `fig_ongoing_t`: an icon (or `.draw_icon`), `.progress` from 0 to 1 (below 0, a turning arc), `.status`
-(`%T` becomes a live count from `count_to` or `count_from`), `.on_tap` (NULL opens the app). Progress is kept in ½° steps.
-It is dropped when not updated for `.timeout_s` (600 s by default). Four can run at once.
-
-**States.** Running with progress, running indeterminate, ended.
-
-```c
-h = fig_ongoing_start(&APP, &(fig_ongoing_t){ .icon = FIG_ICON_TIMELAPSE, .progress = left / total });
-fig_ongoing_update(h, left / total, NULL);
-fig_ongoing_end(h);                                            // a stale handle does nothing
-```
-
-**Reference.** `apps/pomodoro`, `apps/timer`.
+**In use.** The hub's "Lights on" and "Temperature" (`hub/hub.c`).
 
 ### App icon
 
-**For.** The app's icon: a full-bleed disc with artwork, drawn by the OS in the launcher, notifications, the tile's
-title, Settings › Apps, the ongoing chip and an "App shortcut" complication.
+**For.** The app's icon: a full-bleed disc with artwork, drawn by the OS on notifications, the tile's title,
+the system's dialogs and an "App shortcut" complication.
 
 **Not for.** Icons inside the app's screens. Use `fig_icon` with an `FIG_ICON_*` glyph at a `FIG_ICON_SIZE_*` size.
 
 **Anatomy.** An SVG of 192 × 192 in `design/round-shell/icons/NAME.svg` (flat, for every panel) and optionally
-`NAME.hd.svg` (detailed, for panels 400 px and wider), made into `apps/NAME/NAME_icon.c` by `tools/gen-app-icons.py` at
+`NAME.hd.svg` (detailed, for panels 400 px and wider), made into a `.c` file by `tools/gen-app-icons.py` at
 128, 92, 66, 48 and 36 px. The OS draws the disc analytically at the exact size and resamples the art, so it stays smooth
 while it scales. design/round-shell/icons/README.md describes the look.
 
-**States.** `fig_app_icon_dim` multiplies it toward black (the launcher's sphere). Without artwork the OS draws
+**States.** `fig_app_icon_dim` multiplies it toward black. Without artwork the OS draws
 `.draw_icon`, else `.icon` on a disc of the app's primary.
 
 ```c
 fig_app_icon(f, a, &APP, cx, cy, 88);
 ```
 
-**Reference.** Every app in `apps/`. Sample UI, `console playground icons`.
+**In use.** The hub's and Settings' (design/round-shell/icons/README.md).

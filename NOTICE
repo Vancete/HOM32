@@ -24,8 +24,6 @@ This product includes third-party work, each under its own licence:
   bands, the microphone's gain and high-pass) learnt from Meta's Muse Gadget SDK, Copyright Meta Platforms, Inc. and
   affiliates, under the Apache License 2.0 (https://github.com/facebookincubator/muse-gadget-sdk; components/figos/core/
   board.c, audio.c, components/figos/sys/os.c).
-- QR Code generator library, Copyright Project Nayuki, under the MIT License
-  (components/figos/third_party/qrcodegen/; LICENSE.txt there).
 - esptool-js 0.7.0, Copyright Espressif Systems, under the Apache License 2.0, which bundles pako 2.1.0, Copyright Vitaly Puzrin and Andrei Tuputcyn, under the MIT License, with zlib's notice
   for its zlib port (web/vendor/esptool-js-0.7.0.js; web/vendor/esptool-js-LICENSE and web/vendor/pako-LICENSE).
 - Monocypher, Copyright Loup Vaillant and contributors, under the 2-clause BSD licence or CC0 1.0
@@ -34,10 +32,8 @@ This product includes third-party work, each under its own licence:
   (components/figos/third_party/stb_truetype.h; the notice at the end of the file).
 - cJSON, Copyright Dave Gamble and contributors, under the MIT License
   (tools/host/third_party/cJSON/; LICENSE there).
-- WAMR (WebAssembly Micro Runtime) 2.4.5, Copyright the Bytecode Alliance and contributors, under the Apache License 2.0
-  with LLVM Exceptions (components/wamr/wamr/; LICENSE and ATTRIBUTIONS.md there; components/wamr/port/ changes two
-  of its files).
 
 A firmware binary built from this repository also contains ESP-IDF (Espressif Systems, Apache License 2.0, with the
 components listed in its COPYRIGHT.rst) and the ESP-IDF components in dependencies.lock, each under the licence in its
-folder in managed_components/.
+folder in managed_components/. For the ESP32-C6 one of them is esp-zigbee-lib (Espressif Systems, Apache License 2.0), the
+Zigbee stack, whose core comes as compiled libraries.

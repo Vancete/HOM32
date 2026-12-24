@@ -8,7 +8,7 @@ This page covers building, testing, the rules a change must pass, and how to sen
 
 ```bash
 bin/figos doctor                       # what's missing, with the command to fix each
-bin/figos sim                          # the whole firmware in the simulator
+bin/figos sim                          # the hub in the simulator, with made-up Zigbee devices
 bin/figos-board flash                  # build and flash a board (ESP-IDF 5.5.2)
 ```
 
@@ -17,10 +17,9 @@ bin/figos-board flash                  # build and flash a board (ESP-IDF 5.5.2)
 No workflows run in this repository, so run the checks on your own computer before you open a pull request:
 
 ```bash
-make -C tools/host test                # the OS's scenarios against their goldens, the harness's own tests
-bin/figos check APP                    # for each app you changed: lint, static RAM, its scenarios, the budgets
-bin/figos check APP --profile crowpanel-1.28   # the same at 240 × 240, when the change can affect the CrowPanel
-bin/figos check APP --profile waveshare-c6-amoled-2.16   # the same on the ESP32-C6's square glass, without PSRAM
+bin/figos check --quick                # the lint, and the hub's scenarios on its board's glass (about a minute)
+bin/figos check                        # the same, and the harness's tests for the three boards, side by side
+make -C tools/host BOARD=waveshare-c6-amoled-2.16 asan    # every scenario under AddressSanitizer
 ```
 
 `make test` must pass for any change under `components/figos/`, `tools/host/` or `main/`. A change that touches the
@@ -34,20 +33,20 @@ is intended:
 
 ```bash
 cd tools/host && make update-goldens    # the OS's goldens
-bin/figos golden APP SCENARIO           # an app's goldens, from its last run
 ```
 
 Look at the new images before committing them, and say in the commit which screens changed and why.
 
 ## The rules
 
-- **Apps** follow the rules in [AGENTS.md](AGENTS.md) and [docs/apps.md](docs/apps.md). `bin/figos check` enforces
-  most of them: colours only from the theme, text only in type roles, nothing that blocks, every bottom button an
-  EdgeButton, static RAM under 8 KB, a scenario that visits every screen.
+- **The hub's screens** follow the rules in [AGENTS.md](AGENTS.md). `bin/figos check` enforces most of them: colours only from
+  the theme, text only in type roles, nothing that blocks, every bottom button an EdgeButton. They know devices only through
+  `fig_things.h`.
+- **What comes over the radio is untrusted.** Check every length in a frame before reading it.
 - **The OS** (`components/figos/`): keep the public API in `components/figos/include/` and everything else private.
   Every public name starts with `fig_` or `FIG_`. A change to the API says so in AGENTS.md in the same commit.
-- **Internal RAM** is scarce on the board (about 30 KB free with Wi-Fi up). Put buffers and task stacks in PSRAM.
-  `make test` budgets the OS's static RAM.
+- **Memory** is scarce on the board (about 150 KB free with Zigbee and Wi-Fi up, and no PSRAM). Make a buffer when its page
+  opens and free it once the page has left. `make test` budgets the static RAM.
 - **Board facts** go in the board's profile (`tools/figos/profiles/*.json`), with what was checked on the board and
   how. `make test` checks the firmware's constants against the profiles.
 - **Documentation** says what is true now, in plain sentences.
@@ -55,7 +54,7 @@ Look at the new images before committing them, and say in the commit which scree
 ## Commits and pull requests
 
 - One change per commit. The subject names the area and says what changed, for example
-  `Lamp: the colour ring follows a finger round the edge`.
+  `Zigbee: a bulb switched off at the wall is asked every five minutes`.
 - Explain in the body why, and what you ran to check it.
 - No workflows run in this repository. The test is the run on your computer (`make test`, `bin/figos check`).
 - There are no published releases yet. `tools/board/make-release.py` builds a release folder from your own build.

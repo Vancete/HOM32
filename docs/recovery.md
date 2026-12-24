@@ -1,32 +1,28 @@
 # Recovery
 
-What figOS does when an app or the firmware fails, and what you can do from the device and from a computer.
+What the hub does when its own code or the system's fails, and what you can do from the device and from a computer.
 
 ## What the device does on its own
 
 Every boot records why the last one ended (a power-on, a restart, a crash, a watchdog). The board's log shows it as
 `recovery: boot: <why>`, and `bin/figos-board log` prints the log.
 
-- **An app blamed for a crash.** A panic or a watchdog reset inside an app's callback, its `on_start` included, is
-  blamed on that app. A panic is blamed only when the core dump is whole, is this firmware's, and shows the frame loop
-  crashed.
-- **Quarantine.** An app blamed twice without an hour of uptime in between is turned off. It stays installed but does
-  not start. Turn it back on in Settings › System, or from the safe-mode screen ("Turn on NAME"); it starts after a
-  restart. Up to 8 apps can be turned off this way.
+- **The hub blamed for a crash.** The system tells its own crashes from those inside the hub's code. A panic is blamed only
+  when the core dump is whole, is this firmware's, and shows the frame loop crashed.
+- **Turned off.** Blamed twice without an hour of uptime in between, the hub is left out at the next start: the face and
+  Settings work, and there are no devices on screen. Turn it back on in Settings › System, or from the safe-mode screen; it
+  starts after a restart. The network and its devices are kept.
 - **Safe mode** after four faulty boots in a row (the count is cleared by a minute of uptime). Only the system starts:
-  no apps, no Wi-Fi, no figOS Link. The screen says why and offers Restart (start normally), the apps that were turned
-  off, and the resets below.
+  no devices, no Zigbee, no Wi-Fi. The screen says why and offers Restart (start normally), the hub if it was turned off,
+  and the resets below.
 - **Unreadable settings** also start safe mode. The settings partition is left as it is; only a factory reset erases
   it.
-- **An installed WebAssembly app** that faults (an access outside its memory, a stack overflow, a division by zero, a
-  callback past its time) is closed on the next frame with a notification that says why, for example "It went outside
-  its memory." The device does not restart and the app is not quarantined; opening it again starts it fresh.
 
 ## Starting safe mode by hand
 
-- **The bottom button five times within 3 seconds**, in the first 10 seconds after boot. On the Waveshare board this
-  is the lower side button; on the CrowPanel it is the BOOT button on the back. After a boot that ended in a fault, the
-  OS waits 2 seconds before starting any app so there is time for this.
+- **The bottom button five times within 3 seconds**, in the first 10 seconds after boot. It is the
+  button marked BOOT. After a boot that ended in a fault the system waits 2 seconds before it starts the hub, so there is
+  time for this.
 - **Settings › System › Restart in safe mode.**
 - **The console**: `safe` (over USB: `bin/figos dev --target board console safe`).
 
@@ -38,9 +34,12 @@ In Settings › System, and on the safe-mode screen:
 
 | Reset | What is erased | What stays |
 | --- | --- | --- |
-| Reset network | the saved Wi-Fi networks | apps, their data, pairings |
-| Reset app data | every app's data and settings | Wi-Fi, pairings, the device's own settings |
-| Factory reset (asked twice) | everything: settings, Wi-Fi, apps' data, pairings with computers, notes not yet sent to a computer | the firmware |
+| Reset network | the saved Wi-Fi networks | the Zigbee network and its devices |
+| Reset app data | the devices as the hub knows them, their names and rooms, its settings | Wi-Fi, the device's own settings |
+| Factory reset (asked twice) | everything: settings, Wi-Fi, the Zigbee network and its keys, the devices | the firmware |
+
+To forget only the Zigbee network: Settings › Zigbee › Start over. After any of the last two every device has to be reset and
+paired again.
 
 Each reset is written to a journal first and runs after a restart. If the power is cut or it fails part way, the next
 boot goes to safe mode, which offers "Try the reset again" (it continues where it stopped) or "Cancel the reset".
@@ -49,7 +48,7 @@ The console has the same resets: `reset network`, `reset appdata`, `reset factor
 
 ## Holding the top button
 
-On the Waveshare board, **holding the top button for 10 seconds always turns the board off**. The power chip (AXP2101)
+On the Waveshare boards, **holding the top button for 10 seconds always turns the board off**. The power chip (AXP2101)
 does it, whatever the firmware is doing. The CrowPanel has no power chip and no off switch; unplug it.
 
 ## Over USB
@@ -73,14 +72,14 @@ partitions" in the log: flash again. Flashing keeps settings and data.
 
 The first flash of figOS replaces the board's factory firmware, and nothing in figOS can bring it back. To keep it,
 read the whole flash into a file before that first flash, from ESP-IDF's environment:
-`esptool.py --chip esp32s3 -p PORT read_flash 0 ALL backup.bin`. `esptool.py --chip esp32s3 -p PORT write_flash 0
+`esptool.py --chip esp32c6 -p PORT read_flash 0 ALL backup.bin`. `esptool.py --chip esp32c6 -p PORT write_flash 0
 backup.bin` writes it back.
 
 **Erase everything** over USB, settings included, then flash:
 
 ```bash
 . ~/esp/esp-idf/export.sh
-esptool.py --chip esp32s3 -p PORT erase_flash
+esptool.py --chip esp32c6 -p PORT erase_flash
 bin/figos-board flash
 ```
 

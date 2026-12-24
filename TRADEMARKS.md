@@ -18,14 +18,15 @@ endorsed by or sponsored by any of them.
 | --- | --- | --- |
 | Google, Wear OS, Material, Material Design, Material Symbols, Android, Jetpack Compose, Chrome | Google LLC | figOS's look and motion are modelled on Wear OS 6 and Material 3 Expressive; the icons are Material Symbols; the web flasher runs in Chrome |
 | Google Sans, Google Sans Flex | Google LLC | the type figOS draws with (below) |
-| Espressif, ESP32, ESP32-S3, ESP-IDF | Espressif Systems | the chip figOS runs on and the framework it is built with |
-| Waveshare | Waveshare | the maker of the ESP32-S3-Touch-AMOLED-1.75C board |
+| Espressif, ESP32, ESP32-S3, ESP32-C6, ESP-IDF | Espressif Systems | the chip figOS runs on and the framework it is built with |
+| Waveshare | Waveshare | the maker of the ESP32-C6-Touch-AMOLED-2.16 and ESP32-S3-Touch-AMOLED-1.75C boards |
 | Elecrow, CrowPanel | Elecrow | the maker of the CrowPanel 1.28" rotary display |
 | GitHub | GitHub, Inc. | the maker of Monaspace, and where Mona Sans is published (fonts, below) |
-| Apple, Mac, macOS, Apple Notes, HomeKit, Keychain | Apple Inc. | the computer the tools run on, and the apps figOS Link hosts drive |
+| Apple, Mac, macOS, Apple Notes, HomeKit, Keychain | Apple Inc. | the computer the tools run on, and what the example hosts in `link/` drive |
 | Microsoft, Windows, PowerShell, Edge | Microsoft Corporation | the tools run on Windows; the web flasher runs in Edge |
 | Linux | Linus Torvalds | the tools run on Linux |
-| Open-Meteo | Open-Meteo | the weather data `apps/weather` uses |
+| Zigbee, Matter | Connectivity Standards Alliance | the hub speaks Zigbee; Matter is named as something it does not do yet. The hub is not a certified product |
+| Aqara, IKEA, Tuya | their owners | named where the hub treats their devices in a way of their own, or does not support them |
 
 ## Fonts
 

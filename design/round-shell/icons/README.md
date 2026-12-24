@@ -1,11 +1,9 @@
-# App icons
+# Icons of the hub and of Settings
 
-Every figOS app has an icon: a full-bleed disc with artwork on it. This folder holds the reference apps' icon sources,
-one SVG per app (and an optional detailed form beside it), and this page says how to draw your own and turn it into C
-with `tools/gen-app-icons.py`. The OS draws the icon in the launcher's grid and list, on notification cards and in the
-notifications list, in the app's tile title, in Settings › Apps, on the ongoing-activity chip (when the activity has no
-icon of its own), and as an "App shortcut" complication it adds for every app with artwork (`<id>.app`). The API is
-`components/figos/include/fig_app_icon.h`.
+Each has an icon: a full-bleed disc with artwork on it. This folder holds their sources, one SVG (and an optional detailed
+form beside it), and this page says how to draw one and turn it into C with `tools/gen-app-icons.py`. The OS draws it on
+notification cards and in the notifications list, in the tile's title, in the system's dialogs, and as an "App shortcut"
+complication. The API is `components/figos/include/fig_app_icon.h`.
 
 ## 1. The look
 
@@ -13,19 +11,17 @@ The icons follow the Material 3 Expressive product icons of the Pixel Watch laun
 
 1. The disc is one flat colour, drawn by the OS. Pick it from your app's own screens: the colour of its seed, its field
    or its main art. Saturated primaries read as toys next to the rest of the set.
-2. The glyph is bold and rounded and fills about 60 to 70 % of the disc. It says what the app is: the reference Timer is
-   a dial, Tilt Maze is its own round maze, 2048 is a 2 × 2 board of its tiles.
+2. The glyph is bold and rounded and fills about 60 to 70 % of the disc. It says what the thing is.
 3. Use two or three tones of the app's palette in overlapping planes. A detailed form may use soft gradients and
    translucent glass planes.
-4. Each shape is opaque where it overlaps another. One shape never shows through another (the reference Weather's
-   cloud is opaque, with the sun behind it).
+4. Each shape is opaque where it overlaps another. One shape never shows through another.
 5. The icon must read at 36 px on black, its smallest size.
 
 Do: keep the art off the disc's edge. The generator clips it 1.25 px inside the disc, so the OS's antialiased circle
 is the only edge.
 Don't: use specular highlights, sphere shading, drop shadows, vignettes, sheens, halos, glows, extra rings round
 things, outlines, hand-drawn strokes or texture.
-Don't: make the disc black or near-black. On the black launcher it disappears and the icon reads as loose art. The
+Don't: make the disc black or near-black. On black it disappears and the icon reads as loose art. The
 generator refuses a disc whose brightest channel is below `0x24`. For a dark icon use a dark grey such as `#2B2930` or
 lighter.
 
@@ -43,7 +39,7 @@ and one flat fill. The generator reads its colour and never rasterises it.
 
 There are two kinds of content.
 
-- **The colour form** (every reference app uses it). Anything goes after the disc. The generator renders the art with
+- **The colour form** (both icons here use it). Anything goes after the disc. The generator renders the art with
   resvg without the disc, flattens it over the disc's colour, and stores it as 8-bit indices into one palette of up to
   256 colours (index 0 is the disc).
 - **The flat form.** Instead of free art, a `<g id="glyph" fill="#RRGGBB">` and an optional
@@ -77,7 +73,7 @@ into the app's one `.c` file under `#if FIG_W >= 400`, so each board compiles on
 Put the SVG in `design/round-shell/icons/NAME.svg` (and `NAME.hd.svg` if you have one), then run:
 
 ```bash
-python3 tools/gen-app-icons.py NAME --svg design/round-shell/icons/NAME.svg --out apps/NAME/NAME_icon.c --symbol NAME_ICON
+python3 tools/gen-app-icons.py NAME --svg design/round-shell/icons/NAME.svg --out FOLDER/NAME_icon.c --symbol NAME_ICON
 ```
 
 - It needs resvg (`brew install resvg`; on Windows MSYS2's, see `bin/figos doctor`) and Pillow.
@@ -88,9 +84,9 @@ python3 tools/gen-app-icons.py NAME --svg design/round-shell/icons/NAME.svg --ou
 - Run with no arguments, it regenerates figOS's own icons into their folders. `--check` fails when one of figOS's own
   outputs is older than its SVG or the bitmaps it draws; `make test` runs it.
 
-The generated file is committed, so a build needs no resvg. Then wire it into the app:
+The generated file is committed, so a build needs no resvg. Then wire it in:
 
-1. Add `NAME_icon.c` to the `SRCS` in `apps/NAME/CMakeLists.txt`.
+1. Add the file to `SRCS` in `components/figos/CMakeLists.txt`.
 2. Declare `extern const fig_app_icon_t NAME_ICON;` and set `.icon_image = &NAME_ICON` in the `fig_app_t`.
 3. Keep `.icon` (an OS glyph, `FIG_ICON_*`) as the fallback.
 
@@ -101,32 +97,15 @@ To draw the icon yourself, call `fig_app_icon(f, a, &APP, cx, cy, d)`, or `fig_a
 - The disc is the OS's analytic antialiased circle at the exact fractional centre and diameter, drawn every frame, so a
   moving, shrinking icon has a smooth edge at every size.
 - The art is the smallest made size at or above the size drawn, resampled bilinearly in fixed point at the exact
-  fractional offset. Nothing steps while the launcher's sphere scales an icon, an app grows out of its icon, or the
-  swipe back shrinks it in.
+  fractional offset. Nothing steps while it scales.
 - At alpha below 1 each pixel moves toward the faded disc by the same amount, which is exactly the icon at that alpha.
-  The launcher's rim dimming is a multiply toward black.
 
-## 6. The reference set
+## 6. The two here
 
-Each reference app's icon is in this folder as `NAME.svg` and `NAME.hd.svg`. Open them as worked examples.
-
-| App | Disc | Art |
+| Icon | Disc | In |
 | --- | --- | --- |
-| Clock (`timer`) | navy `#283C6B` | a cream dial, 12 ticks, two dark hands, an amber timer sector |
-| Pomodoro | tomato `#D24A3D` | a pale pink ring (25 minutes left) on a rose track, "25", a sage star calyx |
-| 2048 (`tiles`) | ochre `#EBA431` | the 2 × 2 tiles 2 0 4 8 in cream, the 8 in brown |
-| Level | cream `#F4E8CC` | a vial close up: cream liquid, the orange bubble, two brown marks |
-| Weather | blue `#4C90DA` | a soft gold sun behind an opaque white cloud |
-| Tilt Maze (`tiltmaze`) | blue `#2B4C80` | the round maze: pale-blue walls, a green goal, an amber ball |
-| Orbit | navy `#223B70` | the field's ring, a pale paddle on the rim, a light-blue ball and its trail |
-| Controller | coral `#E35E3D` | the 2 × 2 deck: play lit in cream; fast-forward, bolt and record on rose keys |
-| Notes | honey `#E9B743` | a cream speech bubble with a voice in it |
-| Sample UI (`playground`) | graphite `#383D4F` | a switch, a button and a slider |
-| Lamp | graphite `#35343E` | the ring of 24 hues around a white light |
-| Settings | slate grey `#596377` | Material Symbols' gear |
-
-The discs come from each app's own scheme (`core/theme.c`) and fields (`ui/circ.c`). Neighbours in the launcher differ
-in hue.
+| `home` | the hub's | `components/figos/hub/hub_icon.c` |
+| `settings` | slate grey `#596377`, Material Symbols' gear | `components/figos/sys/` |
 
 ## Sources
 

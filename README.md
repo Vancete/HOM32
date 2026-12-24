@@ -1,216 +1,118 @@
-<h1 align="center">figOS</h1>
+<h1 align="center">Home hub</h1>
 
 <p align="center">
-An open-source operating system for ESP32 devices with a small touchscreen.<br>
-It runs on three boards, and the whole OS also runs in a simulator on your computer.
+A small Zigbee hub with a touch screen, on the Waveshare ESP32-C6-Touch-AMOLED-2.16.<br>
+No cloud, no account, no phone: the devices, their rooms and their controls are on the glass.
 </p>
 
 <p align="center">
 <a href="docs/getting-started.md"><b>Get started</b></a> ·
-<a href="docs/tutorial.md"><b>Tutorial</b></a> ·
-<a href="docs/apps.md"><b>Write an app</b></a> ·
-<a href="docs/components.md"><b>Components</b></a> ·
+<a href="design/os/hub.md"><b>How it works</b></a> ·
+<a href="docs/known-issues.md"><b>Known issues</b></a> ·
 <a href="AGENTS.md"><b>AGENTS.md</b></a>
 </p>
 
 <p align="center">
-<img src="docs/images/readme/hero.webp" width="900" alt="The figOS launcher, app list and Notes playing on a round device, with the launcher, notifications, quick settings, dropdowns, tiles and the Clock app around it">
+<img src="docs/images/hub.png" width="760" alt="Six screens: the clock with how many lights are on and the temperature, the devices by room, a light's brightness and white, a thermostat, a device being added, and the keyboard for a Wi-Fi password">
 </p>
 
-<br>
+The hub is a Zigbee coordinator. It makes the network, lets devices in, and shows them by room: lights, plugs, blinds,
+thermostats, and sensors for temperature, doors, motion, water and smoke. A tap switches a light; holding it opens its page.
+Water or smoke turns the screen on and rings until somebody answers.
 
-figOS gives a round screen a clock face, an app launcher, notifications, quick settings, tiles and Settings. Its
-controls, type scale and spring motion follow Wear OS and Material 3. Apps are written in C against one header,
-`figos.h`, or installed over USB as WebAssembly without reflashing.
+It is built on [figOS](https://github.com/lcoutodemos/figOS), an operating system for small touch screens that looks and
+moves like Wear OS. figOS's apps, its launcher and its set-up from a phone are not here: this firmware does one thing.
 
-**figOS 0.1 is a developer preview.** It has no updates over the air, no Bluetooth and no notifications from a
-phone yet, and the C API can change in any 0.x release. [docs/known-issues.md](docs/known-issues.md) lists the
-rest.
+**It is a first version.** The network runs on the board, but no real Zigbee device has been paired with it yet: the devices were
+played by the simulator. [docs/known-issues.md](docs/known-issues.md) lists what isn't verified and what isn't built.
 
-## Four swipes from the clock face
+## Using it
 
-<img src="docs/images/readme/swipes.webp" width="240" align="right" alt="The launcher, notifications, tiles and quick settings, one after the other">
+| | |
+| --- | --- |
+| Swipe up from the clock, or the bottom button | the devices |
+| Tap a device | switches it, or opens its value |
+| Hold a device | its page: brightness, name, room, Remove |
+| The button at the top of the devices | the rooms |
+| Add device | lets devices in for three minutes, while the page shows |
+| Swipe left, right or down from the clock | the hub's tile, the notifications, quick settings |
+| Swipe right | back |
+| Top button | the clock, and from the clock the devices |
 
-Swipe up from the clock face for your apps, right for notifications, left for tiles and down for quick settings.
-The top button goes back to the face from anywhere, and the bottom button opens the launcher.
+Wi-Fi is only for the time. It is joined in Settings › Wi-Fi, by typing the password on the screen, or from a computer over USB.
 
-Swipe right from the left edge to go back. Inside an app, a swipe down from the top opens
-that app's menu, which comes down from its top bar.
+## Run it on your computer
 
-<br clear="right">
-
-## Components made for a round display
-
-<img src="docs/images/readme/components.webp" width="240" align="right" alt="The carousel, twin wheels, thermostat, completing ring, slice chart, mode dial, dot dial and two sliders, one after the other">
-
-figOS has eight controls built for the circle: the carousel, twin wheels, a thermostat, a completing ring, a slice
-chart, a mode dial, a dot dial and a pair of sliders. A toolkit of lists, buttons, dialogs, sheets and the
-EdgeButton sits under them, and every app shares it.
-
-All of them run on the device in the Sample UI app. [docs/components.md](docs/components.md) says what each one is
-for.
-
-<br clear="right">
-
-## Eleven apps to start from
-
-Each reference app is a small, working example of one part of the system. Copy the one closest to your idea, or
-start from the template with `bin/figos new app NAME`. [AGENTS.md](AGENTS.md#what-an-app-is) has a table of what
-each app shows a developer how to do.
-
-<p align="center">
-<img src="docs/images/readme/icons/timer.png" width="52" alt="Timer">
-<img src="docs/images/readme/icons/pomodoro.png" width="52" alt="Pomodoro">
-<img src="docs/images/readme/icons/tiles.png" width="52" alt="2048">
-<img src="docs/images/readme/icons/level.png" width="52" alt="Level">
-<img src="docs/images/readme/icons/tiltmaze.png" width="52" alt="Tilt Maze">
-<img src="docs/images/readme/icons/weather.png" width="52" alt="Weather">
-<img src="docs/images/readme/icons/controller.png" width="52" alt="Controller">
-<img src="docs/images/readme/icons/notes.png" width="52" alt="Notes">
-<img src="docs/images/readme/icons/playground.png" width="52" alt="Sample UI">
-<img src="docs/images/readme/icons/orbit.png" width="52" alt="Orbit">
-<img src="docs/images/readme/icons/lamp.png" width="52" alt="Lamp">
-<br>
-<sub>Timer · Pomodoro · 2048 · Level · Tilt Maze · Weather · Controller · Notes · Sample UI · Orbit · Lamp</sub>
-</p>
-
-## Run the whole OS on your computer before you have a board
-
-The simulator is the firmware compiled for macOS or Windows. It runs in a window, where the mouse is your finger, or
-headless from a script. A scripted run saves every screen as PNGs, a contact sheet, a film and a GIF, and estimates
-each frame's time on the board. [AGENTS.md](AGENTS.md) walks Claude Code and Codex through the same loop.
-
-<p align="center">
-<img src="docs/images/readme/contact.webp" width="900" alt="A contact sheet of ten shots from 2048's scripted tour: the board, a new-game dialog, game over and the clock face">
-</p>
+The simulator is the same firmware compiled for Windows or macOS, with made-up Zigbee devices that send what real ones send.
 
 ```bash
-git clone https://github.com/lcoutodemos/figOS figos && cd figos
 bin/figos doctor              # checks the tools and prints the command for anything missing
-bin/figos sim                 # the whole firmware in a window: the mouse is the finger, Up/Down the buttons
-bin/figos sim tiles tour      # or a scripted run, headless: shots, a contact sheet, a GIF, the frame budgets
+bin/figos sim                 # the hub in a window: the mouse is the finger, Up/Down the buttons
+bin/figos dev zb add bulb     # from another terminal: a bulb that wants to join
+bin/figos sim h1-devices      # a scripted run, headless: shots, a contact sheet, a GIF, the frame budgets
 ```
 
-Add `--profile crowpanel-1.28` to run it at the CrowPanel's 240 × 240. On Windows, run the same commands as
-`bin\figos …`. Linux builds, but it is mostly untested.
+On Windows, run the same commands as `bin\figos …`. Linux builds, but it is mostly untested.
 
-## Connect device apps to your computer over Wi-Fi
+## Put it on the board
 
-figOS Link lets an app on the device talk to a small host program on your computer, such as the Controller's host.
-You open Pair in Settings and choose the device on your computer. Both screens show the same six digits. Then you
-switch on, app by app, what that computer may reach. From then on they talk directly over your network, with no cloud
-service, no account and no phone app.
-
-<p align="center">
-<img src="docs/images/readme/link.webp" width="760" alt="Pairing in four screens: the device waiting, the code 123 456, a switch for Timer, and Connected">
-</p>
-
-The protocol is in [link/SPEC.md](link/SPEC.md), with host libraries for Node and Python in [link/](link/).
-
-## The boards
-
-<table>
-<tr>
-<td align="center" width="50%"><img src="docs/images/readme/real-maze.webp" height="320" alt="Video of the Waveshare board held in two hands, tilted to roll the ball through Tilt Maze"></td>
-<td align="center" width="50%"><img src="docs/images/readme/real-knob.webp" height="320" alt="Video of the CrowPanel on a desk: a finger turns its knob and the LEDs round its edge light"></td>
-</tr>
-<tr>
-<td valign="top"><b><a href="https://www.waveshare.com/esp32-s3-touch-amoled-1.75c.htm">Waveshare ESP32-S3-Touch-AMOLED-1.75C</a></b>, the 32 MB flash variant<br>
-<sub>1.75-inch round AMOLED, 466 × 466, touch. Two buttons, a motion sensor (QMI8658), a speaker, two microphones and a battery gauge (AXP2101).</sub></td>
-<td valign="top"><b><a href="https://www.elecrow.com/crowpanel-1-28inch-hmi-esp32-rotary-display-240-240-ips-round-touch-knob-screen.html">Elecrow CrowPanel 1.28" Rotary Display</a></b><br>
-<sub>1.28-inch round IPS, 240 × 240, touch. A knob that turns round the screen and presses, and five RGB LEDs round the edge.</sub></td>
-</tr>
-</table>
-
-Both use an ESP32-S3 with 8 MB of PSRAM. Neither has a real-time clock or a vibration motor.
-
-A third, the **[Waveshare ESP32-C6-Touch-AMOLED-2.16](https://docs.waveshare.com/ESP32-C6-Touch-AMOLED-2.16)**, is square
-(480 × 480) and has an ESP32-C6 with no PSRAM, a memory card slot, a clock, a third button and an 802.15.4 radio, which
-Zigbee and Thread run on. It is meant to become a small home controller: [design/os/esp32-c6.md](design/os/esp32-c6.md).
-
-The facts for each board are in `tools/figos/profiles/`. To install figOS on one, with ESP-IDF 5.5.2:
+With ESP-IDF 5.5.2 and the board on USB:
 
 ```bash
 bin/figos doctor --board      # checks ESP-IDF
-bin/figos-board flash         # builds for the board on USB (told apart by its chip and flash size) and flashes it
-bin/figos-board wifi          # joins a Wi-Fi network over the same cable
+bin/figos-board flash         # builds for the board on USB and flashes it
+bin/figos-board wifi          # joins a Wi-Fi network over the same cable (or do it on the screen)
 ```
 
-<sub>The two videos above are footage of the boards running figOS. The device at the top is generated from a
-product photo, with real figOS recordings from the simulator on its screen. The other screens on this page are
-recordings from the simulator.</sub>
+The first flash replaces the factory firmware. [docs/recovery.md](docs/recovery.md) says how to keep a copy of it.
+
+| Board | |
+| --- | --- |
+| **[Waveshare ESP32-C6-Touch-AMOLED-2.16](https://docs.waveshare.com/ESP32-C6-Touch-AMOLED-2.16)** | the hub's: a square 480 × 480 AMOLED, an 802.15.4 radio (Zigbee), three buttons, a speaker, a clock, a memory card slot |
+| Waveshare ESP32-S3-Touch-AMOLED-1.75C, Elecrow CrowPanel 1.28" | figOS's first two boards. The firmware still builds for them, but they have no radio for devices |
 
 ## Documentation
 
-- [Getting started](docs/getting-started.md): prerequisites on macOS, Linux and Windows, the simulator, flashing each
-  board, Wi-Fi, the time.
-- [Tutorial](docs/tutorial.md): a first C app, checked, run in the simulator and on the CrowPanel; then a WebAssembly
-  app installed without reflashing.
-- [Writing apps](docs/apps.md): where the API is, the rules `figos check` enforces, the LED API.
-- [Components](docs/components.md) and [Patterns](docs/patterns.md): what each component is for, and the rules for putting an app together.
-- [Recovery](docs/recovery.md): safe mode, crash quarantine, recovering and reflashing over USB, erasing settings.
-- [Known issues](docs/known-issues.md): hardware limits, what is not verified yet, what is not built yet.
-- [AGENTS.md](AGENTS.md): the full app API, the toolkit, the rules and the scenario language, for coding agents and
-  people.
+- [Getting started](docs/getting-started.md): the tools, the simulator, flashing, Wi-Fi, the first device.
+- [How the hub works](design/os/hub.md): its screens, its Zigbee side, what comes next (Thread, Matter).
+- [The board](design/os/esp32-c6.md): drawing without a frame buffer, memory, flash.
+- [Recovery](docs/recovery.md): safe mode, crashes, resets, reflashing.
+- [Known issues](docs/known-issues.md): what isn't verified, what isn't built, the hardware's limits.
+- [AGENTS.md](AGENTS.md): how the code is laid out, its rules, the toolkit and the scenarios, for coding agents and people.
+- [Components](docs/components.md), [Patterns](docs/patterns.md) and [the design notes](design/README.md).
 - [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
 ## What's here
 
 ```
-components/figos/   the OS: core/ (board, drawing, text, theme, audio, settings, Wi-Fi, console), ui/ (the toolkit),
-                    sys/ (the system UI), include/ (the app API: figos.h)
-apps/               the reference apps: timer, pomodoro, tiles (2048), level, tiltmaze, weather, controller, notes,
-                    playground (Sample UI), lamp (CrowPanel only), orbit, home and files (ESP32-C6 only)
-main/               boots figOS with the reference apps
-wasm-apps/          installable WebAssembly apps: tally (an example), crash (a deliberately faulty app for tests)
-bin/figos           the app tools: doctor, new app, sim, check, install, an MCP server, the web flasher
+components/figos/   hub/ (the hub: its screens, Zigbee), core/ (boards, drawing, text, audio, settings, Wi-Fi, console),
+                    ui/ (the toolkit), sys/ (the system's screens), include/ (the headers: figos.h)
+main/               starts figOS with the hub
+bin/figos           the simulator, the checks, an MCP server, the web flasher
 bin/figos-board     the board over USB: flash, Wi-Fi, settings, screenshots, logs, recovery
-tools/host/         the simulator and test harness: the firmware compiled for the computer, scenarios, goldens
-tools/wasm/         the WebAssembly app header (figos_app.h) and build script
-tools/figos/        the app template and the board profiles
+tools/host/         the simulator and the tests: scenarios, goldens, the made-up Zigbee devices
+tools/figos/        the boards' profiles
 web/                the web flasher (Chrome or Edge; not yet tested against a board)
-link/               figOS Link: the device-to-computer protocol (SPEC.md), host libraries, example hosts
+link/, tools/link/, components/figos/link/   figOS Link, a protocol to a computer: not compiled into this firmware
 ```
 
-## Versioning
-
-| What | Now | The promise |
-| --- | --- | --- |
-| Firmware | 0.1.0 (`components/figos/core/fig_version.h`) | Semantic versioning. In 0.x any release can change behaviour; the release notes say how. An update keeps settings and data unless its notes say otherwise. |
-| C SDK | experimental (`FIG_API_MAJOR`, `FIG_API_MINOR` in `figos.h`) | Source compatibility only, and only within a release. Apps are compiled into the firmware; there is no binary interface. |
-| WebAssembly app ABI | 1 (`FIG_ABI` in `tools/wasm/figos_app.h`) | The ABI is written into each app's manifest. An install is refused when the module's ABI is not the firmware's. |
-| Link wire protocol | 1.0 (`link/SPEC.md`) | Within 1.x, any device and any host work together. |
-| Host libraries | 0.1.0 (`link/js`, `link/py`) | Used from this repository, not published. Their API can change in 0.x. |
+The version is in `components/figos/core/fig_version.h` (0.1.0). In 0.x any release can change behaviour. Flashing a new
+firmware keeps the settings, the network and its devices.
 
 ## Licence and credits
 
-figOS is under the Apache License 2.0 (`LICENSE`). The third-party work in it is listed in `NOTICE`, and the names
-figOS uses, its own among them, in `TRADEMARKS.md`.
+The code is under the Apache License 2.0 (`LICENSE`). The third-party work in it is listed in `NOTICE`, and the names it uses
+in `TRADEMARKS.md`. That file also says that a modified version somebody distributes needs a name of its own, not figOS's.
 
-figOS is not affiliated with, endorsed by or sponsored by Google. Wear OS, Material, Google Sans and Google Sans Flex
-are trademarks of Google LLC; they are named here only to describe what figOS is modelled on.
+This project is not affiliated with, endorsed by or sponsored by Google, Espressif, Waveshare or the Connectivity Standards
+Alliance. Their names are used only to say what this runs on, works with or is modelled on.
 
-- Google Sans Flex, by Google, under the SIL Open Font License 1.1 (`components/figos/assets/fonts/OFL.txt`,
-  `components/figos/assets/fonts/TRADEMARKS.md`). The OS embeds static instances made from it by `tools/fonts/build-fonts.py`.
-- Material Symbols icons, by Google, under the Apache License 2.0, taken from Google's Wear OS Material 3 design kit
-  and (the weather set and the first wave's icons) from google/material-design-icons, Material Symbols Rounded
-  (`components/figos/include/fig_icons.h`, generated from Material Symbols by the maintainers' icon generator; `components/figos/ui/APACHE-2.0.txt`).
+- figOS, by the figOS authors, under the Apache License 2.0: the system under the hub.
+- ESP-IDF and ESP-Zigbee-SDK (`esp-zigbee-lib`), by Espressif, fetched by the ESP-IDF component manager and not included.
+- Google Sans Flex, by Google, under the SIL Open Font License 1.1 (`components/figos/assets/fonts/OFL.txt`).
+- Mona Sans and Monaspace Neon, by GitHub, under the SIL Open Font License 1.1 (`components/figos/assets/`).
+- Material Symbols icons, by Google, under the Apache License 2.0 (`components/figos/ui/APACHE-2.0.txt`).
 - Jetpack Compose and Android, by The Android Open Source Project, under the Apache License 2.0: the springs, the fling
-  decay and the velocity tracker in `components/figos/ui/spring.c` follow their algorithms and constants.
-- Monocypher, by Loup Vaillant and contributors, under the 2-clause BSD licence or CC0 1.0
-  (`components/figos/third_party/monocypher/`): figOS Link's X25519 and ChaCha20-Poly1305.
-- Mona Sans and Monaspace Neon, by GitHub, under the SIL Open Font License 1.1 (`components/figos/assets/`, with
-  `MonaSans-OFL.txt` and `MonaspaceNeon-OFL.txt`).
-- stb_truetype, by Sean Barrett, public domain or MIT (`components/figos/third_party/stb_truetype.h`).
-- WAMR (WebAssembly Micro Runtime) 2.4.5, by the Bytecode Alliance and contributors, under the Apache License 2.0
-  with LLVM Exceptions (`components/wamr/`): the runtime for installed apps.
-- ESP-IDF, by Espressif, and the Waveshare board support package, under the Apache License 2.0 (fetched by the ESP-IDF
-  component manager, not included).
-- cJSON, by Dave Gamble and contributors, under the MIT License: the board gets it from the ESP-IDF component manager
-  (`espressif/cjson`); the host harness carries a copy (`tools/host/third_party/cJSON`, with its LICENSE).
-- 2048 (`apps/tiles`): the game and its rules are Gabriele Cirulli's 2048 (github.com/gabrielecirulli/2048, MIT
-  License), written again in C for figOS; no code or artwork is copied.
-- Weather data (`apps/weather`): Open-Meteo (open-meteo.com), under CC BY 4.0, credited in the app's About. Open-Meteo's
-  free API is for non-commercial use (fewer than 10,000 calls a day): a commercial product built on figOS needs its
-  commercial plan or another provider. The app calls it every 30 minutes, with no key.
-- Date arithmetic in `apps/weather` (days from a civil date): Howard Hinnant's public-domain algorithm.
+  decay and the velocity tracker follow their algorithms.
+- stb_truetype, by Sean Barrett, public domain or MIT; cJSON, by Dave Gamble and contributors, MIT.
+- Monocypher, by Loup Vaillant and contributors, 2-clause BSD or CC0 1.0 (used by figOS Link, not compiled here).

@@ -42,7 +42,7 @@
 
 // State layers: the content colour drawn over a container at this alpha (Material's state layers).
 #define FIG_STATE_PRESSED  0.10f      // a finger down: fig_rrect(…, th->onSurface, a * FIG_STATE_PRESSED) over the container
-#define FIG_STATE_DISABLED 0.38f      // content that can't be used now 
+#define FIG_STATE_DISABLED 0.38f      // content that can't be used now
 
 /// The smallest touch target (px across, 48 dp): a control's hit area is at least this wide and tall.
 #define FIG_TARGET_MIN 96.0f

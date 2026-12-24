@@ -1,0 +1,101 @@
+# The home hub
+
+Status: runs on the board (Waveshare ESP32-C6-Touch-AMOLED-2.16) and in the simulator. On the board it has formed its
+Zigbee network and found it again after a restart. **No real device has been paired yet**: what follows about devices was
+tested with made-up ones in the simulator, which send the bytes that real ones send.
+
+## The screens
+
+| Screen | What | File |
+| --- | --- | --- |
+| The watch face | the time; how many lights are on; a temperature. A swipe left: a tile that turns every light off | `sys/face.c`, `hub/hub.c` |
+| Home | the devices by room. A tap switches what switches, opens what has only a value; holding one opens its page. The rooms are in the blind of the top bar's button; Settings is a row, Add device the bottom button | `hub/hub.c` |
+| A device | its state, name, room, brightness, how well it is heard, its battery, maker and model, Remove | `hub/device.c` |
+| A light, blinds, a thermostat | the value as the whole screen | `hub/control.c` |
+| Add a device | a search of three minutes; the devices as they come, to be named with a tap | `hub/pair.c` |
+| Settings › Zigbee | the network, the radio's channels, Start over | `hub/pair.c` |
+
+A swipe up on the face or the bottom button opens Home, and the side button too (Settings › Side button). Water or smoke
+turns the screen on, says where, and rings until it is answered.
+
+Rows are built when the list of things changes, and a page's memory is made when it opens and freed once it has left.
+
+## From a radio frame to a row
+
+```
+zb_port.c   the stack (esp-zigbee-lib, its own task)  ─ queue of news ─►  zigbee.c   what frames mean, who the devices are
+zb_fake.c   the simulator's devices, in its place                              │  fig_thing_report
+                                                                               ▼
+                                         core/things.c   one list of things, with the user's names and rooms
+                                                                               ▼
+                                                          hub/*.c   the screens (fig_things.h only)
+```
+
+The screens never see Zigbee, so another protocol is another driver beside this one (`fig_things_driver_t`: `.set`, `.join`,
+`.forget`, `.about`).
+
+**Why the frames are read here and not by the library.** `esp-zigbee-lib` has its own cluster layer, but only on the chip.
+With the frames raw, the simulator runs the same code as the board, on Windows too, with devices that are slow, silent,
+that leave or that report nonsense. The library still does what only it can: joining, keys, routes, the parents of devices
+that sleep, and the Zigbee Device Object.
+
+## The network
+
+- **Made with the first device.** Until then the stack isn't started and its 50 KB are free. The first Add device listens
+  to the sixteen channels, picks the quietest one that Zigbee devices like (`fig_radio_best`) and forms the network there.
+  From then on it starts at boot.
+- **Open only while somebody is looking.** Devices may join for 180 s, while the pairing page shows and the screen is on.
+  Leaving the page closes the network.
+- **Keys.** The hub is the trust center and makes the network's key. A joining device gets it under Zigbee's well-known
+  link key, as in every Zigbee 3.0 home that doesn't use install codes: a radio listening in those seconds could learn it,
+  which is why the network is open so little. Devices from before Zigbee 3.0 (the first ones of Aqara and IKEA) never ask
+  for a key of their own, so the hub doesn't demand it.
+- **One radio for two networks.** Wi-Fi and 802.15.4 share the antenna and take turns (`esp_coex_wifi_i154_enable`); while
+  Zigbee runs, Wi-Fi keeps to its modem sleep (`core/pm.c`). The hub's own Wi-Fi use is small: the time.
+- **Kept** in the partition `zb_storage` (the network, its keys, its members) and in the store (the devices as the hub knows
+  them, their names and rooms).
+
+## A device's life
+
+1. It joins, and is asked for its endpoints, each one's clusters, and its maker and model.
+2. What it has makes **things**: a double switch is two, a motion sensor with a thermometer is one. Clusters used: On/Off,
+   Level, Color (white only), Window Covering, Thermostat, Temperature, Humidity, Occupancy, IAS Zone (doors, motion,
+   water, smoke), Electrical Measurement or Metering, Power Configuration, and Aqara's own attribute reports.
+3. Each cluster is bound to the hub, told when to report, and read once. An alarm sensor is enrolled.
+4. It speaks for itself from then on. After the hub changes something it is read again 2 s later (20 s for blinds), so the
+   screen ends up showing what really happened.
+5. **Not answering.** One with mains power that is quiet for 15 minutes is asked; silent, it shows "Not answering" and is
+   asked every five minutes, and when its page opens. One on a battery is given 25 hours.
+6. A device that leaves on its own (its reset button) stays in the list as "Not answering" until it is removed, so its name
+   and room are there if it comes back.
+
+Every length in a frame is checked before it is read. `h4-chance.scn` sends ten thousand frames and arrivals made of chance
+under AddressSanitizer (`make asan`), and half a million were sent once, with eight seeds. One that came and never answered
+keeps its place among the 40 only until a real device needs it.
+
+## What it doesn't do
+
+- **Colour.** A colour bulb has its brightness and its white, not its hues.
+- **Tuya's own protocol** (cluster 0xEF00: many cheap thermostats, blinds and presence sensors that call themselves
+  `TS0601`). They join, show as a device with nothing to say, and can be removed.
+- **Remotes and wall buttons** as such: they join; what they press does nothing yet.
+- **Automations, scenes, groups.** Every light off is a command to each.
+- **Updating a device's firmware**, Green Power, Touchlink, install codes.
+- **Anything over Wi-Fi**: no web page, no Home Assistant, no voice assistant.
+- At most 40 things, and 32 devices with the hub itself as their parent; more join through a plug or a bulb with mains
+  power, which routes.
+
+## What comes next
+
+1. **A real device.** Pair one of each kind, and compare what the console's `zb` says with what `zigbee.c` expected.
+2. **Thread.** OpenThread is in ESP-IDF. One 802.15.4 radio serves one network at a time: Zigbee and Thread together need
+   both on the same channel and a library that shares the radio, or a second chip.
+3. **Matter.** A controller keeps certificates and a session for each device over Wi-Fi and Thread. Whether that fits in
+   what is left of this chip's 512 KB wasn't measured, and it is doubtful. What surely fits is a panel for a controller that
+   lives somewhere else in the house, as a driver over the HTTPS client.
+
+## The console and the simulator
+
+`zb` lists the network and its devices, `zb open [S]` and `zb close` let devices in. The simulator's words (`zb add bulb
+lamp`, `zb say`, `zb mute` …) are in AGENTS.md; `tools/host/scenarios-480/h1-devices.scn`, `h2-network.scn`,
+`h3-forget.scn` and `h4-chance.scn` play all of the above.

@@ -33,12 +33,12 @@ The simulator is ready: bin/figos sim
 
 - The simulator: `xcode-select --install` (clang, make, zlib, git), Python 3.9 or newer, then
   `brew install sdl2 ffmpeg resvg`. SDL2 is for the window (without it the simulator runs headless), ffmpeg for GIFs
-  and films, resvg for app icons.
+  and films, resvg for the hub's own icons.
 - The board: ESP-IDF 5.5.2 in `~/esp/esp-idf` (or set `IDF_PATH`), with Espressif's macOS prerequisites:
 
   ```bash
   git clone -b v5.5.2 --recursive --depth 1 --shallow-submodules https://github.com/espressif/esp-idf.git ~/esp/esp-idf
-  ~/esp/esp-idf/install.sh esp32s3
+  ~/esp/esp-idf/install.sh esp32c6         # esp32c6,esp32s3 for figOS's S3 boards too
   ```
 
 ### Linux
@@ -53,11 +53,11 @@ are untested there.
 | The window (SDL2) | `libsdl2-dev` | `SDL2-devel` | `sdl2` |
 | GIFs and films | `ffmpeg` | `ffmpeg-free` | `ffmpeg` |
 | `figos sim --net` (libcurl) | `libcurl4-openssl-dev` | `libcurl-devel` | `curl` |
-| App icons | `cargo install resvg` | `cargo install resvg` | `resvg` |
+| Icons | `cargo install resvg` | `cargo install resvg` | `resvg` |
 
 On older Debian and Ubuntu releases xxd is in `vim-common`. For the board: ESP-IDF 5.5.2 in `~/esp/esp-idf` with
-Espressif's Linux prerequisites, then `install.sh esp32s3`, as on macOS. Your user needs the `dialout` group for
-`/dev/ttyACM*` (on Arch, `uucp`); `bin/figos doctor` says so. `figos sim --link` is macOS only.
+Espressif's Linux prerequisites, then `install.sh esp32c6`, as on macOS. Your user needs the `dialout` group for
+`/dev/ttyACM*` (on Arch, `uucp`); `bin/figos doctor` says so.
 
 ### Windows 10 and 11
 
@@ -68,7 +68,7 @@ From PowerShell or cmd:
 
   ```powershell
   git clone -b v5.5.2 --recursive --depth 1 --shallow-submodules https://github.com/espressif/esp-idf.git $HOME\esp\esp-idf
-  $HOME\esp\esp-idf\install.ps1 esp32s3
+  $HOME\esp\esp-idf\install.ps1 esp32c6
   ```
 
 - The simulator and tests build with MSYS2's clang: `winget install -e --id MSYS2.MSYS2`, then
@@ -80,36 +80,33 @@ From PowerShell or cmd:
   `bin\figos` runs make in MSYS2 itself (set `MSYS2_ROOT` if it isn't `C:\msys64`).
 - The board is a COM port (`bin\figos-board ports` lists it). Windows 10 and 11 need no driver.
 
-On Windows the simulator does not check task stacks, and installable WebAssembly apps do not run in it yet.
+On Windows the simulator does not check task stacks.
 
 On every computer, the frame budgets `smooth` and `no stalls` scale the computer's drawing time by one factor
-(`draw_scale`), fitted on the maintainers' 14-inch MacBook Pro. A slower or busy computer can fail a correct app on
-them. `FIGOS_HOST_TIMING=warn` prints those budgets as warnings instead of failures. The board is the real judge of
+(`draw_scale`), fitted on the maintainers' 14-inch MacBook Pro. A slower or busy computer can miss them with
+correct code, so `bin/figos check` prints them as warnings (`FIGOS_HOST_TIMING=strict` fails). The board is the real judge of
 speed.
 
 ## 3. Run the simulator
 
 ```bash
-bin/figos sim                           # the whole firmware in a window (Waveshare, 466 × 466)
-bin/figos sim --profile crowpanel-1.28  # the CrowPanel build (240 × 240, the knob and the LEDs)
-bin/figos sim --profile waveshare-c6-amoled-2.16   # the ESP32-C6 build (480 × 480, square, no PSRAM)
-bin/figos sim timer tour                # one app's scripted run, headless
+bin/figos sim                                 # the hub in a window (the ESP32-C6's 480 × 480 glass)
+bin/figos sim h1-devices                      # a scripted run, headless: pairing, rooms, each kind's control
+bin/figos sim --profile crowpanel-1.28        # another board's build (240 × 240, a knob, no radio for devices)
 ```
 
 In the window the mouse is the finger, Up and Down are the two buttons, P takes a screenshot, R records, and Esc quits.
-In the CrowPanel build the mouse wheel or `[` and `]` turn the knob, and `\` or Enter presses it.
-
-A scripted run prints the paths of everything it wrote: the shots, a contact sheet, films, a GIF and an MP4, and the
-cost model's report (`report.json`). Open `contact.png` to see every shot on one sheet.
-
-To drive a running simulator from another terminal, start it headless and send it commands:
+Its Zigbee devices are made up. From another terminal, while it runs:
 
 ```bash
-bin/figos sim --headless &
-bin/figos dev open timer
-bin/figos dev shot after-open           # prints the PNG's path
-bin/figos dev quit
+bin/figos dev zb add bulb                     # a bulb that wants to join: Home › Add device finds it
+bin/figos dev zb add climate kitchen          # also: white plug strip blinds trv door motion leak smoke
+bin/figos dev zb say kitchen temp 23.4        # what it measures now
+bin/figos dev shot now                        # prints the PNG's path
 ```
+
+A scripted run prints the paths of everything it wrote: the shots, a contact sheet, films, a GIF and an MP4, and the
+cost model's report. Open `contact.png` to see every shot on one sheet. `bin/figos sim --headless &` runs it with no window.
 
 ## 4. Flash a board
 
@@ -122,13 +119,13 @@ nonzero on any failure. No button needs to be held.
 Flashing figOS replaces the board's factory firmware. The first time, `flash` prints the chip, its flash size, the board
 it will flash as and what it overwrites, and asks you to type `yes` (`--yes` skips the question). To keep the factory
 firmware, read the whole flash into a file first, from ESP-IDF's environment (`. ~/esp/esp-idf/export.sh`); a 32 MB
-chip takes several minutes (`--chip esp32c6` for the ESP32-C6):
+chip takes several minutes (`--chip esp32s3` for the S3 boards):
 
 ```bash
-esptool.py --chip esp32s3 -p PORT read_flash 0 ALL backup.bin    # later: esptool.py --chip esp32s3 -p PORT write_flash 0 backup.bin
+esptool.py --chip esp32c6 -p PORT read_flash 0 ALL backup.bin    # later: esptool.py --chip esp32c6 -p PORT write_flash 0 backup.bin
 ```
 
-**A LiPo battery:** the Waveshare 1.75C has a battery connector. figOS doesn't verify charging with a battery fitted, and
+**A LiPo battery:** both Waveshare boards have a battery connector. Charging was not checked with a battery fitted, and
 it has no low-battery cutoff: it doesn't turn the board off when the battery runs low. Don't leave a board with a
 battery charging unattended, and unplug the battery when you store the board.
 
@@ -139,40 +136,28 @@ bin/figos-board ports
 FIGOS_PORT=/dev/cu.usbmodem101 bin/figos-board flash      # or --port PORT
 ```
 
-### Waveshare ESP32-S3-Touch-AMOLED-1.75C
+### Waveshare ESP32-C6-Touch-AMOLED-2.16 (the hub's board)
 
 ```bash
-bin/figos-board flash                                     # or: --board waveshare-amoled-1.75c
-```
-
-By hand: `. ~/esp/esp-idf/export.sh && idf.py build`, then `idf.py -p PORT flash`.
-
-### Elecrow CrowPanel 1.28"
-
-```bash
-bin/figos-board flash --board crowpanel-1.28
-```
-
-By hand: `FIGOS_BOARD=crowpanel-1.28 idf.py -B build-crowpanel build`, then `idf.py -B build-crowpanel -p PORT flash`.
-In PowerShell set `$env:FIGOS_BOARD = "crowpanel-1.28"` first: PowerShell splits `-DFIGOS_BOARD=crowpanel-1.28` at
-the dot.
-
-On the CrowPanel the knob's press is home, the knob's turn scrolls and sets values, and the BOOT button on the back is
-the bottom button (the launcher; held, the power menu).
-
-### Waveshare ESP32-C6-Touch-AMOLED-2.16
-
-```bash
-bin/figos-board flash --board waveshare-c6-amoled-2.16
+bin/figos-board flash
 ```
 
 By hand: `FIGOS_BOARD=waveshare-c6-amoled-2.16 idf.py -B build-waveshare-c6-amoled build`, then
-`idf.py -B build-waveshare-c6-amoled -p PORT flash`. ESP-IDF needs the chip's tools once: `install.sh esp32s3,esp32c6`
-(`install.ps1` on Windows).
+`idf.py -B build-waveshare-c6-amoled -p PORT flash`. In PowerShell set `$env:FIGOS_BOARD = "waveshare-c6-amoled-2.16"`
+first.
 
-PWR is the top button, BOOT the bottom one, and the third opens the app you pick in Settings › Side button. The first
-time a letter or an icon shows it is made and kept in flash, so the first minutes are a little slower;
+PWR is the top button, BOOT the bottom one, and the third opens what Settings › Side button says. The first time a letter
+or an icon shows it is made and kept in flash, so the first minutes are a little slower;
 [design/os/esp32-c6.md](../design/os/esp32-c6.md) says how to fill that store beforehand.
+
+### figOS's two ESP32-S3 boards
+
+They build and start, but have no 802.15.4 radio: the hub says so and has no devices.
+
+```bash
+bin/figos-board flash --board waveshare-amoled-1.75c      # by hand: idf.py build
+bin/figos-board flash --board crowpanel-1.28              # by hand: FIGOS_BOARD=crowpanel-1.28 idf.py -B build-crowpanel build
+```
 
 ### Without a build
 
@@ -185,8 +170,7 @@ python3 tools/board/make-release.py --build build --out dist   # dist/figos-VERS
 ```
 
 `make-release.py` copies `build/merged-binary.bin` into the folder and stops with an error when the file is missing.
-For the CrowPanel, run `FIGOS_BOARD=crowpanel-1.28 idf.py -B build-crowpanel merge-bin`, then
-`python3 tools/board/make-release.py --build build-crowpanel --board crowpanel-1.28 --out dist`.
+For another board add its folder and name: `--build build-waveshare-c6-amoled --board waveshare-c6-amoled-2.16`.
 
 That folder can then be flashed on a computer without ESP-IDF. `web/` is a web flasher for it, from Chrome or Edge, and
 `web/README.md` has the same steps with `esptool.py` alone. The web flasher has not been tested against a board yet.
@@ -204,34 +188,19 @@ while it runs. Its files are in `~/.figos/board` (`FIGOS_BOARD_DIR` changes it).
 
 ## 5. Wi-Fi
 
-Wi-Fi is needed for the time from the network, Weather and figOS Link. There are three ways to give the device a
-network. Each uses Improv Wi-Fi or the device's own hotspot, and the network is saved only after the device has
-joined it. The device keeps up to four networks.
+Wi-Fi gives the device the time. Zigbee needs none of it. The device keeps up to four networks, and saves one only after it
+has joined it.
 
-1. **From the command line, over USB:**
-
-   ```bash
-   bin/figos-board wifi
-   ```
-
-   It asks for the network's name (offering the computer's current network when it can read it) and its password,
-   which is typed in the terminal and not shown. The device says whether it joined.
-2. **From the web flasher**, after an install or with "Connect for Wi-Fi" on a board that already runs figOS (Improv
-   Wi-Fi over the same cable). Not yet tested against a board.
-3. **From a phone, without a computer:** on the device, Settings › Wi-Fi › Use your phone. The device starts a WPA2
-   hotspot named `figOS-XXXX` with a new password each time, and shows two QR codes in turn:
-   1. Scan code 1 with the phone's camera and join. The phone warns that the network has no internet; that's expected.
-   2. When the device shows "2 of 2", scan code 2, or open `192.168.4.1` in the browser. If the phone opens a sign-in
-      page by itself first, use that.
-   3. Pick your network and type its password. The device joins it, says "Connected", and stops the hotspot.
-
-   Tried with an iPhone (iOS 18). The phone's sign-in page sometimes opens on its own, after 10 to 80 seconds, and
-   sometimes not at all; that is the phone's choice, which is why code 2 exists.
+1. **On the device:** Settings › Wi-Fi, tap a network and type its password.
+2. **From the command line, over USB:** `bin/figos-board wifi` asks for the network's name (offering the computer's current
+   one when it can read it) and its password, which is typed in the terminal and not shown.
+3. **From the web flasher**, after an install or with "Connect for Wi-Fi" (Improv Wi-Fi over the same cable). Not yet tested
+   against a board.
 
 ## 6. The time
 
-Neither board has a real-time clock, so the device does not know the time after it powers on. Until it does, the
-watch face and the clock say "Time not set". It gets the time in three ways:
+The ESP32-C6 board has a clock that keeps the time while it has power or a battery. The S3 boards don't. Until the device
+knows the time, the watch face says "Time not set". It gets it in three ways:
 
 - **Wi-Fi:** from SNTP (`pool.ntp.org`, `time.apple.com`) once the device is on a network.
 - **USB:** the serial reader (`bin/figos-board serial`, which the other `figos-board` commands start) sends the
@@ -239,3 +208,13 @@ watch face and the clock say "Time not set". It gets the time in three ways:
 - **By hand:** Settings › Date & time, on the device.
 
 The time zone is UTC until one is chosen in Settings › Date & time.
+
+## 7. The first device
+
+1. On the hub: swipe up from the clock, then Add device. The first time it listens for a quiet channel and makes the network,
+   which takes some seconds.
+2. Put the device in pairing mode, close to the hub: usually its button held for five seconds, or a bulb turned off and on
+   several times. Its own instructions say.
+3. It shows in the list as it is set up. Tap it to give it a name and a room.
+
+The network lets devices in for three minutes, and only while that page shows.

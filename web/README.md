@@ -3,7 +3,7 @@
 A static page: esptool-js over Web Serial writes a release to the board from Chrome or Edge on a computer. Nothing here is deployed; it runs from your own machine.
 
 ```bash
-bin/figos web --release dist/figos-0.1.0-waveshare-amoled-1.75c     # http://localhost:8823, serving that release folder
+bin/figos web --release dist/figos-0.1.0-waveshare-c6-amoled-2.16     # http://localhost:8823, serving that release folder
 ```
 
 The page reads `releases/latest/manifest.json` from its own site, or `?manifest=PATH` (same site only), or a release folder you open from disk. Every image is checked against its SHA-256 before the board is touched, and read back by MD5 after writing.
@@ -24,8 +24,8 @@ In the release folder:
 
 ```bash
 pip install esptool
-esptool.py --chip esp32s3 -p PORT write_flash @flash_args        # update: settings stay
-esptool.py --chip esp32s3 -p PORT erase_flash                    # first install or factory erase: then the line above
+esptool.py --chip esp32c6 -p PORT write_flash @flash_args        # update: settings stay
+esptool.py --chip esp32c6 -p PORT erase_flash                    # first install or factory erase: then the line above
 ```
 
 `figos-<version>-<board>-merged.bin` is the same images as one file for `write_flash 0x0`, for an erased board only.
@@ -36,7 +36,7 @@ After an install the page waits for the board to start, asks it over the same ca
 Wi-Fi, `improv.js`; the firmware's side is `components/figos/core/improv.c`), and sends the one picked with its
 password. The board says whether it joined; it saves the network only then. For a board that already runs figOS,
 "Connect for Wi-Fi" does the same without installing. Releases say `"improv": true` in the manifest. Without a
-computer, the board's Settings › Wi-Fi › Set up from a phone starts a hotspot (design/os/wifi-setup.md).
+computer, the password is typed on the board's own screen (Settings › Wi-Fi).
 
 ## Tests
 
