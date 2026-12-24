@@ -209,9 +209,18 @@ static void ask_deck(void)
     D.deckReq = id > 0 ? id : 0;
 }
 
+/// The state, made when it's first needed: the app opened, or a host's word for it (9 KB, which a board without PSRAM
+/// that nobody paired keeps for the rest).
+static bool ready(void)
+{
+    if (Dp) return true;
+    if (!(Dp = heap_caps_calloc(1, sizeof *Dp, MALLOC_CAP_SPIRAM))) { ESP_LOGE(TAG, "no memory"); return false; }
+    D.doneRow = -1;
+    return true;
+}
 static void on_link(const fig_link_event_t *e, void *ctx)
 {
-    if (!Dp) return;
+    if (!Dp && (fig_link_permission(&CONTROLLER_APP, 0) != FIG_LINK_ALLOWED || !ready())) return;
     if (e->kind == FIG_LINK_EV_MESSAGE && !strcmp(e->msg->path, "deck") && e->msg->host == target()) take_deck(e->msg->body, e->msg->len);
     else if (e->kind == FIG_LINK_EV_REACH && !e->reachable) { D.actReq = 0; D.ver++; }
     else if (e->kind == FIG_LINK_EV_GRANTS) { D.have = false; D.n = 0; D.ver++; }
@@ -823,6 +832,7 @@ static const fig_menu_t BLIND = { .app = &CONTROLLER_APP, .title = "Controller",
 
 static void on_open(void)
 {
+    if (!ready()) return;
     if (fig_nav_has(&MAIN)) fig_nav_jump(NULL);
     fig_nav_push(&MAIN, FIG_ENTER_PUSH);
 }
@@ -848,9 +858,6 @@ static void on_frame(float dt)
 }
 static void on_start(void)
 {
-    Dp = heap_caps_calloc(1, sizeof *Dp, MALLOC_CAP_SPIRAM);
-    if (!Dp) return;
-    D.doneRow = -1;
     fig_link_register(&CONTROLLER_APP, &(fig_link_app_t){ .on_event = on_link, .version = 1 });
     fig_console_add("controller", cmd);
 }

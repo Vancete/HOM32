@@ -100,7 +100,7 @@ fig_color_t fig__panel_true(uint32_t h)
     return (fig_color_t){ sent_as(r, false) / 255.0f, sent_as(g, true) / 255.0f, sent_as(b, false) / 255.0f };
 }
 
-static fig_theme_t *themes;                  // PSRAM (internal RAM stays flat): the neutral rows, then the vivid ones
+static fig_theme_t *themes[2 * NSCH];       // each made when it's first asked for (PSRAM where there is any): the neutral rows, then the vivid ones
 
 // In the neutral schemes the seed's flat tones that fill shapes (field, band, knob, knobHi, ghost) keep a third of their
 // chroma, as the neutral containers do: at chroma 10–16 a warm seed's dark tones read brown (2026-11-03: the
@@ -112,7 +112,6 @@ static fig_color_t calm(uint32_t h)
     return (fig_color_t){ l + (r - l) * k, l + (g - l) * k, l + (b - l) * k };
 }
 static fig_theme_t fallback;
-static bool ready;
 
 // A warm seed's neutral scheme (red, orange, yellow: Timer's and Sample UI's) has its surfaces,
 // outlines and text at chroma 4 of the seed's hue, and its primary container at chroma 12: on black, at those dark
@@ -154,54 +153,54 @@ static bool warm_seed(uint32_t seed)
     return sat >= 0.1f && (h < 75 || h > 300);
 }
 
+static const fig_theme_t *made(size_t j)
+{
+    if (themes[j]) return themes[j];
+    fig_theme_t *th = heap_caps_calloc(1, sizeof *th, MALLOC_CAP_SPIRAM);
+    if (!th) { fallback.primary = fallback.onSurface = fallback.timeText = fig_hex(0xffffff); return &fallback; }
+    size_t i = j % NSCH;
+    bool viv = j >= NSCH;
+    fig_color_t *t = (fig_color_t *)th;
+    for (int k = 0; k < NROLES; k++) t[k] = viv ? fig__panel_true(VIVID[i].c[k]) : fig_hex(ROWS[i].c[k]);
+    th->toneField = fig__panel_true(TONES[i][0]); th->toneBand = fig__panel_true(TONES[i][1]); th->toneKnob = fig__panel_true(TONES[i][2]);
+    th->toneKnobHi = fig__panel_true(TONES[i][3]); th->toneGhost = fig__panel_true(TONES[i][4]); th->toneTick = fig__panel_true(TONES[i][5]);
+    if (!viv && warm_seed(ROWS[i].c[NROLES - 1])) {
+        for (size_t r = 0; r < sizeof GREY_ROLES / sizeof GREY_ROLES[0]; r++) t[GREY_ROLES[r]] = grey_of(ROWS[i].c[GREY_ROLES[r]]);
+    }
+    if (!viv && warm_seed(ROWS[i].c[NROLES - 1])) {      // (a third of a warm hue still read olive: the
+        th->toneField = grey_of(TONES[i][0]); th->toneBand = grey_of(TONES[i][1]);   // thermostat's knob)
+        th->toneKnob = grey_of(TONES[i][2]); th->toneKnobHi = grey_of(TONES[i][3]); th->toneGhost = grey_of(TONES[i][4]);
+    } else if (!viv) {
+        th->toneField = calm(TONES[i][0]); th->toneBand = calm(TONES[i][1]); th->toneKnob = calm(TONES[i][2]);
+        th->toneKnobHi = calm(TONES[i][3]); th->toneGhost = calm(TONES[i][4]);
+    }
+    th->vivid = fig__panel_true(TONES[i][6]);
+    th->timeText = fig_hex(0xc6c6c6);
+    th->track = fig_hex(0x303030);
+    th->success = fig_hex(0x9cd593); th->onSuccess = fig_hex(0x023909);
+    th->successContainer = fig_hex(0x2d4f2a); th->onSuccessContainer = fig_hex(0xb8f1ad);
+    th->warning = fig_hex(0xfdbb3b); th->onWarning = fig_hex(0x422c00);
+    th->warningContainer = fig_hex(0x5d4209); th->onWarningContainer = fig_hex(0xffdeab);
+    th->info = fig_hex(0x9dcbfb); th->onInfo = fig_hex(0x003355);
+    th->infoContainer = fig_hex(0x25496a); th->onInfoContainer = fig_hex(0xcfe5ff);
+    th->onTertiary = fig_hex(0x412d00);
+    // the pill's rest: in the neutral schemes the scheme's own grey with its text (as FIG_PILL_TONE_NEUTRAL), not
+    // the seed's opposite hue at tone 22, which was olive under a lavender fill and brown under a blue one (the
+    // volume and brightness discs in Settings; 2026-11-06); the vivid schemes keep theirs
+    th->pillRest = viv ? fig__panel_true(VIVID_REST[i][0]) : th->surfaceContainerHigh;
+    th->onPillRest = viv ? fig__panel_true(VIVID_REST[i][1]) : th->onSurface;
+    return themes[j] = th;
+}
+
 const fig_theme_t *fig_theme_for_seed(uint32_t seed)
 {
-    if (!ready) {
-        themes = heap_caps_calloc(2 * NSCH, sizeof(fig_theme_t), MALLOC_CAP_SPIRAM);
-        if (!themes) { fallback.primary = fallback.onSurface = fallback.timeText = fig_hex(0xffffff); return &fallback; }
-        for (size_t j = 0; j < 2 * NSCH; j++) {
-            size_t i = j % NSCH;
-            bool viv = j >= NSCH;
-            fig_color_t *t = (fig_color_t *)&themes[j];
-            for (int k = 0; k < NROLES; k++) t[k] = viv ? fig__panel_true(VIVID[i].c[k]) : fig_hex(ROWS[i].c[k]);
-            fig_theme_t *th = &themes[j];
-            th->toneField = fig__panel_true(TONES[i][0]); th->toneBand = fig__panel_true(TONES[i][1]); th->toneKnob = fig__panel_true(TONES[i][2]);
-            th->toneKnobHi = fig__panel_true(TONES[i][3]); th->toneGhost = fig__panel_true(TONES[i][4]); th->toneTick = fig__panel_true(TONES[i][5]);
-            if (!viv && warm_seed(ROWS[i].c[NROLES - 1])) {
-                for (size_t r = 0; r < sizeof GREY_ROLES / sizeof GREY_ROLES[0]; r++) t[GREY_ROLES[r]] = grey_of(ROWS[i].c[GREY_ROLES[r]]);
-            }
-            if (!viv && warm_seed(ROWS[i].c[NROLES - 1])) {      // (a third of a warm hue still read olive: the
-                th->toneField = grey_of(TONES[i][0]); th->toneBand = grey_of(TONES[i][1]);   // thermostat's knob)
-                th->toneKnob = grey_of(TONES[i][2]); th->toneKnobHi = grey_of(TONES[i][3]); th->toneGhost = grey_of(TONES[i][4]);
-            } else if (!viv) {
-                th->toneField = calm(TONES[i][0]); th->toneBand = calm(TONES[i][1]); th->toneKnob = calm(TONES[i][2]);
-                th->toneKnobHi = calm(TONES[i][3]); th->toneGhost = calm(TONES[i][4]);
-            }
-            th->vivid = fig__panel_true(TONES[i][6]);
-            themes[j].timeText = fig_hex(0xc6c6c6);
-            themes[j].track = fig_hex(0x303030);
-            themes[j].success = fig_hex(0x9cd593); themes[j].onSuccess = fig_hex(0x023909);
-            themes[j].successContainer = fig_hex(0x2d4f2a); themes[j].onSuccessContainer = fig_hex(0xb8f1ad);
-            themes[j].warning = fig_hex(0xfdbb3b); themes[j].onWarning = fig_hex(0x422c00);
-            themes[j].warningContainer = fig_hex(0x5d4209); themes[j].onWarningContainer = fig_hex(0xffdeab);
-            themes[j].info = fig_hex(0x9dcbfb); themes[j].onInfo = fig_hex(0x003355);
-            themes[j].infoContainer = fig_hex(0x25496a); themes[j].onInfoContainer = fig_hex(0xcfe5ff);
-            themes[j].onTertiary = fig_hex(0x412d00);
-            // the pill's rest: in the neutral schemes the scheme's own grey with its text (as FIG_PILL_TONE_NEUTRAL), not
-            // the seed's opposite hue at tone 22, which was olive under a lavender fill and brown under a blue one (the
-            // volume and brightness discs in Settings; 2026-11-06); the vivid schemes keep theirs
-            themes[j].pillRest = viv ? fig__panel_true(VIVID_REST[i][0]) : themes[j].surfaceContainerHigh;
-            themes[j].onPillRest = viv ? fig__panel_true(VIVID_REST[i][1]) : themes[j].onSurface;
-        }
-        ready = true;
-    }
-    fig_theme_t *set = seed & FIG_SEED_VIVID ? themes + NSCH : themes;
+    const size_t set = seed & FIG_SEED_VIVID ? NSCH : 0;
     seed &= 0xffffff;
     int best = 0;
     float bd = 1e9f, ss, hs = hue_of(seed, &ss);
     for (size_t i = 0; i < sizeof ROWS / sizeof ROWS[0]; i++) {
         uint32_t rs = ROWS[i].c[NROLES - 1];
-        if (rs == seed) return &set[i];
+        if (rs == seed) return made(set + i);
         float sr, hr = hue_of(rs, &sr), dh = hs - hr;
         if (dh < 0) dh = -dh;
         if (dh > 180) dh = 360 - dh;
@@ -209,5 +208,5 @@ const fig_theme_t *fig_theme_for_seed(uint32_t seed)
         float d = ss < 0.1f ? (sr < 0.1f ? sr : 1e6f) : (sr < 0.1f ? 1e6f : dh);
         if (d < bd) { bd = d; best = (int)i; }
     }
-    return &set[best];
+    return made(set + (size_t)best);
 }

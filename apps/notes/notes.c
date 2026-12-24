@@ -48,7 +48,11 @@
 static const char *TAG = "notes";
 
 #define C 233.0f
+#if FIG_NO_PSRAM
+#define MAXN 16                          // notes in the list (260 bytes each, of the only RAM)
+#else
 #define MAXN 40                          // notes in the list
+#endif
 #define ROW_H 116
 #define SET_W 280
 #define SET_H 84
@@ -290,8 +294,9 @@ static void got_list(int status, const fig_link_msg_t *r, void *ctx)
     if (status != FIG_OK || !r) { ESP_LOGW(TAG, "note/list: %d", status); return; }
     cJSON *j = cJSON_ParseWithLength(r->body, (size_t)r->len), *o;
     if (!j) return;
+    if (!N.tmp) N.tmp = heap_caps_calloc(MAXN, sizeof(note_t), MALLOC_CAP_SPIRAM);
     cJSON_ArrayForEach(o, cJSON_GetObjectItem(j, "notes")) {
-        if (N.ntmp >= MAXN) break;
+        if (!N.tmp || N.ntmp >= MAXN) break;
         const char *i = jstr(o, "id"), *t = jstr(o, "title"), *p = jstr(o, "preview");
         if (!i) continue;
         note_t *x = &N.tmp[N.ntmp++];
@@ -319,6 +324,7 @@ static void got_list(int status, const fig_link_msg_t *r, void *ctx)
     for (int i = 0; i < keep && N.count < MAXN; i++) N.n[N.count++] = pend[i];
     for (int k = 0; k < N.ntmp && N.count < MAXN; k++) N.n[N.count++] = N.tmp[k];
     heap_caps_free(pend);
+    heap_caps_free(N.tmp); N.tmp = NULL; N.ntmp = 0;
     save_list();
     N.ver++;
     ESP_LOGI(TAG, "note/list: %d notes", N.count);
@@ -1300,7 +1306,6 @@ static void on_start(void)
 {
     Np = heap_caps_calloc(1, sizeof *Np, MALLOC_CAP_SPIRAM);
     if (!Np) return;
-    N.tmp = heap_caps_calloc(MAXN, sizeof(note_t), MALLOC_CAP_SPIRAM);
     char v[4] = "";
     N.showMac = !(fig_settings_get(&NOTES_APP, "nts.mac", v, sizeof v) && v[0] == '0');
     N.cleanUp = !(fig_settings_get(&NOTES_APP, "nts.clean", v, sizeof v) && v[0] == '0');

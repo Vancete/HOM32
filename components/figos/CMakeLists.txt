@@ -21,7 +21,7 @@ else()
                           espressif__led_strip esp_driver_pcnt esp_driver_rmt esp_driver_ledc wamr)
 endif()
 idf_component_register(SRCS ${FIGOS_BOARD_SRCS} ${FIGOS_CHIP_SRCS} "core/gfx.c" "core/gfx_bands.c" "core/glyphs.c" "core/shapes.c" "core/shapes_ref.c" "core/text.c" "core/text_fonts.c"
-                            "core/theme.c" "core/audio.c" "core/settings.c" "core/net.c" "core/imu.c" "core/http.c" "core/place.c" "core/console.c" "core/pm.c" "core/hwinfo.c"
+                            "core/theme.c" "core/audio.c" "core/settings.c" "core/net.c" "core/imu.c" "core/http.c" "core/place.c" "core/console.c" "core/heapwho.c" "core/pm.c" "core/hwinfo.c"
                             "ui/spring.c" "ui/curved_text.c" "ui/scaling_list.c" "ui/icons.c" "ui/list.c" "ui/widgets.c" "ui/pill.c" "ui/circ.c" "ui/carousel.c" "ui/dot_dial.c" "ui/wheels.c" "ui/mode_dial.c" "ui/thermo.c" "ui/ring.c" "ui/slices.c" "ui/pad.c" "ui/dialog.c" "ui/sheet.c" "ui/talkbar.c" "ui/text_edit.c" "ui/textview.c" "ui/link_status.c" "ui/loading.c"
                             "sys/nav.c" "sys/rotary.c" "sys/leds.c" "sys/os.c" "sys/home.c" "sys/qs.c" "sys/settings_app.c" "sys/clock.c" "sys/datetime_ui.c" "sys/notify.c" "sys/power.c" "sys/launcher.c" "sys/tour.c" "sys/face.c" "ui/menu.c" "ui/top_bar.c" "ui/app_icon.c" "sys/settings_icon.c"
                             "core/secret.c" "sys/link_ui.c" "link/link.c" "link/link_net.c" "link/lk_proto.c" "link/noise.c" "link/lk_crypto.c" "link/lk_mdns.c" "link/lk_store.c" "link/lk_queue.c" "link/lk_flash.c" "sys/perm.c" "sys/recovery.c" "sys/recovery_ui.c" "sys/store_api.c" "sys/fig_err.c" "core/part.c" "core/recstore.c" "core/store.c" "core/logring.c" "core/cdinfo.c"
@@ -38,4 +38,11 @@ if(figos_board STREQUAL "waveshare-c6-amoled-2.16")
   # (its GCC warns of every strncpy meant to cut a long name)
   target_compile_options(${COMPONENT_LIB} PRIVATE -Wno-stringop-truncation)
   target_compile_options(${COMPONENT_LIB} PUBLIC "$<$<COMPILE_LANGUAGE:C>:SHELL:-include ${CMAKE_CURRENT_LIST_DIR}/core/nopsram.h>")
+endif()
+# FIGOS_HEAPWHO=1 in the environment when CMake runs: the console's `heapwho` lists who holds the memory (core/heapwho.c)
+if("$ENV{FIGOS_HEAPWHO}" STREQUAL "1")
+  set_source_files_properties("core/heapwho.c" PROPERTIES COMPILE_DEFINITIONS FIGOS_HEAPWHO=1)
+  foreach(f malloc calloc realloc free heap_caps_malloc heap_caps_calloc heap_caps_realloc heap_caps_free pvPortMalloc vPortFree)
+    target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=${f}")
+  endforeach()
 endif()

@@ -1050,7 +1050,7 @@ static void pair_store(void)
     int slot = -1;
     for (int i = 0; i < LK_MAX_HOSTS; i++) if (L->hosts[i].used && !memcmp(L->hosts[i].r.pub, p->host_pub, 32)) slot = i;   // paired again
     for (int i = 0; slot < 0 && i < LK_MAX_HOSTS; i++) if (!L->hosts[i].used) slot = i;
-    if (slot < 0) { link_net_cmd(&(link_cmd_t){ .kind = NC_PAIR_ABORT, .reason = LK_AB_BUSY }); pair_fail("This device already has 8 connected devices. Forget one first."); return; }
+    if (slot < 0) { link_net_cmd(&(link_cmd_t){ .kind = NC_PAIR_ABORT, .reason = LK_AB_BUSY }); pair_fail("This device can't keep more connected devices. Forget one first."); return; }
     host_t *h = &L->hosts[slot];
     if (h->used) {
         link_net_cmd(&(link_cmd_t){ .kind = NC_CLOSE, .slot = slot }); host_down(slot, LK_DOWN_CLOSED);

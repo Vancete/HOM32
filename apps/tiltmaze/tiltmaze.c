@@ -64,7 +64,8 @@ typedef struct {
     uint8_t seen[MAXR + 1][MAXC];          // the carving's visited cells
 } maze_t;
 
-static maze_t *M;                          // PSRAM (static RAM is internal, which Wi-Fi needs)
+static maze_t *M;                          // PSRAM (static RAM is internal, which Wi-Fi needs); while the game is open
+static bool kept;                          // a game was left there: the same maze again (made from its level), as it was
 
 static uint32_t rng;
 static uint32_t rnd(void) { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return rng; }
@@ -403,7 +404,17 @@ static void sensor_follow(void)
     if (imu >= 0 && fig_imu_get(imu, &m)) have = true;
 }
 
-static void on_frame(float dt) { (void)dt; if (M) sensor_follow(); }
+static void on_frame(float dt)
+{
+    (void)dt;
+    if (!M) return;
+    sensor_follow();
+#if FIG_NO_PSRAM                           // 28 KB given back once the game has been away for 3 s (its transition over)
+    static double here;
+    if (fig_nav_on_stack(&GAME)) here = fig_now();
+    else if (fig_now() - here > 3) { heap_caps_free(M); M = NULL; }
+#endif
+}
 
 // ===== the menu: Restart, Easy / Normal / Hard, Calibrate =====
 
@@ -452,7 +463,12 @@ static const fig_top_bar_t *bar_now(void)
 
 // ===== the screen =====
 
-static void game_enter(void) { if (!M->n) start_level(); }
+static void game_enter(void)
+{
+    if (M->n) return;
+    if (kept) generate(diff, level); else start_level();
+    kept = true;
+}
 
 static void game_step(float dt)
 {
@@ -567,12 +583,12 @@ static void load_level(void)
     char b[16];
     int l = fig_settings_get(&TILTMAZE_APP, "tmz.lvl", b, sizeof b) && atoi(b) > 0 ? atoi(b) : 1;
     int d = fig_settings_get(&TILTMAZE_APP, "tmz.dif", b, sizeof b) ? atoi(b) % 3 : DIFF_NORMAL;
-    if (l != level || d != diff) { level = l; diff = d; M->n = 0; }   // set from elsewhere (the console): a new maze
+    if (l != level || d != diff) { level = l; diff = d; if (M) M->n = 0; kept = false; }   // set from elsewhere (the console): a new maze
 }
 
 static void on_open(void)
 {
-    if (!M) return;
+    if (!M && !(M = heap_caps_calloc(1, sizeof *M, MALLOC_CAP_SPIRAM))) { ESP_LOGE(TAG, "no memory for the maze"); return; }
     load_level();
     if (fig_nav_has(&GAME)) fig_nav_jump(NULL);
     fig_nav_push(&GAME, FIG_ENTER_PUSH);
@@ -606,8 +622,6 @@ static void cmd(const char *a0, const char *rest0)
 
 static void on_start(void)
 {
-    M = heap_caps_calloc(1, sizeof *M, MALLOC_CAP_SPIRAM);
-    if (!M) return;
     char b[16];
     load_level();
     zx = fig_settings_get(&TILTMAZE_APP, "tmz.zx", b, sizeof b) ? atoi(b) / 1000.0f : 0;

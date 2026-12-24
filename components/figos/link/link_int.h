@@ -9,7 +9,11 @@
 #include "lk_queue.h"
 #include "lk_store.h"
 
+#if FIG_NO_PSRAM
+#define LK_MAX_HOSTS 3                   // (1.6 KB each, of the only RAM)
+#else
 #define LK_MAX_HOSTS 8
+#endif
 #define LK_MAX_HAPPS 8                   // device apps one host app serves (as it asked at pairing)
 #define LK_MAX_SESS 2                    // sessions at once (sessions: link/SPEC.md §5)
 #define LK_PAIR_PORT 7790                // the device's pairing port, during a pairing window only

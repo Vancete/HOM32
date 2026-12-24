@@ -986,7 +986,9 @@ void fig_run(void)
     apps_filter();
     bool minimal = fig_safe_mode() || fig_resetting();
     // its stack in PSRAM (it only sleeps and logs; it never runs while the cache is off): 3 KB of internal RAM back
+#if !FIG_NO_PSRAM                                     // (there the watchdog alone says it: 3 KB for a log line)
     xTaskCreatePinnedToCoreWithCaps(heartbeat, "beat", 3072, NULL, 10, NULL, tskNO_AFFINITY, MALLOC_CAP_SPIRAM);
+#endif
     char b[16];
     if (settings_get("seed", b, sizeof b)) { unsigned v; if (sscanf(b, "%x", &v) == 1) systemSeed = v; }
     SemaphoreHandle_t up = xSemaphoreCreateBinary();
