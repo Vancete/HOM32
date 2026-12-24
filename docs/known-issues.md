@@ -5,13 +5,13 @@ and what is not built yet.
 
 ## Hardware limits
 
-Both boards:
+All boards:
 
 - **No real-time clock.** After power-on the device does not know the time until it gets it from Wi-Fi, from a
   computer over USB, or by hand (Settings › Date & time). Until then the clock says "Time not set". The Waveshare
-  1.75C's real-time clock chip (PCF85063) is not fitted on that variant.
+  1.75C's real-time clock chip (PCF85063) is not fitted on that variant. The ESP32-C6 2.16 has one, and keeps the time.
 - **No vibration motor.** Alarms and notifications use sound (Waveshare) or the LEDs (CrowPanel).
-- **Internal RAM is tight.** About 30 KB of internal RAM is free with Wi-Fi up, and Wi-Fi and TLS need it. The frame
+- **Internal RAM is tight** (ESP32-S3). About 30 KB of internal RAM is free with Wi-Fi up, and Wi-Fi and TLS need it. The frame
   loop logs a warning when the lowest free amount falls under 30 KB.
 
 Elecrow CrowPanel 1.28":
@@ -23,6 +23,15 @@ Waveshare ESP32-S3-Touch-AMOLED-1.75C:
 
 - figOS needs the 32 MB flash variant. `bin/figos-board flash` refuses a smaller chip before writing anything.
 - No knob and no LEDs.
+
+Waveshare ESP32-C6-Touch-AMOLED-2.16 (design/os/esp32-c6.md):
+
+- No PSRAM. Installed WebAssembly apps don't run on it (`figos install` says so), and one of Notes' recordings has to be
+  saved before the next one starts.
+- Whole screens that move (a push, a page, the launcher dragged) run at 20 to 35 frames a second. What moves in a box of
+  its own runs at 52.
+- `bin/figos dev --target board film` and `bin/figos-board stale` don't work on it: it keeps no copy of the frame.
+- Home has no driver yet: it scans for Zigbee and Thread networks, and controls nothing.
 
 ## Not yet verified on a board
 
@@ -38,6 +47,9 @@ From the board profiles (`tools/figos/profiles/`):
   CrowPanel its estimates use the Waveshare's figures.
 - **CrowPanel: installing a WebAssembly app.** The runtime is in the CrowPanel firmware; installs over USB have been
   tested on the Waveshare board.
+- **ESP32-C6 2.16:** a finger on the glass, its three buttons pressed by hand, the motion sensor's x and y, a memory card, a
+  battery, a joined Wi-Fi network (so Weather and Link too), how long it lasts with the screen off, a Notes recording sent to a computer, and the look of the glass itself
+  (its corners' radius). What was checked is in its profile.
 
 Tools and setup:
 

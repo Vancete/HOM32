@@ -20,6 +20,7 @@ No workflows run in this repository, so run the checks on your own computer befo
 make -C tools/host test                # the OS's scenarios against their goldens, the harness's own tests
 bin/figos check APP                    # for each app you changed: lint, static RAM, its scenarios, the budgets
 bin/figos check APP --profile crowpanel-1.28   # the same at 240 × 240, when the change can affect the CrowPanel
+bin/figos check APP --profile waveshare-c6-amoled-2.16   # the same on the ESP32-C6's square glass, without PSRAM
 ```
 
 `make test` must pass for any change under `components/figos/`, `tools/host/` or `main/`. A change that touches the

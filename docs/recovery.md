@@ -66,7 +66,7 @@ On macOS this resets the USB link from the computer, and the firmware keeps runn
 board back, or on Linux and Windows, it reaches the chip's ROM loader over USB and restarts the chip. No button needs
 to be held.
 
-**Reflash.** `bin/figos-board flash` (with `--board crowpanel-1.28` for the CrowPanel) reaches a board whose firmware
+**Reflash.** `bin/figos-board flash` (with `--board crowpanel-1.28` for the CrowPanel, `--board waveshare-c6-amoled-2.16` for the ESP32-C6) reaches a board whose firmware
 crashes or loops at boot: it tries the classic reset and then the USB unit's own reset, four rounds, waiting up to 20
 seconds for the port after each. A build that failed is never flashed. A flash that was cut leaves "No bootable app
 partitions" in the log: flash again. Flashing keeps settings and data.

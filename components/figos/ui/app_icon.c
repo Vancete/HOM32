@@ -103,7 +103,8 @@ static void cols(const place_t *P, int x0, int n, cols_t *C)
 {
     C->a = P->p0 > x0 ? P->p0 : x0; C->b = P->p1 < x0 + n - 1 ? P->p1 : x0 + n - 1;
     const int wmax = (P->m->w - 1) << 16;
-    int32_t u = (int32_t)(((C->a + 0.5f - P->ox) / P->k - 0.5f) * 65536.0f);
+    // (from the picture's own first column, so that a part redrawn has the same pixels as the whole)
+    int32_t u = (int32_t)(((P->p0 + 0.5f - P->ox) / P->k - 0.5f) * 65536.0f) + (C->a - P->p0) * P->du;
     for (int i = C->a; i <= C->b; i++, u += P->du) {
         int32_t uu = u < 0 ? 0 : u > wmax ? wmax : u;
         int sx = uu >> 16, wx = (uu >> 8) & 255;

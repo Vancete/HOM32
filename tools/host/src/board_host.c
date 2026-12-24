@@ -45,8 +45,9 @@ esp_err_t esp_lcd_panel_draw_bitmap(esp_lcd_panel_handle_t p, int x0, int y0, in
 }
 
 #if GFX_BANDS
-// a board with no frame buffer (gfx_bands.c): its bands are RGB888. The panel keeps them so, and host_panel holds what the
-// frame buffer's build would have sent for the same pixels, so every check and picture reads the same.
+// a board with no frame buffer (gfx_bands.c): its bands are RGB888. The panel keeps them so (the C6 board's pictures are
+// those: png.c), and host_panel holds what the frame buffer's build would have sent for the same pixels, so every check
+// reads the same.
 uint8_t host_lcd888[FIG_W * FIG_H * 3];
 void board_lcd_write(int x0, int y0, int x1, int y1, const uint8_t *rgb)
 {

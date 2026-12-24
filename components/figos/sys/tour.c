@@ -101,7 +101,7 @@ static const step_t STEPS[] = {
     { "Press this button", { 0 }, B_BOTTOM, d_apps },
     { "Press here", { 0 }, B_TOP, d_home },
     { "Press this button", { 0 }, B_SIDE, d_side, false, FIG_HW_SIDE_BUTTON },
-    { "Press here", { 0 }, B_TOP, d_home, false, FIG_HW_SIDE_BUTTON },
+    { "Press it again", { 0 }, B_SIDE, d_home, false, FIG_HW_SIDE_BUTTON },     // (the top one may be the app's: Timer's starts it)
     { "Swipe down from the top", { 233, 20, 233, 260 }, B_NONE, d_qs },
     { "Swipe up to close", { 233, 330, 233, 120 }, B_NONE, d_qs_closed, true },   // (Skip would sit on quick settings)
     { "Swipe right for notifications", { 120, 270, 380, 270 }, B_NONE, d_notes },

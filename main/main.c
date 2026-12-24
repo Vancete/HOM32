@@ -1,6 +1,7 @@
-// figOS on the Waveshare ESP32-S3-Touch-AMOLED-1.75C and the Elecrow CrowPanel 1.28 with its reference apps (apps/: Timer, Lamp
-// and Orbit (the CrowPanel's), Pomodoro, 2048, Level, Weather, Tilt Maze, Controller, Notes, and Sample UI, every component
-// in use: 11 of the 32 an OS holds, built-in and installed).
+// figOS on the Waveshare ESP32-S3-Touch-AMOLED-1.75C, the Elecrow CrowPanel 1.28 and the Waveshare ESP32-C6-Touch-AMOLED-2.16
+// with its reference apps (apps/: Timer, Lamp (the CrowPanel's), Orbit, Pomodoro, 2048, Level, Weather, Tilt Maze,
+// Controller, Notes, Home and Files (the ESP32-C6's), and Sample UI, every component in use: 11 or 12 of the 32 an OS
+// holds, built-in and installed).
 // A product built on figOS has a main of its own that registers its apps as well.
 #include "figos.h"
 #include "tiltmaze.h"

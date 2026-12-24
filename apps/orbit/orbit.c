@@ -62,7 +62,8 @@ static bool tiltMode;
 static float est, bias, estNow;     // the board's turn as the sensor sees it (estNow: with the look-ahead)
 static float rot, rot0;              // rot0: the view's turn when the round began (how the board faced you)
 // The last match, frame by frame, kept on the board (it's played unplugged, on battery): orbit dump on the console
-// once the cable is back. 90 s at 40 frames a second, in PSRAM, from the round's start.
+// once the cable is back. 90 s at 40 frames a second, in PSRAM, from the round's start; not on a board without room to
+// spare for its 127 KB.
 typedef struct { float t, dt, gz, bias, ax, ay, az, est, rot; } rec_t;
 #define REC_MAX 3600
 static rec_t *rec;
@@ -181,7 +182,7 @@ static void collect(ball_t *b)
 static void start(void)
 {
     demo = false;
-    if (!rec) rec = heap_caps_calloc(REC_MAX, sizeof(rec_t), MALLOC_CAP_SPIRAM);
+    if (!rec && heap_caps_get_free_size(MALLOC_CAP_SPIRAM) > 4 * REC_MAX * sizeof(rec_t)) rec = heap_caps_calloc(REC_MAX, sizeof(rec_t), MALLOC_CAP_SPIRAM);
     recN = 0; rec_t0 = (float)fig_now();
     rot = rot0 = estNow;                                 // the board faces you this way now: the score's upright
     state = S_PLAY; score = 0; lives = 3; charge = 1; slowT = 0; padHalf = 0.42f; wideT = twinT = 0; note.k = lostK = 0;

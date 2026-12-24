@@ -1,0 +1,80 @@
+# The ESP32-C6 2.16's own: the side button (Settings › Side button; from anywhere, and with the screen off) and the
+# tour's step for it.
+#   make test BOARD=waveshare-c6-amoled-2.16, or build-c6/os-test/figos-host run scenarios-480/p15-side-button.scn --out OUT
+wait 1
+swipe down
+wait 1
+tap 233 272
+wait 1
+drag 233 380 233 80 0.4
+wait 1.2
+drag 233 380 233 80 0.4
+wait 1.2
+tap 233 310
+wait 1.2
+expect screen side button
+expect text Quick settings
+shot side-page
+# Timer is the last of its rows
+drag 233 380 233 80 0.4
+wait 1.2
+shot side-page-end
+tap 233 340
+wait 0.5
+expect setting side.app timer
+shot side-page-timer
+press top
+wait 1.2
+expect screen face
+press side
+wait 1.2
+expect app timer
+shot opened
+# pressed in that app: home
+press side
+wait 1.2
+expect screen face
+# with the screen off it opens it at once
+console lock
+wait 1
+press side
+wait 1.2
+expect app timer
+shot opened-from-off
+press side
+wait 1.2
+expect screen face
+# quick settings when no app has it: a press opens them, the next puts them away
+set side.app -
+press side
+wait 1.2
+expect screen quick settings
+press side
+wait 1.2
+expect screen face
+# ===== the tour's step for it =====
+set side.app timer
+tour
+wait 1.5
+swipe up
+wait 1.5
+tap 233 135
+wait 1.5
+swipe back
+wait 1.5
+press top
+wait 1.5
+button bottom press
+wait 1.5
+press top
+wait 1.5
+expect text Press this button
+shot tour-side
+press side
+wait 1.5
+expect app timer
+shot tour-side-back
+press side
+wait 1.5
+expect screen face
+shot tour-goes-on

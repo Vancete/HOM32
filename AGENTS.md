@@ -1,9 +1,9 @@
 # AGENTS.md: building apps for figOS
 
 This file is for a coding agent (Claude Code, Codex or another) asked to make or change an app for figOS, the OS in
-this repository. figOS runs on round ESP32-S3 boards and looks and moves like Wear OS 6. Its main board is the
-Waveshare ESP32-S3-Touch-AMOLED-1.75C (466 × 466 round AMOLED, touch, two buttons). Apps are C, compiled into the
-firmware and written against one header, `figos.h` (components/figos/include). An app can also be installed without
+this repository. figOS runs on two round ESP32-S3 boards and a square ESP32-C6 one, and looks and moves like Wear OS 6.
+Its main board is the Waveshare ESP32-S3-Touch-AMOLED-1.75C (466 × 466 round AMOLED, touch, two buttons). Apps are C,
+compiled into the firmware and written against one header, `figos.h` (components/figos/include). An app can also be installed without
 reflashing, as WebAssembly in a sandbox ([An installable app](#an-installable-app-webassembly)).
 
 ## Rules and tokens at a glance
@@ -54,7 +54,8 @@ The sections of this file:
   [the app menu](#the-app-menu-fig_menuh), [tiles](#tiles-fig_tile_t),
   [the device's parts and its knob](#what-the-device-has-its-knob-and-its-lights-fig_hwh),
   [the lights](#the-lights-fig_hwh), [the IMU](#the-imu-service-fig_imuh), [HTTPS](#the-https-client-fig_httph),
-  [the place](#the-place-fig_placeh), [the microphone](#permissions-and-the-microphone-fig_permh),
+  [the place](#the-place-fig_placeh), [the memory card](#the-memory-card-fig_filesh),
+  [the home's things](#the-homes-things-and-the-802154-radio-fig_thingsh-fig_radioh), [the microphone](#permissions-and-the-microphone-fig_permh),
   [an app's data](#an-apps-data-fig_storeh), [the text view](#the-text-view-fig_textviewh),
   [buttons and gestures](#buttons-and-gestures), [screens and navigation](#screens-and-navigation-fig_navh),
   [the toolkit](#toolkit-fig_widgetsh-fig_listh-fig_dialogh), [the pill slider](#the-pill-slider-fig_pillh),
@@ -198,6 +199,8 @@ Reference apps:
 | `apps/playground` (Sample UI) | every component figOS ships, each live on its own page, in the Timer's colours (`.seed = 0xFACD35`, no fields): Circular (the eight controls), Sliders (the pill family, the rim slider, the split card), Layers (the EdgeButton and its stacked form, list rows, sections with a footer, the top bar and its blind with a submenu and a fact, a tool blind, the slide-up sheet, the AlertDialog and its own-buttons form, the confirmation, a notification, the talk bar, Link's status), Basics (colour, type, motion, curved text, app icons, the text view read and edited, the indicators, the stepper, the small controls); `console playground PAGE` opens any page |
 | `apps/lamp` | the CrowPanel's own (`.needs = FIG_HW_LEDS`): the knob as the main input (`.rotary`: round a ring of hues on the rim, a level, an effect), the knob's hold for the next mode, `fig_leds_lamp` (a light the OS keeps and animates with the screen off), state in the settings |
 | `apps/orbit` | a game for a dial and a tap: a paddle turned round the rim by the knob (`.rotary`, `fig_rotary_raw`); without a knob and with an IMU the board is the dial (the paddle fixed at the bottom, the playfield turned by gravity's angle and the gyro); else a finger dragged round the rim, a tap to slow time, the balls as the screen's moving part (`.draw_moving`: only their boxes sent), an attract mode that plays itself before a round, the paddle on the LEDs as an arc of light (`fig_leds_arc`), a gem's pulse and a lost ball's red one (`fig_leds_flash`) |
+| `apps/home` | the ESP32-C6's (`.needs = FIG_HW_RADIO`): the home's things by room (`fig_things.h`), each with its page and the control it takes (a pill, blinds, a thermostat, a switch), and the radio's page (`fig_radio.h`): the sixteen channels, the networks in reach, the best channel for one of its own; nothing in memory while it's closed |
+| `apps/files` | a board with a card slot (`.needs = FIG_HW_CARD`): folders and files on a memory card (`fig_files.h`), a text file in the text view read only, a long one in parts; no card, an unreadable card and an empty folder as screens of their own |
 | `apps/weather` | the HTTPS client and the place: a JSON API, refresh and backoff, stale data shown as "--" (`valid_until`), a scenario that plays the network (`http reply`), a tile, a complication; one reading and a forecast row (calm, no ring); the top bar: the place as its one button, no clock; its blind: the places, then Settings (a switch, an action, a fact) |
 
 ## The API
@@ -217,7 +220,7 @@ or unloaded: its statics, its Link registration, its HTTP callbacks and its `on_
 no "app closed" callback. A screen has `.enter` (pushed) and no leave: a screen going away is the app noticing it, in
 `on_frame` or `.step`, with `fig_nav_showing` or `fig_nav_on_stack`; `on_lock` says the screen turned off. Keep what must
 survive a restart in the store; statics are lost on a restart. The OS holds up to 32 apps in all, built-in and
-installed, and at most 16 of them installed. This repository's `main/` registers 11. `fig_app_register` returns an
+installed, and at most 16 of them installed. This repository's `main/` registers 11 (12 on the ESP32-C6: no Lamp; Home and Files). `fig_app_register` returns an
 error for a duplicate, a bad id or one app too many, and the OS shows that error at boot. Apps run in one address space
 with the OS. Ids organise storage and routing, and they are no security boundary between native apps.
 
@@ -462,13 +465,23 @@ A tap that opens the app: `fig_nav_open_from(x, y, r)` first, so it grows out of
 
 ### What the device has, its knob and its lights (`fig_hw.h`)
 
-design/os/crowpanel.md has the CrowPanel's details. figOS runs on two boards: the Waveshare 1.75C (466 px AMOLED, two buttons, motion sensor, speaker, mics, battery) and
+design/os/crowpanel.md and design/os/esp32-c6.md have the other boards' details. figOS runs on three: the Waveshare 1.75C (466 px AMOLED, two buttons, motion sensor, speaker, mics, battery),
 the Elecrow CrowPanel 1.28" (240 px IPS, a **knob** that is also its one button, **five LEDs** under the glass, and none
-of the rest). A missing part is a normal state: `fig_has(FIG_HW_IMU | FIG_HW_MIC …)` says what's there, and
+of the rest) and the Waveshare ESP32-C6 2.16 (480 px **square** AMOLED, what the 1.75C has, and a **third button**, a
+**memory card** slot, a clock that keeps the time and an **802.15.4 radio**; **no PSRAM**: below). A missing part is a normal state: `fig_has(FIG_HW_IMU | FIG_HW_MIC …)` says what's there, and
 `fig_app_t.needs = FIG_HW_IMU` leaves an app out where it can't work (Level, Tilt Maze and Notes on the CrowPanel; Lamp needs
 the LEDs, so it exists only there). Sounds are silent with no speaker (the LEDs and the screen are the feedback);
 quick settings, Settings and the power menu show what the board has
 (Lights and Lock instead of Volume and Mute; no battery; Lock instead of Turn off).
+
+**The side button** (`FIG_HW_SIDE_BUTTON`: the ESP32-C6's third) is the user's: it opens the app they picked in Settings ›
+Side button (Home, or quick settings), also with the screen off. No app gets it.
+
+**A board with no PSRAM** (the ESP32-C6: about 180 KB free in all, with every app loaded; design/os/esp32-c6.md). The API
+is the same, and `heap_caps_malloc(n, MALLOC_CAP_SPIRAM)` gives what there is. Make a buffer when your screen opens and
+free it once the screen has left the stack (`apps/files`), give it its content's size, and handle NULL: the simulator's
+C6 has that much memory and no more. Every frame there is a list of drawing calls compared with the last one's, so what
+you draw must depend on your state alone. Installed apps don't run on it.
 
 **The knob** (Wear's rotary input). One detent is one step when turned slowly; a fast turn accelerates (from 8
 detents a second, up to 5 steps a detent; a pause or a change of direction starts again; setting `knob.accel` 0 off, 2
@@ -595,6 +608,44 @@ built-in city list (`fig_place_count`, `fig_place_at`, `fig_place_index`: −1 f
 `fig_place_set`, and `fig_place_version()` that bumps on any change. Offer the list in your app menu (Weather does);
 any coordinates: `bin/figos-board set place.lat 37.77`, `place.lon -122.42`, `place.name Home`.
 
+### The memory card (`fig_files.h`)
+
+A board with a card slot (`fig_has(FIG_HW_CARD)`): FAT16 and FAT32, paths with "/" and no "..". Each request returns an id
+(or an error below 0), runs on a task of the OS's and answers on the frame loop; up to four wait. The card is mounted by
+the first request and let go of 20 s after the last, so nobody has to eject it.
+
+```c
+static void got(const fig_files_result_t *r, void *ctx)      // r->data, r->files: gone when this returns
+{
+    if (r->error) { /* FIG_ERR_OFFLINE: no card, or not a FAT one (fig_card says which); _NOT_FOUND, _IO … */ return; }
+}
+fig_files_read("notes/today.txt", 0, 4096, got, NULL);       // at most 16 KB a request: a longer file in parts (r->size)
+fig_files_list("notes", got, NULL);                          // folders first, by name, 64 at most (r->more)
+fig_files_write(path, data, len, got, NULL); fig_files_append(path, data, len, got, NULL); fig_files_remove(path, got, NULL);
+fig_card_t c; fig_card(&c); fig_card_version();              // the card as the last request found it; fig_card_look() looks
+```
+
+A file here isn't the app's own as the store is: the user can take the card out and change it. Scenarios: `card FOLDER`
+(relative to the scenario), `card out`.
+
+### The home's things and the 802.15.4 radio (`fig_things.h`, `fig_radio.h`)
+
+One list of lights, plugs, blinds, thermostats and sensors for every app, whatever they speak. An app reads the list and
+asks; a **driver** (Zigbee, Home Assistant …) reports what there is and carries it out. figOS has no real one yet: Home's
+sample devices (its Settings, off at first) are a driver of made-up things to test with and to copy.
+
+```c
+for (int i = 0; i < fig_things_count(); i++) { const fig_thing_t *t = fig_things_at(i); /* t->kind, ->has, ->can, ->reachable */ }
+if (fig_things_version() != seen) { … }                      // build rows then, not every frame
+fig_thing_set(t->id, FIG_THING_LEVEL, 0.6f);                 // shows at once; the driver's next report says what came of it
+fig_thing_words(t, b, sizeof b); fig_thing_icon(t);          // "On · 60%", FIG_ICON_LIGHTBULB: the same words everywhere
+fig_things_driver(&DRV); fig_thing_report(&DRV, &t);         // a driver's side: .set, .join, .forget
+```
+
+`fig_radio_scan()` listens on the sixteen channels (`fig_has(FIG_HW_RADIO)`), `fig_radio_last()` is the scan as it goes, and
+`fig_radio_best()` the channel for a network of one's own. Scenarios: `radio net CHANNEL zigbee|thread|other PAN RSSI
+[NAME|-] [join]`, `radio noise CHANNEL DBM`.
+
 ### Permissions and the microphone (`fig_perm.h`)
 
 An app that records asks once; the system shows its own dialog in the app's colours ("Allow Notes to use the
@@ -678,6 +729,7 @@ This is the current contract. design/round-shell/nav-model.md, section 1, has th
 | Top button hold (360 ms) | the screen's `.top_hold`, else the app's `.on_hold`; not taken: nothing | the app |
 | Bottom button, one press | the launcher, 250 ms after the release (the wait for a second press), from everywhere (closes dialogs; back from it is the face, not your app) | the OS |
 | Bottom button, two presses | lock (screen off): a second press within 250 ms of the first's release turns the screen off; the launcher never shows | the OS |
+| Side button (the ESP32-C6's) | the app the user picked in Settings › Side button (Home at first), or quick settings; also with the screen off | the OS |
 | Bottom button hold (500 ms) | the power menu (Change face, Restart, Turn off, Cancel): Change face is the way out that always works (home and the face picker, also when an app is the face) | the OS |
 | Swipe down from the top edge (top 56 px), within 55° of vertical | on the face (its notifications, tiles) and the launcher: quick settings; while open they take touch and the buttons. **In an app's screen it is the app's**: its top bar's blind (from a blind button, or from the band when the bar has exactly one blind), else the screen's own drag; quick settings only if the app opts in (`fig_app_t.quick_settings`) and the screen has no blind | the OS's screens: the OS; apps: the app |
 | Swipe right from the left edge band (32 px in from the round edge) | back, on every screen with somewhere to go back to | the OS, always |
@@ -831,7 +883,8 @@ the weather set `SUNNY CLEAR_NIGHT PARTLY_CLOUDY_DAY PARTLY_CLOUDY_NIGHT CLOUD F
 THUNDERSTORM` and `GRID STRAIGHTEN TARGET TIMELAPSE COFFEE LOCATION REFRESH LOCK TROPHY CENTER_FOCUS`, and `SKIP_NEXT
 SKIP_PREVIOUS VOLUME_UP VOLUME_DOWN KEYBOARD TERMINAL DEVICES OPEN_IN_NEW MUSIC_NOTE SCREENSHOT_MONITOR`, and
 `LAPTOP_OFF`, and `CHEVRON_LEFT` and `UNDO BACKSPACE`, and
-`WATCH`, and `LIGHTBULB`.
+`WATCH`, and `LIGHTBULB`, and the home's and the files' `SCHEDULE HOME FOLDER DESCRIPTION SD_CARD OUTLET THERMOSTAT DOOR
+BLINDS MOTION WATER_DROP HUB BAR_CHART`.
 New ones are generated from Material Symbols by the maintainers' icon generator (an OS change: ask in an issue first).
 
 A list item's draw callback gets its own coordinates `(0, 0)…(w, h)` through `f` (which carries the item's chord
@@ -1078,7 +1131,9 @@ New board bring-up (the console's commands go through `bin/figos dev --target bo
 (`FIG_ROW_W`), centred; content starts below TimeText (y ≥ 62, `FIG_LIST_PAD_TOP`); keep text inside the circle (lists
 do it for you; elsewhere centre it). Touch targets ≥ 96 px (48 dp, `FIG_TARGET_MIN`). These are the 466 reference space on every board: built for a 240 px panel (`--profile
 crowpanel-1.28`, tools/host `make SIZE=240`) the same coordinates, touches and moving boxes are drawn scaled by
-240 / 466 (design/os/multi-size.md, phase 1). Write `FIG_REF_W`/`FIG_REF_H` (466) for the width of your coordinates;
+240 / 466 (design/os/multi-size.md, phase 1), and for the ESP32-C6's square 480 px (`--profile waveshare-c6-amoled-2.16`)
+by 480 / 466. The square glass shows all of the 466 × 466 but its corners; keep an app's own layout inside the circle, and
+the toolkit's rim (the top bar, indicators, the EdgeButton) follows the glass by itself. Write `FIG_REF_W`/`FIG_REF_H` (466) for the width of your coordinates;
 `FIG_W`/`FIG_H` are the panel's pixels.
 
 ## Rules
@@ -1179,6 +1234,9 @@ supports them, `bin/figos dev --target board`.
 | `record DIR`, `record stop` | every frame as PNGs; `figos sim APP SCENARIO` records automatically for the GIF/MP4 (60 s at most): `record stop` before a long wait |
 | `battery N [charging]`, `tilt G`, `accel X Y Z`, `shake`, `seed N` | the board's inputs |
 | `knob +N\|-N [S]`, `knob press\|hold [S]\|down\|up` (host) | a board with a knob (the CrowPanel): N detents over S s / its press (the top button); the window: wheel or `[` `]` turn it, `\` or Enter press it |
+| `press side`, `button side press` (host: a board with the third button) | what the side button opens |
+| `card FOLDER`, `card out` (host) | a memory card in the slot with that folder's files (relative to the scenario: what an app writes is written there), or none |
+| `radio net CHANNEL KIND PAN RSSI [NAME\|-] [join]`, `radio noise CHANNEL DBM` (host) | what a scan will find |
 | `leds`, `leds on\|off`, `expect leds lit N\|dark` (host) | a board with LEDs: what they were sent (`ok leds RRGGBB …`, as the board's console) / shots also as `NAME.leds.png` (the LEDs glowing round the glass at their places; the contact sheet and films too; on by default, `--no-leds` from the start) / how many are lit now; the window shows them always |
 | `alloc fail internal\|psram\|any N` (host) | the next N allocations from that pool return NULL, as when the board's memory runs out |
 | `face md\|bd\|co\|cd\|picker\|edit\|leave\|reload\|app ID\|off` | a face at once, the picker, the editor; an app as the face, or a face again (board too) |
@@ -1251,7 +1309,8 @@ fig_link_send(&NAME_APP, "note/add", body, len, NULL, &msg_id);     // a live me
 - **Durable messages (SPEC §5.8)**, for what must arrive even if the Mac is asleep now (a note):
   `fig_link_send(&APP, "note/add", body, len, &(fig_link_send_t){ .flags =
   FIG_LINK_QUEUE, .ttl_s = FIG_LINK_NO_EXPIRY }, &msg_id)` (or `FIG_LINK_LATEST` with a TTL: only the newest per path),
-  `fig_link_send_file(&APP, "note/voice", meta, mlen, data, len, &opt, &msg_id)` (≤ 512 KB). `FIG_OK` means it's in the outbox in memory; `EV_SAVED` says
+  `fig_link_send_file(&APP, "note/voice", meta, mlen, data, len, &opt, &msg_id)` (≤ 512 KB; with data NULL its bytes come from
+  `opt.read` as they're written to flash, so a big file never has to be in memory: `apps/notes`). `FIG_OK` means it's in the outbox in memory; `EV_SAVED` says
   it's on flash and survives a restart (Notes shows "Saving" until then); it goes to the host app whenever that's there,
   in order, at least once (the host drops resends by number; use `msg_id` as your idempotency key on the host). `EV_SENT`
   (status 0: the host has it; else its refusal, or `FIG_ERR_DENIED`: the grant went) and `EV_EXPIRED` say what became of
@@ -1363,7 +1422,8 @@ profiles than 466 × 466 round and 240 × 240 round (the CrowPanel). docs/known-
 ```bash
 . ~/esp/esp-idf/export.sh && idf.py build    # ESP-IDF 5.5.2; the project is this repository (main/ registers the apps)
 FIGOS_BOARD=crowpanel-1.28 idf.py -B build-crowpanel build   # the Elecrow CrowPanel 1.28 (its own sdkconfig, 16 MB layout)
-bin/figos-board flash                        # build and flash for the board on USB (told apart by its flash size; --board ID)
+FIGOS_BOARD=waveshare-c6-amoled-2.16 idf.py -B build-waveshare-c6-amoled build   # the Waveshare ESP32-C6 2.16 (design/os/esp32-c6.md)
+bin/figos-board flash                        # build and flash for the board on USB (told apart by its chip and flash size; --board ID)
 bin/figos-board wifi                         # the board joins a network (Improv over USB; the password is asked, not shown)
 bin/figos-board shot out.png                 # what was sent to the panel as a PNG (--fb: a frame drawn for it)
 ```

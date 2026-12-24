@@ -111,8 +111,14 @@ void host_panel_rgb(uint8_t *out)
         ready = true;
     }
     for (int i = 0; i < FIG_W * FIG_H; i++) {
+        const int m = mask[i];
+#if FIG_BOARD_WS_C6_216                   // its panel takes RGB888 (board_host.c): what's on the glass, no dither
+        extern uint8_t host_lcd888[];
+        for (int c = 0; c < 3; c++) out[i * 3 + c] = (uint8_t)(host_lcd888[i * 3 + c] * m / 255);
+        continue;
+#endif
         uint16_t v = host_panel[i];
-        int r = v >> 11, g = (v >> 5) & 63, b = v & 31, m = mask[i];
+        int r = v >> 11, g = (v >> 5) & 63, b = v & 31;
         out[i * 3] = (uint8_t)((r << 3 | r >> 2) * m / 255);
         out[i * 3 + 1] = (uint8_t)((g << 2 | g >> 4) * m / 255);
         out[i * 3 + 2] = (uint8_t)((b << 3 | b >> 2) * m / 255);

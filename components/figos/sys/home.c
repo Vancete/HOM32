@@ -155,6 +155,7 @@ static void note_item(fig_list_t *L, int i, const fig_xf_t *f0, float a, float w
     fig_xf_t g = *f0;
     if (i == P.swipe) {                                          // swiped right: it follows the finger and fades
         float dx = P.swipeDrag ? P.swipeDx : P.swipeX.value;
+        if (dx >= (W + w) / 2) return;                           // past the glass
         g = fig_xf_in(f0, (fig_xf_t){ 1, dx, 0 });
         a *= clamp01(1 - fabsf(dx) / W);
     }

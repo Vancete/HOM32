@@ -71,7 +71,7 @@
     "internal_free_kb": 170,
     "psram_free_kb": 0,
     "dma_largest_kb": 135,
-    "memory_note": "measured on the board, 2026-12-24: 179 KB free on the face with Wi-Fi up (its setup network), the lowest 121 KB (a radio scan with Home open), the largest block 135-167 KB. 0 KB of PSRAM: the simulator then counts every allocation in the one pool",
+    "memory_note": "measured on the board, 2026-12-24: 179 KB free on the face with Wi-Fi's driver running and no network joined, the lowest 121 KB (a radio scan with Home open), the largest block 135-167 KB. 0 KB of PSRAM: the simulator then counts every allocation in the one pool",
     "calibrated": false
   }
 }

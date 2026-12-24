@@ -1,8 +1,8 @@
 <h1 align="center">figOS</h1>
 
 <p align="center">
-An open-source operating system for ESP32-S3 devices with a round touchscreen.<br>
-It runs on two boards, and the whole OS also runs in a simulator on your computer.
+An open-source operating system for ESP32 devices with a small touchscreen.<br>
+It runs on three boards, and the whole OS also runs in a simulator on your computer.
 </p>
 
 <p align="center">
@@ -107,7 +107,7 @@ service, no account and no phone app.
 
 The protocol is in [link/SPEC.md](link/SPEC.md), with host libraries for Node and Python in [link/](link/).
 
-## Two boards
+## The boards
 
 <table>
 <tr>
@@ -122,12 +122,17 @@ The protocol is in [link/SPEC.md](link/SPEC.md), with host libraries for Node an
 </tr>
 </table>
 
-Both boards use an ESP32-S3 with 8 MB of PSRAM. Neither has a real-time clock or a vibration motor. The facts for each
-board are in `tools/figos/profiles/`. To install figOS on one, with ESP-IDF 5.5.2:
+Both use an ESP32-S3 with 8 MB of PSRAM. Neither has a real-time clock or a vibration motor.
+
+A third, the **[Waveshare ESP32-C6-Touch-AMOLED-2.16](https://docs.waveshare.com/ESP32-C6-Touch-AMOLED-2.16)**, is square
+(480 × 480) and has an ESP32-C6 with no PSRAM, a memory card slot, a clock, a third button and an 802.15.4 radio, which
+Zigbee and Thread run on. It is meant to become a small home controller: [design/os/esp32-c6.md](design/os/esp32-c6.md).
+
+The facts for each board are in `tools/figos/profiles/`. To install figOS on one, with ESP-IDF 5.5.2:
 
 ```bash
 bin/figos doctor --board      # checks ESP-IDF
-bin/figos-board flash         # builds for the board on USB (told apart by its flash size) and flashes it
+bin/figos-board flash         # builds for the board on USB (told apart by its chip and flash size) and flashes it
 bin/figos-board wifi          # joins a Wi-Fi network over the same cable
 ```
 
@@ -155,7 +160,7 @@ recordings from the simulator.</sub>
 components/figos/   the OS: core/ (board, drawing, text, theme, audio, settings, Wi-Fi, console), ui/ (the toolkit),
                     sys/ (the system UI), include/ (the app API: figos.h)
 apps/               the reference apps: timer, pomodoro, tiles (2048), level, tiltmaze, weather, controller, notes,
-                    playground (Sample UI), lamp (CrowPanel only), orbit
+                    playground (Sample UI), lamp (CrowPanel only), orbit, home and files (ESP32-C6 only)
 main/               boots figOS with the reference apps
 wasm-apps/          installable WebAssembly apps: tally (an example), crash (a deliberately faulty app for tests)
 bin/figos           the app tools: doctor, new app, sim, check, install, an MCP server, the web flasher

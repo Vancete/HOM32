@@ -535,7 +535,7 @@ static void side_fill(void)
 {
     memset(Kp->kind, 0, sizeof Kp->kind);
     Kp->head = "Side button";
-    Kp->kind[1] = 1; Kp->b[1].label = "Opens, also with the screen off";
+    Kp->kind[1] = 1; Kp->b[1].label = "A press opens";
     const fig_app_t *now = fig__side_app();
     int n = 2;
     for (int i = -1; i < fig_app_count() && n < MAXROWS; i++) {
@@ -597,11 +597,12 @@ static void card_fill(void)
     Qp->head = "Memory card";
     if (cardAsk) snprintf(Qp->sub[1], sizeof Qp->sub[1], "Looking at the card");
     else card_line(Qp->sub[1], sizeof Qp->sub[1]);
-    Qp->b[1] = (fig_button_t){ .icon = FIG_ICON_SD_CARD, .label = c.state == FIG_CARD_READY && c.name[0] ? c.name : "microSD", .sub = Qp->sub[1] };
+    snprintf(Qp->sub[2], sizeof Qp->sub[2], "%s", c.state == FIG_CARD_READY && c.name[0] ? c.name : "microSD");    // (row 2 has none: the name's place)
+    Qp->b[1] = (fig_button_t){ .icon = FIG_ICON_SD_CARD, .label = Qp->sub[2], .sub = Qp->sub[1] };
     Qp->b[2] = (fig_button_t){ .icon = FIG_ICON_REFRESH, .label = "Look again" };
     Qp->kind[3] = 2;
     Qp->b[3].label = c.state == FIG_CARD_UNREADABLE ? "figOS reads FAT32 cards. A computer can format this one, which erases it."
-                     : c.state == FIG_CARD_READY ? "Take it out any time but the 20 seconds after an app used it." : "Put a microSD card in the slot. figOS reads FAT32.";
+                     : c.state == FIG_CARD_READY ? "Before you take it out, wait 20 seconds after an app used it." : "Put a microSD card in the slot. figOS reads FAT32.";
 }
 static void card_got(const fig_files_result_t *r, void *ctx) { (void)r; (void)ctx; cardAsk = 0; if (Qp) card_fill(); }
 static void card_ask(void)

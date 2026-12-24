@@ -240,6 +240,11 @@ static void window_pump(void)
             if (!host_on_glass(x, y)) continue;
             uint16_t v = host_panel[y * FIG_W + x];
             uint32_t r = (v >> 11) & 31, g = (v >> 5) & 63, b = v & 31, c = 0xFF000000 | (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2);
+#if FIG_BOARD_WS_C6_216                   // (its panel takes RGB888: board_host.c)
+            extern uint8_t host_lcd888[];
+            const uint8_t *p8 = host_lcd888 + (y * FIG_W + x) * 3;
+            c = 0xFF000000 | (uint32_t)p8[0] << 16 | (uint32_t)p8[1] << 8 | p8[2];
+#endif
             if (so.glass) {                            // the glass view: each pixel through the panel transform (colour.c)
                 extern void colour_glass_apply(uint8_t *rgb, int npx);
                 uint8_t p[3] = { (uint8_t)(c >> 16), (uint8_t)(c >> 8), (uint8_t)c };

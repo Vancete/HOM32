@@ -92,6 +92,7 @@ speed.
 ```bash
 bin/figos sim                           # the whole firmware in a window (Waveshare, 466 × 466)
 bin/figos sim --profile crowpanel-1.28  # the CrowPanel build (240 × 240, the knob and the LEDs)
+bin/figos sim --profile waveshare-c6-amoled-2.16   # the ESP32-C6 build (480 × 480, square, no PSRAM)
 bin/figos sim timer tour                # one app's scripted run, headless
 ```
 
@@ -112,15 +113,16 @@ bin/figos dev quit
 
 ## 4. Flash a board
 
-Plug the board in over USB-C. `bin/figos-board flash` builds the firmware and flashes it. It reads the chip's flash
-size first (32 MB is the Waveshare 1.75C, 16 MB the CrowPanel), builds for that board in its own folder (`build/` or
-`build-crowpanel/`), and refuses to write a build made for the other board or a chip too small for it. It exits
+Plug the board in over USB-C. `bin/figos-board flash` builds the firmware and flashes it. It reads the chip's kind
+and flash size first (an ESP32-C6 is the Waveshare C6 2.16; an ESP32-S3 with 32 MB the Waveshare 1.75C, with 16 MB the
+CrowPanel), builds for that board in its own folder (`build/`, `build-crowpanel/` or `build-waveshare-c6-amoled/`), and
+refuses to write a build made for another board or a chip too small for it. It exits
 nonzero on any failure. No button needs to be held.
 
 Flashing figOS replaces the board's factory firmware. The first time, `flash` prints the chip, its flash size, the board
 it will flash as and what it overwrites, and asks you to type `yes` (`--yes` skips the question). To keep the factory
 firmware, read the whole flash into a file first, from ESP-IDF's environment (`. ~/esp/esp-idf/export.sh`); a 32 MB
-chip takes several minutes:
+chip takes several minutes (`--chip esp32c6` for the ESP32-C6):
 
 ```bash
 esptool.py --chip esp32s3 -p PORT read_flash 0 ALL backup.bin    # later: esptool.py --chip esp32s3 -p PORT write_flash 0 backup.bin
@@ -157,6 +159,20 @@ the dot.
 
 On the CrowPanel the knob's press is home, the knob's turn scrolls and sets values, and the BOOT button on the back is
 the bottom button (the launcher; held, the power menu).
+
+### Waveshare ESP32-C6-Touch-AMOLED-2.16
+
+```bash
+bin/figos-board flash --board waveshare-c6-amoled-2.16
+```
+
+By hand: `FIGOS_BOARD=waveshare-c6-amoled-2.16 idf.py -B build-waveshare-c6-amoled build`, then
+`idf.py -B build-waveshare-c6-amoled -p PORT flash`. ESP-IDF needs the chip's tools once: `install.sh esp32s3,esp32c6`
+(`install.ps1` on Windows).
+
+PWR is the top button, BOOT the bottom one, and the third opens the app you pick in Settings › Side button. The first
+time a letter or an icon shows it is made and kept in flash, so the first minutes are a little slower;
+[design/os/esp32-c6.md](../design/os/esp32-c6.md) says how to fill that store beforehand.
 
 ### Without a build
 

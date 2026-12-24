@@ -345,6 +345,7 @@ tools/host/
   stubs/, stubs-net/ ESP-IDF headers
   scenarios/         figOS's 24 scenarios (below)
   scenarios-240/     p9-knob, run on the CrowPanel's profile
+  scenarios-480/     p15-side-button and p15-memory-card, run by make test BOARD=waveshare-c6-amoled-2.16
   mistakes/          the mistakes the harness must catch
   golden/            reference PNGs
 ```

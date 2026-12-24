@@ -284,7 +284,7 @@ ifneq ($(SIZE),466)
 # another size: every scenario with the damage checks (no ESP_LOGE, nothing drawn outside what is sent, the panel equal
 # to a full render every frame); no goldens yet (phase 7 of design/os/multi-size.md)
 test: $(TB)/figos-host
-	./test.sh $(TB) --no-goldens
+	MORE="$(if $(filter waveshare-c6-amoled-2.16,$(BOARD)),$(if $(filter $(FIGOS),$(ROOT)),$(wildcard scenarios-480/*.scn)))" ./test.sh $(TB) --no-goldens
 else
 test: $(TB)/figos-host
 	@if [ "$(ROOT)" = "$(FIGOS)" ]; then $(PYTHON) $(FIGOS)/tools/gen-app-icons.py --check; fi
