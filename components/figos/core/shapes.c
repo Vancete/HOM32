@@ -284,6 +284,10 @@ static inline bool clipx(const ctx_t *c, int y, int *x0, int *x1)
 
 static inline void mark(ctx_t *c, int y, int x0, int x1)
 {
+#if GFX_BANDS                            // (what a shape touches is known from its operation's box)
+    (void)c; (void)y; (void)x0; (void)x1;
+    return;
+#endif
     if (x0 < c->bx0) c->bx0 = x0;
     if (x1 > c->bx1) c->bx1 = x1;
     if (y < c->by0) c->by0 = y;
@@ -323,6 +327,35 @@ static void fill_rgb(uint8_t *p, int n, uint8_t r, uint8_t g, uint8_t b)
 static void blend_run(uint8_t *p, int n, uint32_t r, uint32_t g, uint32_t b, uint32_t a)
 {
     uint32_t k = 255 - a, ra = r * a, ga = g * a, ba = b * a;
+#if GFX_BANDS
+    // four pixels are three words, two bytes of a word in one multiply: the same bytes as below, in under half the time;
+    // and what lies under a translucent shape is mostly flat, so four pixels like the last four get the last answer
+    if (n >= 8) {
+        while ((uintptr_t)p & 3) {
+            p[0] = shape_div255(ra + p[0] * k); p[1] = shape_div255(ga + p[1] * k); p[2] = shape_div255(ba + p[2] * k);
+            p += 3; n--;
+        }
+        const uint32_t H = 0x00FF00FF, R5 = 0x00800080;
+        const uint32_t e0 = (ra | ba << 16) + R5, o0 = (ga | ra << 16) + R5, e1 = (ga | ra << 16) + R5, o1 = (ba | ga << 16) + R5,
+                       e2 = (ba | ga << 16) + R5, o2 = (ra | ba << 16) + R5;
+        uint32_t *w = (uint32_t *)(void *)p, i0 = 0, i1 = 0, i2 = 0, r0 = 0, r1 = 0, r2 = 0;
+        bool have = false;
+        for (; n >= 4; n -= 4, w += 3) {
+            const uint32_t v0 = w[0], v1 = w[1], v2 = w[2];
+            if (!have || ((v0 ^ i0) | (v1 ^ i1) | (v2 ^ i2))) {
+                #define LANES(v, e, o, out) do { \
+                    uint32_t A_ = ((v) & H) * k + (e), B_ = (((v) >> 8) & H) * k + (o); \
+                    A_ += (A_ >> 8) & H; B_ += (B_ >> 8) & H; \
+                    out = ((A_ >> 8) & H) | (B_ & ~H); } while (0)
+                LANES(v0, e0, o0, r0); LANES(v1, e1, o1, r1); LANES(v2, e2, o2, r2);
+                #undef LANES
+                i0 = v0; i1 = v1; i2 = v2; have = true;
+            }
+            w[0] = r0; w[1] = r1; w[2] = r2;
+        }
+        p = (uint8_t *)w;
+    }
+#endif
     for (int i = 0; i < n; i++, p += 3) {
         p[0] = shape_div255(ra + p[0] * k);
         p[1] = shape_div255(ga + p[1] * k);
@@ -498,6 +531,125 @@ static inline uint32_t cit_next(const circ_t *k, cit_t *it)
     return v;
 }
 
+static inline void blend1(uint8_t *q, const paint_t *p, uint32_t a)
+{
+    if (a >= 255) { q[0] = p->r; q[1] = p->g; q[2] = p->b; }
+    else if (a) {
+        uint32_t ka = 255 - a;
+        q[0] = shape_div255(p->r * a + q[0] * ka);
+        q[1] = shape_div255(p->g * a + q[1] * ka);
+        q[2] = shape_div255(p->b * a + q[2] * ka);
+    }
+}
+
+#if GFX_BANDS
+// ----- the same circle in whole numbers: the chips with no frame buffer have no FPU either (the ESP32-C6: a float
+// multiply is 57 cycles, a square root 530, and a band wants several of each for every row of every shape). Places and
+// radii are 16.16 px, their squares 32.32 in 64 bits: finer than a float's 24 bits. -----
+
+static inline int32_t toq(float v) { return (int32_t)(v * 65536 + (v >= 0 ? 0.5f : -0.5f)); }
+#define QMID(y) (((int32_t)(y) << 16) + 32768)      // a pixel's middle
+static inline int qfloor(int32_t v) { return v >> 16; }
+static inline int qceil(int32_t v) { return (v + 65535) >> 16; }
+static inline uint32_t mulhi(uint32_t a, uint32_t b) { return (uint32_t)(((uint64_t)a * b) >> 32); }
+
+// √v: 1/√x from its seven highest bits, two Newton steps, times x (a relative error of 2⁻²⁶)
+static uint32_t qsqrt(uint64_t v)
+{
+    static const FAST_DATA uint16_t R[96] = {
+    65030, 64052, 63117, 62222, 61363, 60540, 59748, 58987, 58254, 57548, 56867, 56210, 55574, 54960, 54366, 53791,
+    53233, 52693, 52169, 51660, 51165, 50685, 50218, 49763, 49321, 48890, 48470, 48061, 47663, 47273, 46894, 46523,
+    46161, 45807, 45462, 45124, 44793, 44470, 44153, 43843, 43540, 43243, 42951, 42666, 42386, 42112, 41843, 41579,
+    41320, 41065, 40816, 40571, 40330, 40093, 39861, 39632, 39408, 39187, 38970, 38756, 38546, 38340, 38136, 37936,
+    37739, 37545, 37354, 37166, 36980, 36798, 36618, 36441, 36266, 36093, 35924, 35756, 35591, 35428, 35267, 35109,
+    34953, 34798, 34646, 34496, 34347, 34201, 34056, 33913, 33772, 33633, 33496, 33360, 33225, 33093, 32962, 32832 };
+    if (!v) return 0;
+    const uint32_t top = (uint32_t)(v >> 32);
+    const int s = top ? __builtin_clz(top) & ~1 : 32 + (__builtin_clz((uint32_t)v) & ~1);
+    const uint32_t x = (uint32_t)((v << s) >> 32);              // [¼, 1) · 2³²
+    uint32_t y = (uint32_t)R[(x >> 25) - 32] << 15;             // 2.30
+    y = mulhi(y, (3u << 28) - mulhi(x, mulhi(y, y))) << 3;
+    y = mulhi(y, (3u << 28) - mulhi(x, mulhi(y, y))) << 3;
+    const uint32_t r = mulhi(x, y);                             // √x, 2.30
+    const int d = s / 2 - 2;
+    return d > 0 ? (r + (1u << (d - 1))) >> d : r << -d;
+}
+
+typedef struct { circ_t k; int64_t O, I, M; } circq_t;          // (exact: a circle) its limits and m², 32.32
+
+static void circq_init(circq_t *q, float m)
+{
+    circ_t *k = &q->k;
+    memset(k, 0, sizeof *k);
+    const int32_t mq = toq(m);
+    k->exact = true;
+    k->small = !(m >= 1);
+    k->K = k->small ? 0 : (int32_t)((1u << 30) / (uint32_t)mq * 65536ull + ((uint64_t)((1u << 30) % (uint32_t)mq) << 16) / (uint32_t)mq);
+    int sh = 8;
+    while (sh > 0 && ((int64_t)(mq + 131072) << sh) >= 536870912) sh--;
+    k->sh = sh;
+    k->mq = mq;
+    q->M = (int64_t)mq * mq;
+    k->m2q = (int32_t)(q->M >> (16 - sh));
+    q->O = (int64_t)(mq + 32768) * (mq + 32768);
+    q->I = mq > 32768 ? (int64_t)(mq - 32768) * (mq - 32768) : -1;
+}
+
+/// circ_row: the circle round cx, its centre dy above the row's middle.
+static bool circq_row(const circq_t *q, int32_t cx, int32_t dy, int *s0, int *s1, int *f0, int *f1)
+{
+    const int64_t d2 = (int64_t)dy * dy, rem = q->O - d2, ri = q->I - d2;
+    if (rem <= 0) return false;
+    const int32_t h = (int32_t)qsqrt((uint64_t)rem);
+    *s0 = qfloor(cx - h - 32768) + 1;
+    *s1 = qceil(cx + h - 32768) - 1;
+    if (*s0 > *s1) return false;
+    if (ri >= 0) {
+        const int32_t hi = (int32_t)qsqrt((uint64_t)ri);
+        *f0 = qceil(cx - hi - 32768);
+        *f1 = qfloor(cx + hi - 32768);
+        if (*f0 < *s0) *f0 = *s0;
+        if (*f1 > *s1) *f1 = *s1;
+    } else { *f0 = *s1 + 1; *f1 = *s1; }
+    return true;
+}
+
+static inline int32_t in32(int64_t v) { return v > 2000000000 ? 2000000000 : v < -2000000000 ? -2000000000 : (int32_t)v; }
+static inline void citq_start(const circq_t *q, cit_t *it, int32_t cx, int32_t dy, int x)
+{
+    const int32_t dx = QMID(x) - cx;
+    const int sh = q->k.sh;
+    it->E = in32(((int64_t)dx * dx + (int64_t)dy * dy - q->M) >> (16 - sh));
+    it->dE = in32(((int64_t)dx * 2 + 65536) << sh);
+    it->dd = 1 << (17 + sh);
+}
+
+static void circq_aa(ctx_t *c, int y, const circq_t *k, int32_t cx, int32_t dy, int x0, int x1, const paint_t *p)
+{
+    if (x0 >= x1 || !clipx(c, y, &x0, &x1)) return;
+    uint8_t *q = at(c, x0, y);
+    cit_t it;
+    citq_start(k, &it, cx, dy, x0);
+    for (int x = x0; x < x1; x++, q += 3) blend1(q, p, alpha_of(p, cit_next(&k->k, &it)));
+}
+
+static void circq_part(ctx_t *c, int y, const circq_t *k, int32_t cx, int32_t dy, int lo, int hi, const paint_t *p)
+{
+    int s0, s1, f0, f1;
+    if (!circq_row(k, cx, dy, &s0, &s1, &f0, &f1)) return;
+    if (s0 < lo) s0 = lo;
+    if (s1 > hi) s1 = hi;
+    if (s0 > s1) return;
+    if (f0 < s0) f0 = s0;
+    if (f1 > s1) f1 = s1;
+    if (f0 <= f1) {
+        circq_aa(c, y, k, cx, dy, s0, f0, p);
+        span_cov(c, y, f0, f1 + 1, p, 4096);
+        circq_aa(c, y, k, cx, dy, f1 + 1, s1 + 1, p);
+    } else circq_aa(c, y, k, cx, dy, s0, s1 + 1, p);
+}
+#endif
+
 // pixels [x0, x1) of row y on the circle's rim, blended
 static void circ_aa(ctx_t *c, int y, float py, const circ_t *k, float cx, float cy, int x0, int x1, const paint_t *p)
 {
@@ -509,16 +661,7 @@ static void circ_aa(ctx_t *c, int y, float py, const circ_t *k, float cx, float 
         int n = x1 - x;
         if (!k->exact && n > 16) n = 16;    // an ellipse's steps aren't exact: start again every 16 pixels
         cit_start(k, &it, cx, cy, py, x);
-        for (int i = 0; i < n; i++, q += 3) {
-            uint32_t a = alpha_of(p, cit_next(k, &it));
-            if (a >= 255) { q[0] = p->r; q[1] = p->g; q[2] = p->b; }
-            else if (a) {
-                uint32_t ka = 255 - a;
-                q[0] = shape_div255(p->r * a + q[0] * ka);
-                q[1] = shape_div255(p->g * a + q[1] * ka);
-                q[2] = shape_div255(p->b * a + q[2] * ka);
-            }
-        }
+        for (int i = 0; i < n; i++, q += 3) blend1(q, p, alpha_of(p, cit_next(k, &it)));
         x += n;
     }
 }
@@ -548,6 +691,18 @@ static void circ_part(ctx_t *c, int y, float py, const circ_t *k, float cx, floa
 static void ellipse(ctx_t *c, float cx, float cy, float rx, float ry, const paint_t *p)
 {
     if (!(rx > 0) || !(ry > 0) || !okf(cx) || !okf(cy) || !(rx <= MAXR) || !(ry <= MAXR) || !p->aq) return;
+#if GFX_BANDS
+    if (rx == ry) {
+        circq_t k;
+        circq_init(&k, rx);
+        const int32_t qx = toq(cx), qy = toq(cy), hy = k.k.mq + 32768;
+        int y0 = qfloor(qy - hy - 32768) + 1, y1 = qceil(qy + hy - 32768) - 1;
+        if (y0 < c->cy0) y0 = c->cy0;
+        if (y1 > c->cy1 - 1) y1 = c->cy1 - 1;
+        for (int y = y0; y <= y1; y++) circq_part(c, y, &k, qx, QMID(y) - qy, c->cx0, c->cx1 - 1, p);
+        return;
+    }
+#endif
     circ_t k;
     circ_init(&k, rx, ry);
     // gfx.c drew within cx ± (rx + 1), cy ± (ry + 1); a long thin ellipse's coverage ramp can reach past that
@@ -574,8 +729,6 @@ static void rrect(ctx_t *c, float x, float y, float w, float h, float r, const p
     if (s0 > s1) return;
     // the middle of a corner row (between the corners' centres)
     int m0 = iceil(cx - hx - 0.5f), m1 = ifloor(cx + hx - 0.5f);
-    circ_t k;
-    circ_init(&k, r, r);
     int y0 = ifloor(y), y1 = iceil(y + h) - 1;
     if (y0 < c->cy0) y0 = c->cy0;
     if (y1 > c->cy1 - 1) y1 = c->cy1 - 1;
@@ -587,6 +740,36 @@ static void rrect(ctx_t *c, float x, float y, float w, float h, float r, const p
         v = hw1 - fabsf(s1 + 0.5f - cx);
         cr = v <= 0 ? 0 : v >= 1 ? 4096 : (uint32_t)(v * 4096 + 0.5f);
     }
+#if GFX_BANDS
+    circq_t k;
+    bool have = false;                                // (most bands of a card have no corner)
+    const int32_t Cy = toq(cy), Hy = toq(hy), R = toq(r), Xl = toq(cx - hx), Xr = toq(cx + hx);
+    for (int yy = y0; yy <= y1; yy++) {
+        const int32_t dy = QMID(yy) - Cy, qy = (dy < 0 ? -dy : dy) - Hy, v = R + 32768 - qy;
+        if (qy > 0 && v <= 0) continue;
+        const uint32_t cy8 = v >= 65536 ? 4096 : (uint32_t)(v + 8) >> 4;
+        if (qy > 0) {
+            if (!have) { circq_init(&k, r); have = true; }
+            const int a = m0 > s0 ? m0 : s0, b = m1 < s1 ? m1 : s1;
+            if (a <= b) span_cov(c, yy, a, b + 1, p, cy8);
+            const int32_t d = dy < 0 ? dy + Hy : dy - Hy;
+            circq_part(c, yy, &k, Xl, d, s0, m0 - 1, p);
+            circq_part(c, yy, &k, Xr, d, m1 + 1, s1, p);
+        } else if (f0 <= f1) {
+            if (s0 < f0) span_cov(c, yy, s0, f0, p, cl < cy8 ? cl : cy8);
+            span_cov(c, yy, f0, f1 + 1, p, cy8);
+            if (s1 > f1) span_cov(c, yy, f1 + 1, s1 + 1, p, cr < cy8 ? cr : cy8);
+        } else
+            for (int px = s0; px <= s1; px++) {
+                float u = hw1 - fabsf(px + 0.5f - cx);
+                uint32_t cc = u <= 0 ? 0 : u >= 1 ? 4096 : (uint32_t)(u * 4096 + 0.5f);
+                span_cov(c, yy, px, px + 1, p, cc < cy8 ? cc : cy8);
+            }
+    }
+    return;
+#endif
+    circ_t kf;
+    circ_init(&kf, r, r);
     for (int yy = y0; yy <= y1; yy++) {
         float py = yy + 0.5f, qy = fabsf(py - cy) - hy;
         if (qy <= 0) {
@@ -612,8 +795,8 @@ static void rrect(ctx_t *c, float x, float y, float w, float h, float r, const p
             float ccy = py < cy ? cy - hy : cy + hy;
             int a = m0 > s0 ? m0 : s0, b = m1 < s1 ? m1 : s1;
             if (a <= b) span_cov(c, yy, a, b + 1, p, crow);
-            circ_part(c, yy, py, &k, cx - hx, ccy, s0, m0 - 1, p);   // m0 ≤ m1 + 1 always
-            circ_part(c, yy, py, &k, cx + hx, ccy, m1 + 1, s1, p);
+            circ_part(c, yy, py, &kf, cx - hx, ccy, s0, m0 - 1, p);   // m0 ≤ m1 + 1 always
+            circ_part(c, yy, py, &kf, cx + hx, ccy, m1 + 1, s1, p);
         }
     }
 }
@@ -668,6 +851,104 @@ static bool arc_prep(arc_t *A, float cx, float cy, float r, float w, float a0, f
     return true;
 }
 
+#if GFX_BANDS
+static void arc_rows(ctx_t *c, const arc_t *A, const paint_t *p)      // in whole numbers (circq_t); the float one is below
+{
+    const bool full = A->full, wide = A->wide;
+    int y0 = A->y0, y1 = A->y1;
+    if (y0 < c->cy0) y0 = c->cy0;
+    if (y1 > c->cy1 - 1) y1 = c->cy1 - 1;
+    if (y0 > y1) return;
+    circq_t ko, ki, kc;
+    circq_init(&ko, A->ro);
+    const bool has_in = A->ri > -0.5f;
+    if (has_in) circq_init(&ki, A->ri);
+    const int32_t cx = toq(A->cx), cy = toq(A->cy);
+    int32_t p0x = 0, p0y = 0, p1x = 0, p1y = 0, i0 = 0, i1 = 0, d0x = 0, d0y = 0, d1x = 0, d1y = 0;
+    bool r0 = false, r1 = false;
+    if (!full) {
+        circq_init(&kc, A->hw);
+        p0x = toq(A->p0x); p0y = toq(A->p0y); p1x = toq(A->p1x); p1y = toq(A->p1y);
+        d0x = fx16(A->d0x * 16384); d0y = fx16(A->d0y * 16384); d1x = fx16(A->d1x * 16384); d1y = fx16(A->d1y * 16384);   // 2.30
+        r0 = d0y > 107 || d0y < -107; r1 = d1y > 107 || d1y < -107;                                                     // (1e-7)
+        i0 = fx16(A->i0); i1 = fx16(A->i1);
+    }
+    for (int y = y0; y <= y1; y++) {
+        const int32_t vy = QMID(y) - cy, ay = QMID(y) - p0y, by = QMID(y) - p1y;
+        int os0, os1, of0, of1, is0 = 0, is1 = -1, if0 = 0, if1 = -1;
+        int as0 = 0, as1 = -1, af0 = 0, af1 = -1, bs0 = 0, bs1 = -1, bf0 = 0, bf1 = -1;
+        if (!circq_row(&ko, cx, vy, &os0, &os1, &of0, &of1)) continue;
+        // the clip first: what lies outside the band's columns needs no pieces
+        int lo = os0 > c->cx0 ? os0 : c->cx0, hi1 = os1 + 1 < c->cx1 ? os1 + 1 : c->cx1;
+        if (lo >= hi1) continue;
+        const bool hi = has_in && circq_row(&ki, cx, vy, &is0, &is1, &if0, &if1);
+        bool ha = false, hb = false;
+        int cut[22], nc = 0;
+        #define CUT(v) do { const int v_ = (v); if (v_ > lo && v_ < hi1) cut[nc++] = v_; } while (0)
+        cut[nc++] = lo; cut[nc++] = hi1;
+        CUT(of0); CUT(of1 + 1);
+        if (hi) { CUT(is0); CUT(if0); CUT(if1 + 1); CUT(is1 + 1); }
+        if (!full) {
+            ha = circq_row(&kc, p0x, ay, &as0, &as1, &af0, &af1);
+            hb = circq_row(&kc, p1x, by, &bs0, &bs1, &bf0, &bf1);
+            if (ha) { CUT(as0); CUT(af0); CUT(af1 + 1); CUT(as1 + 1); }
+            if (hb) { CUT(bs0); CUT(bf0); CUT(bf1 + 1); CUT(bs1 + 1); }
+            if (r0) CUT((int)((cx + (((int64_t)vy * i0) >> 16) + 32767) >> 16));
+            if (r1) CUT((int)((cx + (((int64_t)vy * i1) >> 16) + 32767) >> 16));
+        }
+        #undef CUT
+        for (int i = 1; i < nc; i++) {
+            int v = cut[i], j = i - 1;
+            while (j >= 0 && cut[j] > v) { cut[j + 1] = cut[j]; j--; }
+            cut[j + 1] = v;
+        }
+        for (int i = 0; i + 1 < nc; i++) {
+            int xa = cut[i], xb = cut[i + 1];
+            if (xa >= xb) continue;
+            bool in_sweep = true;
+            int ka = OUT, kb = OUT, ko_ = OUT, ki_ = OUT;
+            ko_ = klass(xa, true, os0, os1, of0, of1);
+            ki_ = klass(xa, hi, is0, is1, if0, if1);
+            if (!full) {
+                ka = klass(xa, ha, as0, as1, af0, af1);
+                kb = klass(xa, hb, bs0, bs1, bf0, bf1);
+                if (ki_ == IN && ka == OUT && kb == OUT) continue;     // the hole, by far the widest piece
+                const int32_t vx = QMID(xa) - cx;
+                const bool c0 = (int64_t)d0x * vy - (int64_t)d0y * vx >= 0, c1 = (int64_t)vx * d1y - (int64_t)vy * d1x >= 0;
+                in_sweep = wide ? (c0 || c1) : (c0 && c1);
+            }
+            if (in_sweep) {
+                if (ko_ == OUT || ki_ == IN) continue;
+                if (ko_ == IN && ki_ == OUT) { span_cov(c, y, xa, xb, p, 4096); continue; }
+            } else {
+                if (ka == OUT && kb == OUT) continue;
+                if (ka == IN || kb == IN) { span_cov(c, y, xa, xb, p, 4096); continue; }
+            }
+            if (!clipx(c, y, &xa, &xb)) continue;
+            uint8_t *q = at(c, xa, y);
+            cit_t io = { 0, 0, 0 }, ii = io;
+            const circq_t *k1 = NULL, *k2 = NULL;                       // the one or two rims this piece is on
+            if (in_sweep) {
+                if (ko_ == EDGE) { k1 = &ko; citq_start(k1, &io, cx, vy, xa); }
+                if (ki_ == EDGE) { k2 = &ki; citq_start(k2, &ii, cx, vy, xa); }
+                for (int x = xa; x < xb; x++, q += 3) {
+                    uint32_t v = k1 ? cit_next(&k1->k, &io) : 4096;
+                    if (k2) { uint32_t u = 4096 - cit_next(&k2->k, &ii); if (u < v) v = u; }
+                    blend1(q, p, alpha_of(p, v));
+                }
+            } else {
+                if (ka == EDGE) { k1 = &kc; citq_start(k1, &io, p0x, ay, xa); }
+                if (kb == EDGE) { k2 = &kc; citq_start(k2, &ii, p1x, by, xa); }
+                for (int x = xa; x < xb; x++, q += 3) {
+                    uint32_t v = k1 ? cit_next(&k1->k, &io) : 0;
+                    if (k2) { uint32_t u = cit_next(&k2->k, &ii); if (u > v) v = u; }
+                    blend1(q, p, alpha_of(p, v));
+                }
+            }
+        }
+    }
+}
+#else
 static void arc_rows(ctx_t *c, const arc_t *A, const paint_t *p)
 {
     const float cx = A->cx, cy = A->cy, d0x = A->d0x, d0y = A->d0y, d1x = A->d1x, d1y = A->d1y;
@@ -758,6 +1039,8 @@ static void arc_rows(ctx_t *c, const arc_t *A, const paint_t *p)
         }
     }
 }
+
+#endif
 
 static void arc(ctx_t *c, float cx, float cy, float r, float w, float a0, float a1, const paint_t *p)
 {

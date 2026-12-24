@@ -160,8 +160,43 @@ void dl_salt(uint32_t h) { pend_salt = pend_salt * 16777619u ^ h; }
 dl_tgt_t dl_tgt;
 static const op_t *op_at(int i) { return (const op_t *)(const void *)(arena + (size_t)at_[i] * ALIGN); }
 
+// `gfxprof` on the console: the time each kind of operation takes to draw (its function's address: heapwho.py's
+// addr2line names it), its calls (one a band) and the pixels of its box it was asked for, since the last time.
+#ifndef HOST
+#include "esp_cpu.h"
+static struct { dl_fn fn; uint32_t n; uint64_t cyc, px; } prof[16];
+static uint64_t prof_clear;
+static bool prof_on;
+static void prof_add(dl_fn fn, uint32_t cyc, uint32_t px)
+{
+    for (int i = 0; i < 16; i++) {
+        if (prof[i].fn && prof[i].fn != fn) continue;
+        prof[i].fn = fn; prof[i].n++; prof[i].cyc += cyc; prof[i].px += px;
+        return;
+    }
+}
+static void cmd_prof(const char *a, const char *b)
+{
+    prof_on = true;
+    const uint32_t mhz = CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ;
+    printf("@P clear %u us\n", (unsigned)(prof_clear / mhz));
+    for (int i = 0; i < 16 && prof[i].fn; i++)
+        printf("@P %08x %u us %u calls %u px\n", (unsigned)(uintptr_t)prof[i].fn, (unsigned)(prof[i].cyc / mhz), (unsigned)prof[i].n, (unsigned)prof[i].px);
+    printf("@OK gfxprof\n");
+    memset(prof, 0, sizeof prof); prof_clear = 0;
+}
+#define PROF_NOW() (prof_on ? esp_cpu_get_cycle_count() : 0)
+#define PROF(t, fn) do { if (prof_on) prof_add(fn, esp_cpu_get_cycle_count() - (t), (uint32_t)((dl_tgt.x1 - dl_tgt.x0) * (dl_tgt.y1 - dl_tgt.y0))); } while (0)
+#define PROF_CLEAR(t) do { if (prof_on) prof_clear += esp_cpu_get_cycle_count() - (t); } while (0)
+#else
+#define PROF_NOW() 0
+#define PROF(t, fn) ((void)(t))
+#define PROF_CLEAR(t) ((void)(t))
+#endif
+
 static void draw_band(uint8_t *out, int x0, int y0, int x1, int y1)
 {
+    uint32_t t0 = PROF_NOW();
     const int stride = (x1 - x0) * 3;
     int from = 0;
     if (any_solid)                                     // the last operation that covers the band whole hides the ones before it
@@ -171,6 +206,7 @@ static void draw_band(uint8_t *out, int x0, int y0, int x1, int y1)
                 shape__covers(o->fn, (const uint8_t *)o + sizeof *o, x0, y0, x1, y1)) { from = i; break; }
         }
     memset(out, 0, (size_t)stride * (y1 - y0));
+    PROF_CLEAR(t0);
     dl_tgt.fb = out - ((ptrdiff_t)y0 * stride + x0 * 3);
     dl_tgt.stride = stride;
     for (int i = from; i < nops; i++) {
@@ -181,7 +217,9 @@ static void draw_band(uint8_t *out, int x0, int y0, int x1, int y1)
         dl_tgt.x1 = c->x1 < x1 ? c->x1 : x1; dl_tgt.y1 = c->y1 < y1 ? c->y1 : y1;
         if (dl_tgt.x0 >= dl_tgt.x1 || dl_tgt.y0 >= dl_tgt.y1) continue;
         dl_tgt.clip = c;
+        t0 = PROF_NOW();
         o->fn((const uint8_t *)o + sizeof *o);
+        PROF(t0, o->fn);
     }
 }
 bool gfx__raster(uint8_t *out, int x0, int y0, int x1, int y1)
@@ -332,6 +370,9 @@ void gfx_init(void)
     if (!arena || !at_ || !last || !clips || !clip_h || !band[0] || !band[1]) { ESP_LOGE(TAG, "no memory for the frame's list"); abort(); }
     clips[0] = (dl_clip_t){ 0, 0, FIG_W, FIG_H, 0, 0, NULL, NULL, false };
     nclips = 1;
+#ifndef HOST
+    fig_console_add("gfxprof", cmd_prof);
+#endif
 }
 
 void gfx_invalidate(void) { all = true; }
