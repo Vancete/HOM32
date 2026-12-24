@@ -397,8 +397,8 @@ void fig__side_app_set(const char *id) { settings_set("side.app", id); }
 /// The app it opens (NULL: quick settings).
 const fig_app_t *fig__side_app(void)
 {
-    char id[24] = "home";
-    settings_get("side.app", id, sizeof id);
+    char id[24];
+    if (!settings_get("side.app", id, sizeof id) || !id[0]) strcpy(id, "home");
     for (int i = 0; i < napps; i++) if (!strcmp(apps[i]->id, id) && apps[i]->on_open) return apps[i];
     return NULL;
 }

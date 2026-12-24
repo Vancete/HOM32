@@ -39,6 +39,7 @@
 #include "fig_http.h"
 #include "fig_files.h"
 #include "fig_radio.h"
+#include "fig_things.h"
 #include "fig_place.h"
 #include "fig_link.h"
 #include "fig_link_status.h"

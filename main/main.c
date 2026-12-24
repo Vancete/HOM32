@@ -16,9 +16,16 @@
 #include "lamp.h"
 #endif
 #include "orbit.h"
+#if FIG_BOARD_WS_C6_216
+#include "home.h"
+#include "files_app.h"
+#endif
 
 void app_main(void)
 {
+#if FIG_BOARD_WS_C6_216                   // (the one with an 802.15.4 radio and a card slot: their .needs)
+    fig_app_register(&HOME_APP);
+#endif
     fig_app_register(&TIMER_APP);
 #ifndef FIG_BOARD_WS_C6_216               // (not in that build at all: main/CMakeLists.txt)
     fig_app_register(&LAMP_APP);          // (only on a board with LEDs: its .needs)
@@ -31,6 +38,9 @@ void app_main(void)
     fig_app_register(&TILTMAZE_APP);
     fig_app_register(&CONTROLLER_APP);
     fig_app_register(&NOTES_APP);
+#if FIG_BOARD_WS_C6_216
+    fig_app_register(&FILES_APP);
+#endif
     fig_app_register(&PLAYGROUND_APP);
     fig_run();
 }

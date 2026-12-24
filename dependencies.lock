@@ -405,6 +405,6 @@ direct_dependencies:
 - espressif/led_strip
 - idf
 - waveshare/esp32_s3_touch_amoled_1_75c
-manifest_hash: 672037443e9bccbdf83e6934eddb32667aea392ba63056335e4aa64c68e82b25
+manifest_hash: d4b4e847e5c198db3e354a0c8f65a1cc15d91491bd563aa114183fe39643b788
 target: esp32s3
 version: 2.0.0

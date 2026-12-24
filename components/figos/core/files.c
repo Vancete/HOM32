@@ -26,6 +26,7 @@
 
 static const char *TAG = "files";
 
+#ifdef BOARD_HAS_CARD
 #define SLOTS 5                              // four waiting, one running or being handed back
 #define IDLE_MS 20000
 
@@ -352,3 +353,17 @@ void fig__files_console(void)
     if (e < 0) printf("@ERR card %s: %s\n", con.w, fig_err_str(e));
 }
 void fig__files_init(void) { if (board_caps() & BOARD_CAP_CARD) fig_console_add("card", cmd_card); }
+#else       // no slot on this board, and nothing of it in its firmware
+void fig_card(fig_card_t *out) { *out = (fig_card_t){ .state = FIG_CARD_NONE }; }
+uint32_t fig_card_version(void) { return 0; }
+int fig_card_look(fig_files_cb cb, void *ctx) { return FIG_ERR_UNSUPPORTED; }
+int fig_files_list(const char *p, fig_files_cb cb, void *ctx) { return FIG_ERR_UNSUPPORTED; }
+int fig_files_read(const char *p, uint32_t at, uint32_t max, fig_files_cb cb, void *ctx) { return FIG_ERR_UNSUPPORTED; }
+int fig_files_write(const char *p, const void *d, uint32_t n, fig_files_cb cb, void *ctx) { return FIG_ERR_UNSUPPORTED; }
+int fig_files_append(const char *p, const void *d, uint32_t n, fig_files_cb cb, void *ctx) { return FIG_ERR_UNSUPPORTED; }
+int fig_files_remove(const char *p, fig_files_cb cb, void *ctx) { return FIG_ERR_UNSUPPORTED; }
+void fig_files_cancel(int id) { }
+void fig__files_frame(void) { }
+void fig__files_console(void) { }
+void fig__files_init(void) { }
+#endif

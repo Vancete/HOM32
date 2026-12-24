@@ -34,6 +34,10 @@ uint32_t board_caps(void);
 #define BOARD_BTN_TOP_DEG 48.0f
 #define BOARD_BTN_BOTTOM_DEG 128.0f
 #endif
+#if FIG_BOARD_WS_C6_216 || defined HOST
+#define BOARD_HAS_CARD 1                // the code for a microSD slot and for an 802.15.4 radio is in the build (the
+#define BOARD_HAS_RADIO 1               // simulator's always is; whether they're there: board_caps)
+#endif
 #if FIG_BOARD_WS_C6_216
 #define BOARD_HAS_RTC 1                 // a clock chip that counts on with everything else off, while its supply lasts
 /// Its time (UTC seconds), only when figOS set it and it hasn't stopped since; and setting it.

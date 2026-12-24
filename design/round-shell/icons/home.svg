@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+<!-- figOS home (flat, every panel): a house with a lit window; the disc flat and drawn by the OS -->
+<circle id="disc" cx="96" cy="96" r="96" fill="#2E7D6B"/>
+    <path fill="#f8fafd" d="M 89 44 Q 96 38 103 44 L 147 81 Q 152 85.500 152 92 L 152 136 Q 152 148 140 148 L 52 148 Q 40 148 40 136 L 40 92 Q 40 85.500 45 81 Z"/>
+    <path fill="#ffcd55" d="M 72 96 Q 72 90 78 90 L 114 90 Q 120 90 120 96 L 120 120 Q 120 126 114 126 L 78 126 Q 72 126 72 120 Z"/>
+</svg>

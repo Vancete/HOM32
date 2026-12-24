@@ -1,0 +1,121 @@
+# Home: nothing yet, the radio, the sample devices, a light, blinds, the thermostat, rooms, the tile, the side button.
+# (a board with an 802.15.4 radio: --profile waveshare-c6-amoled-2.16)
+seed 7
+set tour.done 1
+radio noise 13 -48
+radio noise 14 -52
+radio noise 18 -61
+radio noise 22 -57
+radio net 20 zigbee 1e07 -35 - join
+radio net 20 thread 3317 -52 Casa
+radio net 25 zigbee 416b -78
+wait 1
+open home
+wait 1
+expect screen home
+expect text No devices yet
+shot empty
+# the radio: it scans by itself the first time
+swipe up
+wait 1
+tap 233 330
+wait 1
+expect screen home radio
+shot scanning
+wait 4.5
+expect text Channel 15 is the best
+shot scanned
+swipe up
+wait 1
+shot networks
+swipe up
+wait 1.2
+shot networks-end
+swipe back
+wait 1
+expect screen home
+# the sample devices
+tap 233 230
+wait 1
+expect text Bedroom
+expect text Front door
+shot things
+swipe up
+wait 1
+shot things-2
+swipe up
+wait 1
+shot things-3
+# a room, from the blind
+tap 233 24
+wait 1
+expect text All rooms
+expect text Kitchen
+shot rooms
+swipe up
+wait 1
+shot rooms-end
+expect text Living room
+tap 200 318
+wait 1.5
+expect screen home
+expect text Blinds
+expect text Ceiling light
+shot living-room
+# a light: the whole glass is the slider, the top button switches it
+tap 233 200
+wait 1
+expect screen home level
+expect text 60
+shot light
+drag 233 280 233 160 0.5
+wait 0.6
+shot light-more
+film light 12 2
+press top
+wait 1
+expect text Off
+shot light-off
+press top
+wait 1
+swipe back
+wait 1
+expect screen home
+swipe up
+wait 1
+shot living-room-end
+# blinds
+tap 233 200
+wait 1
+expect screen home level
+expect text 40
+shot blinds
+swipe back
+wait 1
+# the thermostat: a tap on its right half is half a degree more
+tap 233 312
+wait 1
+expect screen home thermostat
+shot thermostat
+tap 360 330
+wait 1.2
+shot thermostat-more
+swipe back
+wait 1
+expect text set to 21.5
+shot living-room-3
+# the side button: the face, and back here
+press side
+wait 1
+expect screen face
+swipe left
+wait 1
+expect text light on
+shot tile
+tap 233 420
+wait 1
+expect text lights on
+shot tile-off
+press side
+wait 1
+expect screen home

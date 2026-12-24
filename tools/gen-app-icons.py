@@ -40,6 +40,8 @@ OWN = {
     'level': ('apps/level/level_icon.c', 'LEVEL_ICON'),
     'weather': ('apps/weather/weather_icon.c', 'WEATHER_ICON'),
     'settings': ('components/figos/sys/settings_icon.c', 'FIG_SETTINGS_ICON'),
+    'files': ('apps/files/files_icon.c', 'FILES_ICON'),
+    'home': ('apps/home/home_icon.c', 'HOME_ICON'),
     'controller': ('apps/controller/controller_icon.c', 'CONTROLLER_ICON'),
     'lamp': ('apps/lamp/lamp_icon.c', 'LAMP_ICON'),
     'notes': ('apps/notes/notes_icon.c', 'NOTES_ICON'),

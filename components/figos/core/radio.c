@@ -141,7 +141,7 @@ typedef struct { fig_radio_scan_t s; uint16_t seen[FIG_RADIO_NETS][8]; } work_t;
 static work_t *work;                         // while one runs
 static volatile bool fresh, over;            // work->s has something new; the scan has ended
 
-#ifndef HOST
+#if defined BOARD_HAS_RADIO && !defined HOST
 #include "esp_coexist.h"
 #include "esp_ieee802154.h"
 #include "freertos/queue.h"
@@ -241,7 +241,7 @@ static bool start(void)
 #define UNLOCK() xSemaphoreGive(lock)
 static void step(void) { }
 static void ended(void) { vQueueDelete(heard); heard = NULL; }
-#else
+#elif defined HOST
 // the simulator's air is the scenario's: `radio net CHANNEL zigbee|thread|other PAN RSSI [NAME|-] [join]`, `radio noise
 // CHANNEL DBM`, `radio clear`; a scan takes 0.25 s a channel of its clock
 static struct { fig_radio_net_t net[FIG_RADIO_NETS]; int n; int8_t level[FIG_RADIO_CHANNELS]; } air;
@@ -276,6 +276,12 @@ void host_radio(const char *args)
         if (name[0] && name[0] != '-') snprintf(o->name, sizeof o->name, "%.16s", name);
     }
 }
+#else       // no such radio in this chip (board_caps says so, and nothing below starts)
+static bool start(void) { return false; }
+#define LOCK()
+#define UNLOCK()
+static void step(void) { }
+static void ended(void) { }
 #endif
 
 fig_err_t fig_radio_scan(void)

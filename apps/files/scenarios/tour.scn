@@ -1,0 +1,123 @@
+# Files: no card, a card, a folder, a text, a picture (not text), a long file, a delete (of one it makes itself).
+# (a board with a card slot: --profile waveshare-c6-amoled-2.16)
+seed 7
+set tour.done 1
+card out
+wait 1
+open files
+wait 1.5
+expect screen files
+expect text No memory card
+shot none
+card card
+tap 233 420
+wait 1.5
+expect text Notes
+expect text Pictures
+shot top
+film list 12 2
+swipe up
+wait 1.2
+shot top-2
+swipe up
+wait 1.2
+expect text free of
+shot top-end
+swipe down
+wait 0.8
+swipe down
+wait 1.2
+# a folder, and a text in it
+tap 233 325
+wait 1.5
+expect text shopping.txt
+shot folder
+tap 233 310
+wait 1
+expect screen files file
+expect text Text, 128 bytes
+shot file
+tap 233 420
+wait 1.2
+expect screen files text
+shot text
+swipe back
+wait 1
+expect screen files file
+swipe back
+wait 1
+expect screen files
+swipe back
+wait 1
+expect text Memory card
+# a file that isn't text says so
+tap 233 420
+wait 1.5
+expect text garden.jpg
+tap 233 215
+wait 1
+expect screen files file
+tap 233 420
+wait 1
+expect dialog
+shot not-text
+wait 4
+swipe back
+wait 1
+swipe back
+wait 1
+# an empty folder
+tap 233 215
+wait 1.5
+expect text Nothing in this folder
+shot empty
+swipe back
+wait 1
+# a long file: its first 16 KB
+swipe up
+wait 1.2
+tap 233 270
+wait 1
+expect screen files file
+expect text temperatures.csv
+expect text first 16 KB
+shot long-file
+tap 233 420
+wait 1.5
+expect screen files text
+expect text time,room,celsius
+shot long
+film long 12 2
+swipe up
+wait 1
+swipe back
+wait 1
+swipe back
+wait 1
+swipe back
+wait 1
+# deleting one: asked twice (a file this scenario makes)
+console card write trash.txt words
+wait 1
+open files
+wait 1.5
+swipe up
+wait 0.8
+swipe up
+wait 1.2
+expect text trash.txt
+tap 233 210
+wait 1
+expect screen files file
+expect text trash.txt
+tap 233 245
+wait 1
+expect dialog
+shot sure
+tap 305 357
+wait 0.4
+shot deleted
+wait 5
+expect screen files
+expect no-text trash.txt
+console card ls
