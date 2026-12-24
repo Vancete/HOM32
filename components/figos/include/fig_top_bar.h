@@ -76,7 +76,7 @@ typedef struct {
 typedef struct fig_top_bar {
     uint8_t n;                           // 1…3
     fig_slot_t slot[FIG_TOP_BAR_MAX];    // left to right, packed; with a FIG_SLOT_TIME the first other one is centred
-    float hidden;                        // 0 shown … 1 gone (Timer's Alarm page keeps its capsule hidden); TimeText comes back with it
+    float hidden;                        // 0 shown … 1 gone (a page that keeps its capsule hidden); TimeText comes back with it
 } fig_top_bar_t;
 
 /// Draws it (TimeText excepted: the OS draws the clock), through f at a; pressed_slot: the slot a finger is on (−1).

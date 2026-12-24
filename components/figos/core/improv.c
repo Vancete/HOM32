@@ -26,7 +26,7 @@ static uint8_t *pk;                      // the packet being read (PSRAM)
 static int got;                          // bytes of it so far
 static int64_t lastByte;                 // µs: a packet left half-read for a second is dropped
 static bool joining;
-extern const char *link_device_name(void);
+extern const char *fig__device_name(void);    // sys/settings_app.c
 
 static void send(int type, const uint8_t *data, int n)
 {
@@ -87,9 +87,9 @@ static void rpc(const uint8_t *d, int n)
         memcpy(ssid, a + 1, ls);
         memcpy(pass, a + 2 + ls, lp);
         if (strlen(ssid) != (size_t)ls || strlen(pass) != (size_t)lp) { memset(pass, 0, sizeof pass); error(E_INVALID); return; }
-        if (joining || net_setup_on() || !net_try(ssid, pass)) {
+        if (joining || !net_try(ssid, pass)) {
             memset(pass, 0, sizeof pass);
-            error(joining || net_setup_on() ? E_UNKNOWN_ERR : E_INVALID);
+            error(joining ? E_UNKNOWN_ERR : E_INVALID);
             return;
         }
         memset(pass, 0, sizeof pass);
@@ -109,7 +109,7 @@ static void rpc(const uint8_t *d, int n)
 #else
         const char *chip = "ESP32-S3";
 #endif
-        const char *s[4] = { "figOS", FIG_OS_VERSION, chip, link_device_name() };
+        const char *s[4] = { "figOS", FIG_OS_VERSION, chip, fig__device_name() };
         result(RPC_INFO, s, 4);
         return;
     }

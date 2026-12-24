@@ -1,1 +1,0 @@
-# What figos check finds in Level that is accepted for now: check | screen | label  # why

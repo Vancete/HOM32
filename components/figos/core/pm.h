@@ -1,12 +1,15 @@
 // The power service (design/os/power.md): ESP-IDF's power management (the CPU between 80 and
 // 240 MHz, automatic light sleep, tickless idle), Wi-Fi's power save, and the frame loop's wait while the screen is off.
 //
-// Two locks keep the chip awake and at full speed while the screen is on or something is busy (sound, the microphone,
-// a Link transfer); Wi-Fi has no power save then. With the screen off and nothing busy both go: the CPU runs at 80 MHz
+// Two locks keep the chip awake and at full speed while the screen is on or something is busy (sound); Wi-Fi has no power save then. With the screen off and nothing busy both go: the CPU runs at 80 MHz
 // when it runs and sleeps lightly in between (the idle task sleeps until the next timer or interrupt), and Wi-Fi is in
 // modem sleep (the radio wakes for the access point's beacons; the access point keeps frames until then). The frame
 // loop blocks in pm_wait: the buttons' and the touch controller's lines wake it (GPIO wake sources, board.c), and so
-// does pm_kick (an event for it: Link, the HTTPS client, the console).
+// does pm_kick (an event for it: a device's message, the HTTPS client, the console).
+//
+// While the Zigbee network runs (pm_radio) the chip never sleeps: a coordinator listens all the time, for its sleeping
+// devices speak when they please. The CPU still slows down with the screen off, and Wi-Fi keeps to its modem sleep even with
+// it on, for the two share one antenna and the 802.15.4 side hears nothing while Wi-Fi holds it.
 //
 // Setting "pm" "off" (then a restart): none of it, as before 2026-10-24 (the locks held for good, Wi-Fi awake, the codecs
 // open, the frame loop polling the buttons every 30 ms), to compare. "pm.ps" "max": Wi-Fi's max modem sleep (it wakes
@@ -18,8 +21,6 @@
 
 typedef enum {
     PM_SPEAKER = 1 << 0,              // the speaker's codec is open (audio.c)
-    PM_MIC = 1 << 1,                  // the microphones' codec is open (audio.c)
-    PM_LINK = 1 << 2,                 // a Link transfer is going (durable messages to a host that is up)
     PM_DEV = 1 << 3,                  // the console asked (`power hold`)
     PM_NET = 1 << 4,                  // an app's transfer is going (a clip up, a reply down): light sleep and modem sleep
                                       // stretched a weak link's round trips until uploads broke off (on battery only:
@@ -34,6 +35,8 @@ bool pm_enabled(void);
 void pm_screen(bool on);
 /// Something works while the screen is off (any task; not from an ISR).
 void pm_busy(pm_busy_t what, bool on);
+/// The 802.15.4 radio listens from now on (hub/zb_port.c).
+void pm_radio(bool on);
 /// The locks are held now (the screen is on, something is busy, or "pm" is off): a task that polls can poll fast.
 bool pm_awake(void);
 

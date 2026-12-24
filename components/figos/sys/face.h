@@ -2,7 +2,7 @@
 #pragma once
 #include "fig_face.h"
 
-/// The progress of the app's ongoing activity (0…1, −1 indeterminate or none): the launcher's ring.
+/// The progress of the app's ongoing activity (0…1, −1 indeterminate or none): the device list's ring.
 float fig_ongoing_progress(const struct fig_app *app, bool *has);
 // ----- the OS's (home.c, os.c) -----
 /// The face drawn through f at alpha a (the home pager's page).

@@ -5,7 +5,7 @@
 //                         line reaches (a 2 s countdown timer with its interrupt on, every free GPIO read before and
 //                         after)
 //   flashbench            the time each flash operation holds the caches off (sector and block erase, page and sector
-//                         writes) on a partition no one uses (assets_1; the C6 2.16: rec, the last recording's place)
+//                         writes) on a partition no one uses (assets_1; the C6 2.16: spare)
 #include "fig_os.h"
 #include "console.h"
 
@@ -127,7 +127,7 @@ static void cmd_flashbench(const char *a, const char *b)
 {
     // asset bank B, unused until updates fill it (1h): then this must move to a scratch region or check updmeta first
 #if FIG_BOARD_WS_C6_216
-    const char *const label = "rec";
+    const char *const label = "spare";
 #else
     const char *const label = "assets_1";
 #endif

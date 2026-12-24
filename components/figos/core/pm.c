@@ -25,7 +25,8 @@
 static const char *TAG = "pm";
 
 static bool enabled = true, ready;
-static esp_pm_lock_handle_t cpuLock, awakeLock, usbLock;
+static esp_pm_lock_handle_t cpuLock, awakeLock, usbLock, radioLock;
+static bool radioOn;                         // the Zigbee network runs (pm_radio)
 static bool usbHeld;
 static bool fakeBattery;                     // the console's `power battery`: USB power ignored, as on battery (a test)
 static SemaphoreHandle_t mu;                 // apply() from the frame loop, the sound tasks and the console
@@ -46,6 +47,7 @@ static void apply(void)
         held = want;
     }
     int ps = want ? WIFI_PS_NONE : psLow;
+    if (radioOn && ps == WIFI_PS_NONE) ps = WIFI_PS_MIN_MODEM;
     // (Wi-Fi not set up, or not started yet: tried again at the next change)
     if (ps != psNow && esp_wifi_set_ps((wifi_ps_type_t)ps) == ESP_OK) psNow = ps;
     xSemaphoreGive(mu);
@@ -79,6 +81,14 @@ void pm_busy(pm_busy_t what, bool on)
     busy = on ? busy | what : busy & ~what;
     xSemaphoreGive(mu);
     if ((was != 0) != (busy != 0)) apply();
+}
+
+void pm_radio(bool on)
+{
+    if (on == radioOn) return;
+    radioOn = on;
+    if (radioLock) { if (on) esp_pm_lock_acquire(radioLock); else esp_pm_lock_release(radioLock); }
+    apply();
 }
 
 // ----- the frame loop's wait -----
@@ -206,8 +216,8 @@ static void cmd_power(const char *a, const char *b)
     int64_t s = sleptUs, t = esp_timer_get_time();
     bool usb = false, chg = false;
     int pct = board_battery(&usb, &chg);
-    printf("@OK power: pm %s, screen %s, busy 0x%x, locks %s, CPU %d MHz, Wi-Fi power save %s; light sleep %.1f s of %.1f s since boot (%.1f %%, %u sleeps); battery %d mV %d %%%s%s\n",
-           enabled ? "on" : "off", screenOn ? "on" : "off", (unsigned)busy, held ? "held" : "released", esp_clk_cpu_freq() / 1000000,
+    printf("@OK power: pm %s, screen %s, busy 0x%x, locks %s%s, CPU %d MHz, Wi-Fi power save %s; light sleep %.1f s of %.1f s since boot (%.1f %%, %u sleeps); battery %d mV %d %%%s%s\n",
+           enabled ? "on" : "off", screenOn ? "on" : "off", (unsigned)busy, held ? "held" : "released", radioOn ? ", the 802.15.4 radio on" : "", esp_clk_cpu_freq() / 1000000,
            ps_name(psNow), s / 1e6, t / 1e6, t ? s * 100.0 / t : 0, (unsigned)sleeps, board_battery_mv(), pct, usb ? ", USB power" : "", chg ? ", charging" : "");
 }
 
@@ -228,6 +238,7 @@ void pm_init(void)
     esp_err_t e = esp_pm_lock_create(ESP_PM_CPU_FREQ_MAX, 0, "screen-cpu", &cpuLock);
     if (e == ESP_OK) e = esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "screen-awake", &awakeLock);
     if (e == ESP_OK) e = esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "usb-power", &usbLock);
+    if (e == ESP_OK) e = esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "802.15.4", &radioLock);
     if (e != ESP_OK) { ESP_LOGW(TAG, "no power management (%s): the CPU stays at its boot speed", esp_err_to_name(e)); pm_log('b', (float)bootReason / 10, 0); return; }
     esp_pm_lock_acquire(cpuLock); esp_pm_lock_acquire(awakeLock);
     held = true;

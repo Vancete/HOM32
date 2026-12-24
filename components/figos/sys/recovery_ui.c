@@ -89,7 +89,7 @@ static void common_rows(rows_t *R)
     add(R, K_SUB, "Reset", 0, NULL, A_NONE);
     if (!settings_failure()[0]) {                   // (unreadable settings: only a factory reset can clear them)
         add(R, K_BUTTON, "Reset network", FIG_ICON_WIFI_OFF, "Forgets Wi-Fi", A_RESET_NET);
-        add(R, K_BUTTON, "Reset app data", FIG_ICON_APPS, "Keeps Wi-Fi and pairings", A_RESET_APPS);
+        add(R, K_BUTTON, "Reset devices", FIG_ICON_HUB, "Keeps Wi-Fi and settings", A_RESET_APPS);
     }
     add(R, K_BUTTON, "Factory reset", FIG_ICON_RESTART, "Erases everything", A_RESET_ALL);
 }
@@ -108,7 +108,7 @@ static void factory_second(void *ctx)
 {
     (void)ctx;
     fig_alert_open(&(fig_alert_t){ .icon = FIG_ICON_RESTART, .title = "Erase everything?",
-        .text = "Settings, Wi-Fi, apps' data, pairings with computers and notes not yet on your Mac are erased. This can't be undone.",
+        .text = "Settings, Wi-Fi, your devices and their network are erased. Every device has to be paired again.",
         .on_confirm = reset_now, .ctx = (void *)(intptr_t)FIG_RESET_FACTORY });
 }
 static void restart_now(void *ctx) { (void)ctx; fig_sfx(FIG_SFX_CLICK); fig_restart_safe(false); }
@@ -121,11 +121,11 @@ static void act(rows_t *R, int i)
     switch (R->act[i]) {
     case A_RESTART:                                  // asked first: a drag that lands as a tap mustn't restart it
         fig_alert_open(&(fig_alert_t){ .icon = FIG_ICON_RESTART, .title = "Restart normally?",
-            .text = "It leaves safe mode and starts the apps again.", .on_confirm = restart_now });
+            .text = "It leaves safe mode and starts your home again.", .on_confirm = restart_now });
         break;
     case A_SAFE:
         fig_alert_open(&(fig_alert_t){ .icon = FIG_ICON_RESTART, .title = "Restart in safe mode?",
-            .text = "Only the system starts: no apps, Wi-Fi or Link. Restart from there to leave it.",
+            .text = "Only the system starts: no devices, no Wi-Fi. Restart from there to leave it.",
             .on_confirm = safe_now });
         break;
     case A_UNQ:
@@ -140,12 +140,12 @@ static void act(rows_t *R, int i)
         break;
     case A_RESET_NET:
         fig_alert_open(&(fig_alert_t){ .icon = FIG_ICON_WIFI_OFF, .title = "Reset network?",
-            .text = "Wi-Fi networks are forgotten. Apps, their data and pairings stay. It restarts.",
+            .text = "Wi-Fi networks are forgotten. Your devices stay. It restarts.",
             .on_confirm = reset_now, .ctx = (void *)(intptr_t)FIG_RESET_NETWORK });
         break;
     case A_RESET_APPS:
-        fig_alert_open(&(fig_alert_t){ .icon = FIG_ICON_APPS, .title = "Reset app data?",
-            .text = "Every app's data and settings are erased. Wi-Fi, pairings and the device's settings stay. It restarts.",
+        fig_alert_open(&(fig_alert_t){ .icon = FIG_ICON_HUB, .title = "Reset devices?",
+            .text = "Your devices, their names, rooms and network are erased, and each has to be paired again. Wi-Fi stays.",
             .on_confirm = reset_now, .ctx = (void *)(intptr_t)FIG_RESET_APP_DATA });
         break;
     case A_RESET_ALL:
@@ -173,7 +173,7 @@ static void safe_enter(void)
     if (!Sf) return;
     Sf->n = 1; Sf->head = "Safe mode";
     char t[96];
-    snprintf(t, sizeof t, "%s. Apps, Wi-Fi and Link are off.", recovery_why()[0] ? recovery_why() : "Safe mode");
+    snprintf(t, sizeof t, "%s. Your devices and Wi-Fi are off.", recovery_why()[0] ? recovery_why() : "Safe mode");
     add(Sf, K_NOTE, t, 0, NULL, A_NONE);
     if (recovery_reset_pending()) {
         add(Sf, K_BUTTON, "Try the reset again", FIG_ICON_RESTART, "It stopped with an error", A_RESET_RETRY);
@@ -201,7 +201,7 @@ static void system_enter(void)
     if (!Sy) Sy = heap_caps_calloc(1, sizeof *Sy, MALLOC_CAP_SPIRAM);
     if (!Sy) return;
     Sy->n = 1; Sy->head = "System";
-    add(Sy, K_BUTTON, "Restart in safe mode", FIG_ICON_RESTART, "No apps, for when one misbehaves", A_SAFE);
+    add(Sy, K_BUTTON, "Restart in safe mode", FIG_ICON_RESTART, "No devices, no Wi-Fi", A_SAFE);
     common_rows(Sy);
     char t[96];
     snprintf(t, sizeof t, "Last restart: %s.", recovery_last_boot());

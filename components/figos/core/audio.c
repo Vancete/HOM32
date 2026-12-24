@@ -16,27 +16,12 @@
 #include "freertos/semphr.h"
 #include "esp_timer.h"
 #include "pm.h"
-#if FIG_NO_PSRAM
-#include "voice_flash.h"
-#endif
 
 static const char *TAG = "audio";
-#define MAX_SECONDS 30
 #define CHUNK 320                                      // 20 ms
 
 static volatile float liveLevel = -1;                  // audio_level
-static int16_t *rec;                                    // mono, PSRAM
-static volatile size_t recN;
-static volatile bool injectOn;                          // `mic inject`: every recording hears the clip below instead
-// a phrase spoken by Kokoro-82M (Apache-2.0; voice af_heart) ("Call the plumber on Thursday at five.", 3.0 s, 16 kHz
-// mono 16-bit): dictation's end-to-end measurement on a board on a desk, with nobody to speak into it
-// (design/os/performance.md)
-extern const uint8_t DICT_PCM[] asm("_binary_dictation_pcm_start");
-extern const uint8_t DICT_PCM_END[] asm("_binary_dictation_pcm_end");
-static volatile bool recOn;
-static SemaphoreHandle_t recDone;
 static SemaphoreHandle_t outLock;                       // the speaker has one writer at a time (speech or a sound)
-static volatile bool chimeFirst;                        // audio_rec_start(true): the start sound, then the mics
 static volatile bool speechOn;                          // audio_play … audio_play_end
 static QueueHandle_t sfxQ;
 #define FIG_SFX_TONE 0xFF                                  // on sfxQ: the speaker check (audio_tone), not a sound kind
@@ -61,7 +46,7 @@ static const note_t FIG_SFX_NOTES[][3] = {
 // stay open, as before. -----
 #define SPK_IDLE_US 1500000
 static const esp_codec_dev_sample_info_t FS = { .sample_rate = AUDIO_RATE, .channel = 2, .bits_per_sample = 16 };
-static bool spkOpen, micOpen;
+static bool spkOpen;
 static int volume = 75;
 static volatile int64_t lastOut;
 
@@ -86,29 +71,6 @@ static void spk_close(void)             // outLock held
     pm_busy(PM_SPEAKER, false);
 }
 
-static void mic_open(void)
-{
-    if (micOpen) return;
-    // the speaker's side first: the two codecs share one full-duplex I2S port, and opening the input alone leaves the
-    // output channel running untracked after it closes (esp_codec_dev's set_fs), holding the APB clock (no light
-    // sleep). Open, the output closes properly 1.5 s after the recording ends
-    xSemaphoreTake(outLock, portMAX_DELAY);
-    spk_open();
-    xSemaphoreGive(outLock);
-    pm_busy(PM_MIC, true);
-    if (esp_codec_dev_open(board_mic(), &FS) != ESP_CODEC_DEV_OK) ESP_LOGE(TAG, "mics didn't open");
-    esp_codec_dev_set_in_gain(board_mic(), 30.0f);       // the Muse SDK's default on this board
-    micOpen = true;
-}
-
-static void mic_close(void)
-{
-    if (!micOpen || !pm_enabled()) return;
-    esp_codec_dev_close(board_mic());
-    micOpen = false;
-    pm_busy(PM_MIC, false);
-}
-
 static void out_write(const int16_t *st, size_t frames)
 {
     xSemaphoreTake(outLock, portMAX_DELAY);
@@ -118,13 +80,12 @@ static void out_write(const int16_t *st, size_t frames)
     xSemaphoreGive(outLock);
 }
 
-/// Plays one sound on the calling task; stops early if recording starts (never while recording, except the start
-/// sound the recorder plays itself before it opens the mics).
-static int16_t *sfxBuf[2];                              // PSRAM: [0] the sound task's, [1] the recorder's start sound
+static int16_t *sfxBuf;                                 // PSRAM (where there is some): the sound task's
 
-static void play_sfx(int kind, bool forRec, float gain)
+/// Plays one sound on the calling task.
+static void play_sfx(int kind, float gain)
 {
-    int16_t *st = sfxBuf[forRec];
+    int16_t *st = sfxBuf;
     if (!st) return;
     const float peak = 0.12f * 32767 * gain;
     for (int n = 0; n < 3; n++) {
@@ -140,7 +101,6 @@ static void play_sfx(int kind, bool forRec, float gain)
         int64_t y1 = 0, y2 = (int64_t)(-sinf(w) * (1 << 29));                           // Q29: sin(0), sin(-w)
         int64_t env = (int64_t)(peak * floor_ * 65536);                                 // Q16, the peak's units
         for (int i0 = 0; i0 < total; i0 += CHUNK) {
-            if (!forRec && recOn) return;
             int k = total - i0 < CHUNK ? total - i0 : CHUNK;
             for (int i = 0; i < k; i++) {
                 int j = i0 + i;
@@ -175,14 +135,14 @@ static void sfx_task(void *arg)
         }
         if (kind == FIG_SFX_WATCH) continue;
         if (kind == FIG_SFX_TONE) tone_play();
-        else if (!recOn && !speechOn) play_sfx(kind & 0xFF, false, (kind >> 8) / 100.0f);
+        else if (!speechOn) play_sfx(kind & 0xFF, (kind >> 8) / 100.0f);
     }
 }
 
 void fig_sfx_gain(fig_sfx_t kind, float gain)
 {
     { extern void fig__leds_sfx(int kind); fig__leds_sfx(kind); }   // (an alarm's ring is also the lights')
-    if (!sfxQ || recOn || speechOn || kind < 0 || kind >= FIG_SFX_COUNT) return;
+    if (!sfxQ || speechOn || kind < 0 || kind >= FIG_SFX_COUNT) return;
     if (gain < 0.25f) gain = 0.25f;
     if (gain > 2.5f) gain = 2.5f;
     int k = kind | (int)(gain * 100 + 0.5f) << 8;     // the kind and the gain in hundredths, one queue item
@@ -201,101 +161,28 @@ static float level(const int16_t *s, size_t n)
     return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
-static int16_t *recBuf, *playBuf;                      // CHUNK × 2 each, PSRAM (internal RAM is Wi-Fi's)
+static int16_t *playBuf;                               // CHUNK × 2, PSRAM (internal RAM is Wi-Fi's)
 
-static void rec_task(void *arg)
-{
-    int16_t *st = recBuf;
-    int32_t x1 = 0, y1 = 0;                              // Q7 of a sample
-    const int64_t a = (int64_t)(65536 / (1 + 2 * 3.14159f * 80 / AUDIO_RATE));   // one-pole high-pass at 80 Hz (Muse SDK), Q16
-    for (;;) {
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-        if (chimeFirst) { chimeFirst = false; play_sfx(FIG_SFX_START, true, 1); }
-        if (recOn) mic_open();
-        while (recOn) {
-            if (esp_codec_dev_read(board_mic(), st, CHUNK * 2 * sizeof(int16_t)) != ESP_CODEC_DEV_OK) { vTaskDelay(1); continue; }
-            int16_t mono[CHUNK];
-            for (int i = 0; i < CHUNK; i++) {
-                int32_t x = ((int32_t)st[2 * i] + st[2 * i + 1]) * 64;   // the two mics' mean
-                y1 = (int32_t)(a * (y1 + x - x1) >> 16);
-                x1 = x;
-                int32_t y = y1 / 128;
-                mono[i] = y > 32767 ? 32767 : y < -32768 ? -32768 : (int16_t)y;
-            }
-            liveLevel = level(mono, CHUNK);
-            if (recN + CHUNK > (size_t)AUDIO_RATE * MAX_SECONDS) continue;
-#if FIG_NO_PSRAM
-            if (voice_flash_add(mono, CHUNK)) recN += CHUNK;
-#else
-            if (rec) { memcpy(rec + recN, mono, sizeof mono); recN += CHUNK; }
-#endif
-        }
-        liveLevel = -1;
-        mic_close();
-        lastOut = esp_timer_get_time();                // the speaker side closes 1.5 s from now
-        xSemaphoreGive(recDone);
-    }
-}
-
-static TaskHandle_t recTask;
-static void cmd_mic(const char *a, const char *b);
-
-static bool noAudio;                                   // no speaker and no mics (the CrowPanel): every call returns at once
+static bool noAudio;                                   // no speaker (the CrowPanel): every call returns at once
 void audio_init(void)
 {
-    if (!board_speaker() && !board_mic()) {
+    if (!board_speaker()) {
         noAudio = true;
-        ESP_LOGI(TAG, "no speaker or mics on this board: sounds are silent (the LEDs and the screen are the feedback)");
+        ESP_LOGI(TAG, "no speaker on this board: sounds are silent (the LEDs and the screen are the feedback)");
         return;
     }
-#if FIG_NO_PSRAM
-    voice_flash_open();
-#else
-    rec = heap_caps_malloc(AUDIO_RATE * MAX_SECONDS * 2, MALLOC_CAP_SPIRAM);
-    if (!rec) ESP_LOGE(TAG, "no memory for the recording buffer: recordings come back empty");
-#endif
-    recDone = xSemaphoreCreateBinary();
     outLock = xSemaphoreCreateMutex();
-    for (int i = 0; i < 2; i++) sfxBuf[i] = heap_caps_malloc(CHUNK * 2 * sizeof(int16_t), MALLOC_CAP_SPIRAM);
-    recBuf = heap_caps_malloc(CHUNK * 2 * sizeof(int16_t), MALLOC_CAP_SPIRAM);
+    sfxBuf = heap_caps_malloc(CHUNK * 2 * sizeof(int16_t), MALLOC_CAP_SPIRAM);
     playBuf = heap_caps_malloc(CHUNK * 2 * sizeof(int16_t), MALLOC_CAP_SPIRAM);
     sfxQ = xQueueCreate(4, sizeof(int));
-    // both opened once (a codec that doesn't answer shows at boot); with "pm" on, the mics close again now and the
-    // speaker after the start chime
+    // opened once (a codec that doesn't answer shows at boot); with "pm" on it closes after the start chime
     xSemaphoreTake(outLock, portMAX_DELAY);
     spk_open();
     lastOut = esp_timer_get_time();
     xSemaphoreGive(outLock);
-    mic_open();
-    mic_close();
-    // both stacks in PSRAM (they read the mics and write the speaker, never with the cache off): 4 KB of internal RAM
-    // each, which the network needs (Wi-Fi, a TLS handshake)
-    xTaskCreatePinnedToCoreWithCaps(rec_task, "rec", 4096, NULL, 7, &recTask, 0, MALLOC_CAP_SPIRAM);
+    // its stack in PSRAM (it writes the speaker, never with the cache off): internal RAM is the network's
     xTaskCreatePinnedToCoreWithCaps(sfx_task, "sfx", 3072, NULL, 6, NULL, 0, MALLOC_CAP_SPIRAM);
-    fig_console_add("mic", cmd_mic);
     ESP_LOGI(TAG, "audio ready, %d Hz", AUDIO_RATE);
-}
-
-// mic inject [off]: from now on every recording hears the built-in phrase (as `imu inject` stands in for the IMU)
-// mic [S]: record S seconds (1 by default, at most 5; on the console's task) and print what came in: the recorder's
-// check, as `tone` is the speaker's
-static void cmd_mic(const char *a, const char *b)
-{
-    if (a && !strcmp(a, "inject")) {
-        injectOn = !(b && !strcmp(b, "off"));
-        printf("@OK mic inject %s (%u samples)\n", injectOn ? "on" : "off", (unsigned)((DICT_PCM_END - DICT_PCM) / 2));
-        return;
-    }
-    if (recOn) { printf("@ERR mic: recording already\n"); return; }
-    int s = a ? atoi(a) : 1;
-    s = s < 1 ? 1 : s > 5 ? 5 : s;
-    audio_rec_start(false);
-    vTaskDelay(pdMS_TO_TICKS(1000 * s));
-    size_t n;
-    const int16_t *r = audio_rec_stop(&n);
-    int peak = 0;
-    for (size_t i = 0; i < n; i++) { int v = r[i] < 0 ? -r[i] : r[i]; if (v > peak) peak = v; }
-    printf("@OK mic %u samples in %d s, peak %d\n", (unsigned)n, s, peak);
 }
 
 void audio_volume(int pct)
@@ -306,40 +193,6 @@ void audio_volume(int pct)
     if (spkOpen) esp_codec_dev_set_out_vol(board_speaker(), pct);
     xSemaphoreGive(outLock);
 }
-
-void audio_rec_start(bool chime)
-{
-    if (recOn || noAudio) return;
-#if FIG_NO_PSRAM
-    voice_flash_begin();
-#endif
-    recN = 0; chimeFirst = chime; recOn = true;
-    xTaskNotifyGive(recTask);
-}
-
-const int16_t *audio_rec_stop(size_t *n)
-{
-    if (recOn) { recOn = false; xSemaphoreTake(recDone, pdMS_TO_TICKS(500)); }
-#if FIG_NO_PSRAM
-    if (!recDone) { *n = 0; return NULL; }
-    const int16_t *in_flash = voice_flash_end(n);
-    if (!injectOn) return in_flash;
-    *n = (size_t)(DICT_PCM_END - DICT_PCM) / 2;          // (the phrase is in flash too: handed out in place)
-    ESP_LOGI(TAG, "mic inject: the recording is the built-in phrase (%.1f s)", *n / (float)AUDIO_RATE);
-    return (const int16_t *)DICT_PCM;
-#endif
-    if (injectOn) {
-        size_t k = (size_t)(DICT_PCM_END - DICT_PCM) / 2;
-        if (k > (size_t)AUDIO_RATE * MAX_SECONDS) k = (size_t)AUDIO_RATE * MAX_SECONDS;
-        memcpy(rec, DICT_PCM, k * 2);
-        recN = k;
-        ESP_LOGI(TAG, "mic inject: the recording is the built-in phrase (%.1f s)", k / (float)AUDIO_RATE);
-    }
-    *n = recN;
-    return rec;
-}
-
-bool audio_recording(void) { return recOn; }
 
 void audio_play(const int16_t *s, size_t n)
 {

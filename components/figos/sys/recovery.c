@@ -159,8 +159,8 @@ bool recovery_policy_apps_healthy(fig_sysrec_t *r)
 // an app's (nts.*, tmr.*, t48.*, …). A new system key belongs here, or that reset erases it. A product built with
 // figOS that keeps settings of its own there (a server's address, an account) keeps them with recovery_product_key.
 static const char *const SYSTEM_KEYS[] = { "ssid", "pass", "ssid.1", "pass.1", "ssid.2", "pass.2", "ssid.3", "pass.3", "name", "bright", "vol", "face",
-    "face.app", "fc.col", "launcher", "scr.off", "pm", "pm.ps", "pm.listen", "tz", "place.lat", "place.lon",
-    "place.name", "imu.axes", "seed", "pclk", "pio", "te", "fps", "dbg.grid", "tour.done", NULL };
+    "face.app", "fc.col", "side.app", "scr.off", "pm", "pm.ps", "pm.listen", "tz", "place.lat", "place.lon",
+    "place.name", "imu.axes", "seed", "pclk", "pio", "te", "fps", "dbg.grid", "tour.done", "leds", "knob.accel", NULL };
 // This weak definition keeps none; a product's own definition replaces it.
 __attribute__((weak)) bool recovery_product_key(const char *key)
 {
@@ -177,15 +177,22 @@ bool recovery_system_key(const char *key)
 
 typedef struct { const char *part; const char *what; } step_t;      // part NULL: a step of keys
 static const step_t NET_STEPS[] = { { NULL, "Wi-Fi" } };
-static const step_t APP_STEPS[] = { { "storage", "apps' data" }, { NULL, "apps' settings" } };
-static const step_t FACTORY_STEPS[] = { { "figstore", "messages waiting for computers" }, { "storage", "apps' data" },
-    { "coredump", "the crash report" }, { "nvs_keys", "keys" }, { "nvs", "settings, Wi-Fi, pairings" } };
+#if FIG_BOARD_WS_C6_216                      // (the one with a Zigbee radio: its network and keys, hub/zb_port.c)
+#define ZB_STEP { "zb_storage", "the Zigbee network" },
+#define NZB 1
+#else
+#define ZB_STEP
+#define NZB 0
+#endif
+static const step_t APP_STEPS[] = { ZB_STEP { "storage", "the devices" }, { NULL, "their names and rooms" } };
+static const step_t FACTORY_STEPS[] = { ZB_STEP { "figstore", "the old message store" }, { "storage", "the devices" },
+    { "coredump", "the crash report" }, { "nvs_keys", "keys" }, { "nvs", "settings, Wi-Fi" } };
 static const step_t *steps_of(fig_reset_t k, int *n)
 {
     switch (k) {
     case FIG_RESET_NETWORK: *n = 1; return NET_STEPS;
-    case FIG_RESET_APP_DATA: *n = 2; return APP_STEPS;
-    case FIG_RESET_FACTORY: *n = 5; return FACTORY_STEPS;
+    case FIG_RESET_APP_DATA: *n = 2 + NZB; return APP_STEPS;
+    case FIG_RESET_FACTORY: *n = 5 + NZB; return FACTORY_STEPS;
     default: *n = 0; return NULL;
     }
 }
@@ -385,7 +392,8 @@ void recovery_early(void)
         snprintf(R.last_task, sizeof R.last_task, "%s", task);
     }
     const char *q = "";
-    safe = recovery_policy_boot(&R, fault, blamed, &q);
+    // (the hub is what this device is for: it is never turned off alone; a crash of its that repeats ends in safe mode)
+    safe = recovery_policy_boot(&R, fault, strcmp(blamed, FIG_HUB_ID) ? blamed : "", &q);
     resetting = R.reset_kind != FIG_RESET_NONE;
     stuckReset = resetting && (R.streak >= 2 || R.reset_err);   // the reset crashes or failed: safe mode, its journal kept (retry/cancel)
     if (stuckReset) { resetting = false; safe = true; }

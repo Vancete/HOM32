@@ -19,6 +19,7 @@
 #include "esp_sntp.h"
 #include "esp_timer.h"
 #include "pm.h"
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <time.h>
 
@@ -28,7 +29,7 @@ static volatile int joins;
 #define UP BIT0
 
 ESP_EVENT_DEFINE_BASE(NET_EV);
-enum { EV_RETRY, EV_TRY, EV_JOIN_SLOT, EV_SETUP_BEGIN, EV_SETUP_END, EV_SAVED, EV_TRY_TIMEOUT, EV_FORGOTTEN };
+enum { EV_RETRY, EV_TRY, EV_JOIN_SLOT, EV_DISCONNECT, EV_SAVED, EV_TRY_TIMEOUT, EV_FORGOTTEN };
 #define TRY_S 30                         // a tried network: joined with an address within this, or not joined
 
 // the backoff: a lost connection again at once, then these (seconds); the last repeats
@@ -40,7 +41,7 @@ static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
 typedef struct { int n; char ssid[NET_SAVED_MAX][33]; char pass[NET_SAVED_MAX][65]; } cache_t;
 static cache_t *cache;                   // PSRAM: the saved networks, for the event task
 static struct {
-    bool started, connecting, was_up, setup, trying, ignore_leave;
+    bool started, connecting, was_up, paused, trying, ignore_leave;   // paused: left by the user, joined again only when asked
     int slot;                            // the saved network joined or being joined; -1 none (or a try)
     int fails, attempt;
     net_why_t why;
@@ -154,7 +155,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
         N.started = true;
-        if (!N.setup && !N.trying) join_slot(0);
+        if (!N.paused && !N.trying) join_slot(0);
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         xEventGroupClearBits(ev, UP);
         wifi_event_sta_disconnected_t *d = data;
@@ -167,10 +168,10 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
             if (++N.try_fails < 2) { N.connecting = esp_wifi_connect() == ESP_OK; return; }
             try_end(false, classify(r));
             N.slot = -1; N.ssid[0] = 0;
-            if (!N.setup) { N.fails = N.attempt = 0; join_slot(0); }
+            if (!N.paused) { N.fails = N.attempt = 0; join_slot(0); }
             return;
         }
-        if (N.setup || N.slot < 0) return;
+        if (N.paused || N.slot < 0) return;
         bool drop = N.was_up;
         N.was_up = false;
         N.fails++;
@@ -210,17 +211,18 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         switch (id) {
         case EV_RETRY:
             N.next_at = 0;
-            if (N.started && !N.setup && !N.trying && !net_up() && !N.connecting) join_slot(N.slot >= 0 ? N.slot : 0);
+            if (N.started && !N.paused && !N.trying && !net_up() && !N.connecting) join_slot(N.slot >= 0 ? N.slot : 0);
             break;
         case EV_JOIN_SLOT:
-            if (N.setup || N.trying) break;
+            if (N.trying) break;
+            N.paused = false;
             stop_timer(); leave();
             N.fails = N.attempt = 0; N.why = NET_WHY_NONE;
             join_slot(a);
             break;
         case EV_SAVED:                       // a tried network saved: it's slot 0 now; or a forget: the list moved
-            if (a >= 0) { N.slot = a; if (!net_up() && !N.connecting && !N.setup && !N.trying) schedule(0); break; }
-            if (!net_up() && !N.trying && !N.setup) { stop_timer(); leave(); N.fails = N.attempt = 0; join_slot(0); }
+            if (a >= 0) { N.slot = a; if (!net_up() && !N.connecting && !N.paused && !N.trying) schedule(0); break; }
+            if (!net_up() && !N.trying && !N.paused) { stop_timer(); leave(); N.fails = N.attempt = 0; join_slot(0); }
             break;
         case EV_TRY_TIMEOUT:                 // associated (or still trying) but no address: not joined
             if (!N.trying) break;
@@ -228,9 +230,10 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
             leave();
             try_end(false, NET_WHY_OTHER);
             N.slot = -1; N.ssid[0] = 0;
-            if (!N.setup) { N.fails = N.attempt = 0; join_slot(0); }
+            if (!N.paused) { N.fails = N.attempt = 0; join_slot(0); }
             break;
         case EV_TRY: {
+            N.paused = false;
             stop_timer(); leave();
             esp_timer_stop(try_timer);
             esp_timer_start_once(try_timer, (uint64_t)TRY_S * 1000000);
@@ -245,18 +248,14 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
             if (N.trying) break;
             if (N.slot == a) {
                 stop_timer(); leave(); N.slot = -1; N.ssid[0] = 0; N.fails = N.attempt = 0; N.why = NET_WHY_NONE;
-                if (!N.setup) join_slot(0);
+                if (!N.paused) join_slot(0);
             } else if (N.slot > a) N.slot--;
             break;
-        case EV_SETUP_BEGIN:
-            N.setup = true;
-            stop_timer();
-            if (!N.trying) { leave(); N.slot = -1; N.ssid[0] = 0; }
-            break;
-        case EV_SETUP_END:
-            N.setup = false;
-            if (!net_up() && !N.trying) { N.fails = N.attempt = 0; join_slot(0); }
-            else if (net_up()) N.slot = N.slot >= 0 ? N.slot : 0;
+        case EV_DISCONNECT:                  // the user's: left, and not joined again until a network is asked for
+            if (N.trying) break;
+            N.paused = true;
+            stop_timer(); leave();
+            N.slot = -1; N.ssid[0] = 0; N.fails = N.attempt = 0; N.why = NET_WHY_NONE; N.was_up = false;
             break;
         }
     }
@@ -276,13 +275,13 @@ void net_start(void)
     char li[4] = "";
     listen = settings_get("pm.listen", li, sizeof li) ? atoi(li) : 3;
     if (listen < 1 || listen > 10) listen = 3;
-    if (!cache || !cache->n) ESP_LOGW(TAG, "no Wi-Fi network saved: started for Improv and the hotspot");
+    if (!cache || !cache->n) ESP_LOGW(TAG, "no Wi-Fi network saved: started for the nearby list and Improv");
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     esp_netif_create_default_wifi_sta();
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&cfg));
-    // the networks are in the settings (net_saved.c), the hotspot's password nowhere: not the driver's own copy in
+    // the networks are in the settings (net_saved.c): not the driver's own copy in
     // flash too (and a try's wrong password never written there)
     esp_wifi_set_storage(WIFI_STORAGE_RAM);
     esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, on_event, NULL);
@@ -324,7 +323,7 @@ bool net_rejoin(const char *why)
 {
     static int64_t last;
     int64_t t = esp_timer_get_time();
-    if (!ev || !net_up() || N.setup || N.trying || (last && t - last < 60000000)) return false;
+    if (!ev || !net_up() || N.paused || N.trying || (last && t - last < 60000000)) return false;
     last = t;
     ESP_LOGW(TAG, "Wi-Fi joined but %s (rssi %d): joining again", why, net_rssi());
     esp_wifi_disconnect();               // its event joins again, from a fresh scan
@@ -342,12 +341,11 @@ void net_status(net_status_t *s)
     memcpy(s->ssid, N.ssid, sizeof s->ssid);
     s->why = N.why; s->fails = N.fails;
     int64_t at = N.next_at;
-    bool trying = N.trying, setup = N.setup, connecting = N.connecting;
+    bool trying = N.trying, paused = N.paused, connecting = N.connecting;
     taskEXIT_CRITICAL(&mux);
-    if (setup && !trying && !net_up()) s->state = NET_SETUP;   // (joined from the page: connected, the hotspot stopping)
-    else if (net_up()) s->state = NET_UP;
+    if (net_up()) s->state = NET_UP;
     else if (trying || connecting) s->state = NET_JOINING;
-    else if (!n && !trying) s->state = NET_NONE;
+    else if ((!n || paused) && !trying) s->state = NET_NONE;
     else if (at) { s->state = NET_WAITING; s->retry_in = (at - esp_timer_get_time()) / 1e6f; if (s->retry_in < 0) s->retry_in = 0; }
     else s->state = NET_JOINING;
     if (s->state == NET_NONE) s->ssid[0] = 0;
@@ -476,12 +474,13 @@ int net_scan(net_ap_t *out, int max)
     if (esp_wifi_scan_start(NULL, true) == ESP_OK) {
         n = 0;
         wifi_ap_record_t *r = heap_caps_malloc(sizeof *r, MALLOC_CAP_SPIRAM);
+        if (!r) n = -1;                      // (no memory to read them: a failed scan, not an empty street)
         while (r && esp_wifi_scan_get_ap_record(r) == ESP_OK) {          // (each one read is freed from the driver's list)
             const char *s = (const char *)r->ssid;
-            if (!s[0]) continue;                                          // hidden networks: typed on the page
+            if (!s[0]) continue;                                          // hidden networks: only from a computer (Improv)
             int k;
             for (k = 0; k < n && strcmp(out[k].ssid, s); k++) {}
-            if (k < n) { if (r->rssi > out[k].rssi) out[k].rssi = r->rssi; continue; }
+            if (k < n) { if (r->rssi > out[k].rssi) { out[k].rssi = r->rssi; out[k].secure = r->authmode != WIFI_AUTH_OPEN; } continue; }
             if (n == max) {                                                // full: the weakest gives way
                 int w = 0;
                 for (int j = 1; j < n; j++) if (out[j].rssi < out[w].rssi) w = j;
@@ -500,6 +499,26 @@ int net_scan(net_ap_t *out, int max)
     return n;
 }
 
-void net_setup_begin(void) { post(EV_SETUP_BEGIN, 0); }
-void net_setup_end(void) { post(EV_SETUP_END, 0); }
-bool net_setup_on(void) { return N.setup; }
+// The nearby list's scan (sys/wifi_ui.c): on a task of its own that lives as long as the scan, so the frame loop goes on.
+static atomic_int scan_result = -1;
+static struct { net_ap_t *out; int max; } scan_job;
+static void scan_task(void *arg)
+{
+    (void)arg;
+    int n = net_scan(scan_job.out, scan_job.max);
+    atomic_store(&scan_result, n);
+    pm_kick();
+    vTaskDelete(NULL);
+}
+bool net_scan_begin(net_ap_t *out, int max)
+{
+    if (!out || max <= 0 || atomic_load(&scan_result) == NET_SCAN_PENDING) return false;
+    scan_job.out = out; scan_job.max = max;
+    atomic_store(&scan_result, NET_SCAN_PENDING);
+    if (xTaskCreate(scan_task, "wifi-scan", 3584, NULL, 4, NULL) == pdPASS) return true;
+    atomic_store(&scan_result, -1);
+    return false;
+}
+int net_scan_poll(void) { return atomic_load(&scan_result); }
+
+bool net_disconnect(void) { return post(EV_DISCONNECT, 0); }

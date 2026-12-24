@@ -8,7 +8,7 @@
 //   o'clock, very dim and still: never breathing). A lamp shows only because the user turned it on.
 //   Nothing for a press or a touch. (Minimal, 2026-11-10: when it's quiet, nothing is lit.)
 //   One colour at a time: the colour of what you're looking at (the app's; a warm white for the system's screens), or
-//   of what you're choosing (in the launcher, the app in focus).
+//   of what you're choosing (in the device list, the app in focus).
 //   The knob shows where you are, not that you moved: a light at your place on the gauge (a list's, the app in
 //   focus), the gauge filled for a value it sets (a slider, brightness), or with no place a light that moves one light
 //   round per detent the way the knob turned; it glides, never jumps, and two lights sharing it never dip; steady
@@ -58,7 +58,7 @@ static rgbf knobC = { 1, 1, 1 };
 // (in PSRAM, made at the first: statics are internal RAM)
 typedef struct { float head, h, level, from, len; } ring_t;
 static ring_t *ring;
-static bool tintSet; static rgbf tintC;           // fig__leds_tint: this turn's colour (the launcher's app in focus)
+static bool tintSet; static rgbf tintC;           // fig__leds_tint: this turn's colour (the device list's app in focus)
 
 // app layer: its values (fig_leds_set), or its picture in physical light (fig_leds_begin, _point, _arc)
 static const fig_app_t *appOwner;
@@ -140,7 +140,7 @@ static rgbf app_colour(const fig_app_t *app)
     if (seen && nSeen < 16) { seen[nSeen].app = app; seen[nSeen].col = c; nSeen++; }
     return app_colour_rgb(c ? c : app->seed_now ? app->seed_now() : app->seed);
 }
-/// The colour of what an app is (its icon's), for the launcher's app in focus.
+/// The colour of what an app is (its icon's), for the device list's app in focus.
 uint32_t fig__leds_app_rgb(const fig_app_t *app)
 {
     rgbf c = app_colour(app);
@@ -367,7 +367,7 @@ void fig__leds_sfx(int kind)
     alertUntil = ledT + 1.6f;
 }
 
-/// This turn's colour, from the screen that took it (the launcher: the app in focus; quick settings: white).
+/// This turn's colour, from the screen that took it (the device list: the app in focus; quick settings: white).
 void fig__leds_tint(uint32_t rgb) { tintSet = true; tintC = app_colour_rgb(rgb); }
 
 /// The knob turned (rotary.c): `level` where it is now 0…1 (< 0: unknown), `value` a value it sets (a fill) rather

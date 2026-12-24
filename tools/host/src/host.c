@@ -27,7 +27,6 @@
 #include "third_party/stb_truetype.h"
 #include "fig_os.h"
 #include "fig_home.h"
-#include "textview.h"
 #include "host_sem.h"
 #include "host_colour.h"
 #include <setjmp.h>
@@ -379,6 +378,19 @@ static void run_line(char *line)
         wait_s(dur);
         host_in.down = false;
     }
+    else if (!strcmp(cmd, "type")) {             // type WORDS: on the on-screen keyboard, a finger on each key (the page key as it needs)
+        extern int fig__keyboard_where(const char *s, float *x, float *y);
+        int turns = 0;
+        for (const char *c = args; *c;) {
+            const int n = fig__keyboard_where(c, &f[0], &f[1]);
+            if (n < 0 || (!n && ++turns > 4)) bad(line);     // no keyboard, or no key for it
+            host_in.down = true; host_in.x0 = host_in.x1 = f[0]; host_in.y0 = host_in.y1 = f[1]; host_in.t0 = host_in.t1 = host_now();
+            wait_s(0.07);
+            host_in.down = false;
+            wait_s(0.07);
+            if (n) { c += n; turns = 0; }
+        }
+    }
     else if (!strcmp(cmd, "drag")) {
         if (sscanf(args, "%f %f %f %f %f", &f[0], &f[1], &f[2], &f[3], &f[4]) != 5) bad(line);
         host_in.down = true; host_in.x0 = f[0]; host_in.y0 = f[1]; host_in.x1 = f[2]; host_in.y1 = f[3];
@@ -453,6 +465,13 @@ static void run_line(char *line)
             if (sscanf(v, "%39s %99[^\n]", key, want) < 1) bad(line);
             if (!settings_get(key, have, sizeof have)) strcpy(have, "(not set)");
             ok = !strcmp(have, want); snprintf(got, sizeof got, "%s is %s", key, have);
+        }
+        else if (!strcmp(what, "device")) {      // expect device NAME WHAT VALUE: what a made-up Zigbee device is set to now
+            extern bool host_zb(const char *args, char *why, size_t n);
+            char l2[120];
+            snprintf(l2, sizeof l2, "is %s", v);
+            if (!host_zb(l2, got, sizeof got)) bad(line);
+            ok = !got[0];
         }
         else if (!strcmp(what, "leds")) {        // expect leds lit N | leds dark: how many of the board's LEDs are lit now
             int lit = host_leds_lit(), want = 0;
@@ -544,36 +563,11 @@ static void run_line(char *line)
         else settings_set(a, strcmp(b, "-") ? b : "");
         if (!strncmp(a, "fc.", 3)) { extern void fig__face_reload(void); fig__face_reload(); }
     }
-    else if (!strcmp(cmd, "text")) {             // text tap|hold WORD|AT [S], text handle|grab caret|start|end DX DY [S]: the text view's
-        char w0[16] = "", w1[64] = "";             // points as fingers (textview.h); WORD: its first occurrence's middle
-        float d[3] = { 0, 0, 0 };
-        int n = sscanf(args, "%15s %63s %f %f %f", w0, w1, &d[0], &d[1], &d[2]);
-        fig_textview_t *tv = fig__textview_focus();
-        float x = 0, y = 0;
-        if (n < 2 || !tv) bad(line);
-        if (!strcmp(w0, "grab")) {                // text grab caret|start|end DX DY: the finger on the handle, moved, left down
-            if (n < 4 || !fig_textview_handle_point(tv, w1, &x, &y)) bad(line);
-            char l2[96];
-            snprintf(l2, sizeof l2, "down %.0f %.0f", x, y); run_line_s(l2);
-            wait_s(0.05);
-            for (int k = 1; k <= 12; k++) { snprintf(l2, sizeof l2, "move %.1f %.1f", x + d[0] * k / 12, y + d[1] * k / 12); run_line_s(l2); wait_s(1.0 / 30); }
-        } else if (!strcmp(w0, "handle")) {
-            if (n < 4 || !fig_textview_handle_point(tv, w1, &x, &y)) bad(line);
-            char l2[128];
-            snprintf(l2, sizeof l2, "drag %.0f %.0f %.0f %.0f %.2f", x, y, x + d[0], y + d[1], n >= 5 ? d[2] : 0.5f);
-            run_line_s(l2);
-        } else if (!strcmp(w0, "tap") || !strcmp(w0, "hold")) {
-            if (!fig_textview_point(tv, w1, &x, &y)) bad(line);
-            char l2[96];
-            if (n >= 3) snprintf(l2, sizeof l2, "%s %.0f %.0f %.2f", w0, x, y, d[0]);
-            else snprintf(l2, sizeof l2, "%s %.0f %.0f", w0, x, y);
-            run_line_s(l2);
-        } else if (!strcmp(w0, "where")) {
-            if (!fig_textview_point(tv, w1, &x, &y)) bad(line);
-            fprintf(stderr, "text %s: %.0f %.0f\n", w1, x, y);
-        } else bad(line);
+    else if (!strcmp(cmd, "zb")) {               // zb add|say|mute|… : the made-up Zigbee devices (zb_fake.c)
+        extern bool host_zb(const char *args, char *why, size_t n);
+        char why[80] = "";
+        if (!host_zb(args, why, sizeof why)) bad(line);
     }
-    else if (!strcmp(cmd, "link")) { extern void fig__link_fake(const char *); fig__link_fake(args); }   // figOS Link's network (link_fake.c)
     else if (!host_ext_command(cmd, args, line)) bad(line);   // an app's own words (host_ext.h), else unreadable
 }
 
@@ -1697,12 +1691,7 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "model") && npos >= 1) r = cmd_model(pos[0]);
     else if (!strcmp(argv[1], "colour") && npos >= 1) r = cmd_colour(pos, npos);
     else if (!strcmp(argv[1], "sheet")) r = cmd_sheet(opt.out ? opt.out : "sheet.png");
-    else if (!strcmp(argv[1], "textview-test")) { extern int textview_test(void); r = textview_test(); }
     else if (!strcmp(argv[1], "sys-test")) { extern int sys_test(void); r = sys_test(); }
-    else if (!strcmp(argv[1], "link-test")) { extern int link_test(void); r = link_test(); }
-#ifndef _WIN32
-    else if (!strcmp(argv[1], "wasm-test")) { extern int wasm_test(void); r = wasm_test(); }   // installed apps (src/wasm_test.c)
-#endif
     else { fprintf(stderr, "unknown command %s\n", argv[1]); return 2; }
     if (opt.hashes) fclose(opt.hashes);
     if (opt.frames) fclose(opt.frames);

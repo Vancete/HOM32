@@ -285,10 +285,12 @@ static void step(void) { }
 static void ended(void) { }
 #endif
 
+volatile bool fig__radio_taken;
 fig_err_t fig_radio_scan(void)
 {
     if (!(board_caps() & BOARD_CAP_RADIO)) return FIG_ERR_UNSUPPORTED;
     if (work) return FIG_OK;
+    if (fig__radio_taken) return FIG_ERR_BUSY;
     if (!shown && !(shown = heap_caps_calloc(1, sizeof *shown, MALLOC_CAP_SPIRAM))) return FIG_ERR_NO_MEM;
     if (!(work = heap_caps_calloc(1, sizeof *work, MALLOC_CAP_SPIRAM))) return FIG_ERR_NO_MEM;
     memset(work->s.level, FIG_RADIO_QUIET, sizeof work->s.level);

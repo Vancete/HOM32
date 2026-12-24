@@ -1,5 +1,5 @@
 // A test fixture, not an app (2026-10-17: the Stopwatch app became the Timer app's second page). The OS's own scenarios
-// and goldens (make test: the launcher, the buttons, the EdgeButton through a push, an app as the face) were written
+// and goldens (make test: the device list, the buttons, the EdgeButton through a push, an app as the face) were written
 // against this small one-screen app with an EdgeButton, so os_test_main.c keeps it, unchanged, under its old id.
 // Start and stop with the EdgeButton or the top button, reset with the small one.
 #include "fig_os.h"
@@ -57,7 +57,7 @@ static const fig_screen_t SW = { .name = "stopwatch", .app = &STOPWATCH_APP, .ti
                                  .top_press = sw_top_press, .edge_action = sw_edge, .edge_tap = start_stop };
 static void sw_open(void) { fig_nav_push(&SW, FIG_ENTER_PUSH); }
 
-/// The launcher's ring while it runs: the current minute's seconds, like a stopwatch hand.
+/// The device list's ring while it runs: the current minute's seconds, like a stopwatch hand.
 static float sw_progress(void) { return running ? (float)(shown() - 60 * (int)(shown() / 60)) / 60 : -1; }
 
 // ----- on the watch face (API 1.3): its time as short text; the face counts it up from startedAt while it runs -----

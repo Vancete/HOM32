@@ -17,7 +17,7 @@ void nav_step(float dt);
 const char *fig__nav_transition(void);
 /// (the OS's) A screen's top bar now (NULL: none).
 const struct fig_top_bar *fig__nav_bar(const fig_screen_t *s);
-/// (the OS's) Quick settings may come down over s: the face (its notifications and tiles) and the launcher; an app's
+/// (the OS's) Quick settings may come down over s: the face (its notifications and tiles) and the device list; an app's
 /// screen only when the app opted in (fig_app_t.quick_settings) and the screen has no blind.
 bool fig__nav_qs_allowed(const fig_screen_t *s);
 /// (the OS's) Where TimeText goes for the screen it belongs to now (after nav_draw): its left end in degrees beside the

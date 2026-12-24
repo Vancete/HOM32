@@ -1,6 +1,6 @@
 // The home: the root of the stack, a horizontal pager (design/round-shell/nav-model.md §3 and §6): [notifications | watch face | tile | tile …]. On the face a swipe right shows the notifications (left
-// of it), a swipe left the tiles (Timer, Weather: one per app with a fig_tile_t, in the order apps register); swipe up,
-// on the face or any tile: the app list; swipe down on the face: quick settings. The pager follows the finger with rubber-banding past its ends and settles
+// of it), a swipe left the tiles (one per app with a fig_tile_t: the lights); swipe up,
+// on the face or any tile: the devices; swipe down on the face: quick settings. The pager follows the finger with rubber-banding past its ends and settles
 // on spring (1, 400); a fling over 600 px/s goes one page. The page indicator shows at 6 o'clock while paging and for
 // 0.6 s after (the face's bottom arc fades out under it). Home from another page zooms the face in (1.08 → 1, the home
 // motion's zoom); home on the face nudges it (0.94 → 1).
@@ -417,11 +417,11 @@ static bool home_drag(int phase, int axis, float dx, float dy, float v)
         }
         if (pg == FIG_PAGE_FACE) {
             if (dy > 0) fig_nav_grab(FIG_GRAB_SHEET, &FIG_SCREEN_QS, C, 0);
-            else fig_nav_grab(FIG_GRAB_RISE, &FIG_SCREEN_LAUNCHER, C, FIG_REF_H);
+            else fig_nav_grab(FIG_GRAB_RISE, &FIG_SCREEN_HUB, C, FIG_REF_H);
             return false;
         }
-        if (pg >= 2 && dy < 0) {   // on a tile too: up is the app list from every page but the notifications
-            fig_nav_grab(FIG_GRAB_RISE, &FIG_SCREEN_LAUNCHER, C, FIG_REF_H);
+        if (pg >= 2 && dy < 0) {   // on a tile too: up is the device list from every page but the notifications
+            fig_nav_grab(FIG_GRAB_RISE, &FIG_SCREEN_HUB, C, FIG_REF_H);
             return false;
         }
         if (pg == FIG_PAGE_NOTES && NL && fig_notes_count()) return fig_list_drag(NL, phase, axis, dy);

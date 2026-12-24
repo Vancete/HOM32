@@ -408,7 +408,7 @@ void fig_edge_button(const fig_xf_t *f, float a, float h, int icon, const char *
     fig_color_t bg = tonal ? th->surfaceContainer : th->primary, on = tonal ? th->onSurface : th->onPrimary;
     float top = FIG_REF_H - 6 - h;
     // its target: the bowl's top chord to the glass's bottom, grown 12 px as fig_edge_button_hit is (the reference space)
-    FIG_SEM({ float dy = top - C, half = FIG_GLASS_CORNER ? 150 : sqrtf(fmaxf(0, C * C - dy * dy)); if (a > 0.5f && h >= FIG_EDGE_ACTION_H - 1) host_sem_target(label && label[0] ? label : "EdgeButton", FIG_X(f, C - half - 12), FIG_Y(f, top - 12), FIG_X(f, C + half + 12), FIG_Y(f, FIG_REF_H)); });
+    FIG_SEM({ float dy = top - C, half = FIG_GLASS_CORNER ? 150 : sqrtf(fmaxf(0, C * C - dy * dy)); if (a > 0.5f && h >= FIG_EDGE_COMPACT_H - 1) host_sem_target(label && label[0] ? label : "EdgeButton", FIG_X(f, C - half - 12), FIG_Y(f, top - 12), FIG_X(f, C + half + 12), FIG_Y(f, FIG_REF_H)); });
     edge_bowl(f, a, h, bg, on, pressed);
     float cy = top + h / 2 - 4;
     fig_edge_content_t L;

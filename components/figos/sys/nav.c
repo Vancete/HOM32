@@ -93,7 +93,7 @@ static void touch_drop(void);         // (gestures, below) a finger's gesture en
 
 // ----- screens change only on the frame loop -----
 //
-// Navigation (push, back, home, launcher, jump, open_from) and the dialogs run on the frame loop's task: they change
+// Navigation (push, back, home, hub, jump, open_from) and the dialogs run on the frame loop's task: they change
 // state the frame being drawn reads, and on the board the frame loop runs on one core while the console, Link and the
 // HTTPS client's tasks run on the other. A call from any other task (an app's console command, a task of its own) is
 // a bug: on the board it is logged (ESP_LOGE) and done at the start of the next frame, on the frame loop; on the host
@@ -113,7 +113,7 @@ bool fig__on_loop(void)
     return false;
 }
 
-typedef enum { D_PUSH = 1, D_BACK, D_HOME, D_LAUNCHER, D_JUMP, D_OPEN_FROM, D_ALERT, D_CONFIRM, D_ALERT_CLOSE, D_CONFIRM_CLOSE, D_CLOSE_NOW, D_PUT_AWAY } dop_t;
+typedef enum { D_PUSH = 1, D_BACK, D_HOME, D_HUB, D_JUMP, D_OPEN_FROM, D_ALERT, D_CONFIRM, D_ALERT_CLOSE, D_CONFIRM_CLOSE, D_CLOSE_NOW, D_PUT_AWAY } dop_t;
 typedef struct { volatile uint8_t ready; uint8_t op; bool ok; int how; const fig_screen_t *s; float x, y, r; void *p; } defer_t;
 #define NDEFER 8
 static defer_t dq[NDEFER];
@@ -238,22 +238,22 @@ void fig_nav_home(void)
     fig_spring_init(&T.p, 0, OPEN_SPEC, 0.0005f); fig_spring_to(&T.p, 1);
 }
 
-void fig_nav_launcher(void)
+void fig_nav_hub(void)
 {
-    if (wrong_task("fig_nav_launcher", (defer_t){ .op = D_LAUNCHER })) return;
+    if (wrong_task("fig_nav_hub", (defer_t){ .op = D_HUB })) return;
     touch_drop();
     settle();
     if (!depth) return;
-    if (fig_nav_top() == &FIG_SCREEN_LAUNCHER) return;
-    if (depth == 1) { fig_nav_push(&FIG_SCREEN_LAUNCHER, FIG_ENTER_RISE); return; }
-    // [face, launcher, the screen being left]: it goes with the home motion, the launcher comes up under it
-    bool had = depth >= 3 && stack[1].s == &FIG_SCREEN_LAUNCHER;      // it was under the app: as it was left
+    if (fig_nav_top() == &FIG_SCREEN_HUB) return;
+    if (depth == 1) { fig_nav_push(&FIG_SCREEN_HUB, FIG_ENTER_RISE); return; }
+    // [face, the device list, the screen being left]: it goes with the home motion, the device list comes up under it
+    bool had = depth >= 3 && stack[1].s == &FIG_SCREEN_HUB;      // it was under the app: as it was left
     const fig_screen_t *top = fig_nav_top();
     stack[2] = stack[depth - 1];
-    stack[1].s = &FIG_SCREEN_LAUNCHER; stack[1].how = FIG_ENTER_RISE; if (!had) stack[1].sa = 0;
+    stack[1].s = &FIG_SCREEN_HUB; stack[1].how = FIG_ENTER_RISE; if (!had) stack[1].sa = 0;
     depth = 3;
-    if (!had) { const fig_screen_t *was = cur_screen; cur_screen = &FIG_SCREEN_LAUNCHER; if (FIG_SCREEN_LAUNCHER.enter) FIG_SCREEN_LAUNCHER.enter(); cur_screen = was; }
-    T.a = top; T.b = &FIG_SCREEN_LAUNCHER; T.interactive = T.tween = false; T.k = T_HOME;
+    if (!had) { const fig_screen_t *was = cur_screen; cur_screen = &FIG_SCREEN_HUB; if (FIG_SCREEN_HUB.enter) FIG_SCREEN_HUB.enter(); cur_screen = was; }
+    T.a = top; T.b = &FIG_SCREEN_HUB; T.interactive = T.tween = false; T.k = T_HOME;
     fig_spring_init(&T.p, 0, OPEN_SPEC, 0.0005f); fig_spring_to(&T.p, 1);
 }
 
@@ -289,7 +289,7 @@ void fig__nav_deferred(void)
         case D_PUSH: fig_nav_push(d.s, (fig_enter_t)d.how); break;
         case D_BACK: fig_nav_back(); break;
         case D_HOME: fig_nav_home(); break;
-        case D_LAUNCHER: fig_nav_launcher(); break;
+        case D_HUB: fig_nav_hub(); break;
         case D_JUMP: fig_nav_jump(d.s); break;
         case D_OPEN_FROM: fig_nav_open_from(d.x, d.y, d.r); break;
         default: fig__dialog_deferred(d.op - D_ALERT, d.ok, d.p); break;
@@ -510,7 +510,7 @@ static bool has_blind(const fig_screen_t *s) { return fig_top_bar_blinds(fig__na
 bool fig__nav_qs_allowed(const fig_screen_t *s)
 {
     if (!s) return false;
-    if (s == &FIG_SCREEN_FACE || s == &FIG_SCREEN_LAUNCHER) return true;   // the face (its notifications, tiles), the launcher
+    if (s == &FIG_SCREEN_FACE || s == &FIG_SCREEN_HUB) return true;   // the face (its notifications, tiles), the device list
     return s->app && s->app->quick_settings && !has_blind(s);
 }
 /// The blind a pull down from where the finger went down opens: from a blind button, its own; from the top band (not on
@@ -609,11 +609,12 @@ static const char *edge_label(const fig_screen_t *s, int *icon, bool *tonal)
     *icon = -1; *tonal = false;
     return s && s->edge_action ? s->edge_action(icon, tonal) : NULL;
 }
+static float edge_h(const fig_screen_t *s) { return s && s->compact_edge ? FIG_EDGE_COMPACT_H : FIG_EDGE_ACTION_H; }
 static bool edge_on(const fig_screen_t *s, float x, float y)
 {
     int icon; bool tonal;
     const char *l = edge_label(s, &icon, &tonal);
-    return (l || icon > 0) && fig_edge_button_hit(FIG_EDGE_ACTION_H, x, y);
+    return (l || icon > 0) && fig_edge_button_hit(edge_h(s), x, y);
 }
 static bool edgePressed;
 
@@ -664,7 +665,7 @@ void fig_nav_touch_cancel(void)
 
 static void touch_drop_root(void) { touch_drop(); }
 
-// the stack changes under a finger (home, the launcher, a jump): its gesture ends there, as a cancel; the rest of the
+// the stack changes under a finger (home, the device list, a jump): its gesture ends there, as a cancel; the rest of the
 // touch is ignored (no later screen gets samples it never saw begin)
 static void touch_drop(void)
 {
@@ -822,7 +823,7 @@ static void draw(const fig_screen_t *s, fig_xf_t f, float a)
         int icon; bool tonal;
         const char *l = edge_label(s, &icon, &tonal);
         FIG_SEM(host_sem_part(SEM_PART_CHROME));
-        if (l || icon > 0) fig_edge_button(&g, a, FIG_EDGE_ACTION_H, icon, l, tonal, edgePressed && s == fig_nav_top() && T.k == T_NONE);
+        if (l || icon > 0) fig_edge_button(&g, a, edge_h(s), icon, l, tonal, edgePressed && s == fig_nav_top() && T.k == T_NONE);
         FIG_SEM(host_sem_part(SEM_PART_SCREEN));
     }
     const fig_top_bar_t *bar = fig__nav_bar(s);

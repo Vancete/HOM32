@@ -2,7 +2,7 @@
 // of the app that rises from the bottom over one of its screens and follows the finger. The host screen shows a handle
 // (a short pill at the bottom edge); a swipe up anywhere on the host, or a tap on the handle, raises the sheet; in the
 // sheet, a pull down at the top of its list puts it away (a left-to-right swipe too: the OS's back), as does the bottom
-// button's press (the launcher).
+// button's press (the device list).
 //
 //   host screen:  draw: fig_sheet_handle(f, a)        tap: if (fig_sheet_handle_hit(x, y)) fig_sheet_open(&SHEET)
 //                 drag: return fig_sheet_host_drag(&SHEET, phase, axis, dx, dy)   (a raw screen: fig_sheet_pull)

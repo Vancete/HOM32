@@ -1,6 +1,5 @@
 #!/bin/sh
-# The host tests: every scenario's shots against its golden, an extension's contact sheet (when the build has one)
-# against its golden, the damage invariants in every run (--check), and each scenario damage-limited against the same
+# The host tests: every scenario's shots against its golden, the damage invariants in every run (--check), and each scenario damage-limited against the same
 # scenario fully re-rendered every frame (--fresh), frame by frame.
 #   test.sh [BUILD_DIR] [--update | --no-goldens]   (--no-goldens: a size with no goldens yet; the checks only)
 #   SCENARIOS, GOLDEN: the folders of .scn files and of goldens (default: tools/host/scenarios, tools/host/golden)
@@ -25,7 +24,6 @@ rm -rf "$OUT" && mkdir -p "$OUT/diff" "$GOLD"
 fail=0; n=0
 say() { printf '%s\n' "$*"; }
 
-say "== firmware: ${ROOT:-$(cd ../.. && pwd)}; scenarios: $SCN"
 say "== scenarios (with the damage check)"
 OSB=$SCN/../os-motion.txt
 if [ -n "$OSREC" ]; then : > "$OSB.new"; fi
@@ -47,19 +45,6 @@ for scn in "$SCN"/*.scn $MORE; do
     fi
   done
 done
-
-say "== contact sheet"
-$H sheet --out "$OUT/sheet.png" > /dev/null; r=$?
-if [ -n "$NOGOLD" ]; then say "no goldens at this size: not compared"
-elif [ $r = 3 ]; then say "none: no app in this build makes one"
-elif [ $r != 0 ]; then say "FAIL the sheet didn't render"; fail=1
-else
-  n=$((n + 1))
-  if [ -n "$UPDATE" ]; then cp "$OUT/sheet.png" "$GOLD/sheet.png"
-  elif [ ! -f "$GOLD/sheet.png" ]; then say "FAIL no $GOLD/sheet.png (make update-goldens)"; fail=1
-  else $H compare "$OUT/sheet.png" "$GOLD/sheet.png" "$OUT/diff/sheet.png" --tol "$TOL" --max "$MAX" || fail=1
-  fi
-fi
 
 say "== damage-limited frames against full renders"
 for scn in "$SCN"/*.scn $MORE; do
@@ -83,7 +68,7 @@ done
 
 # mistakes/*.scn: each plants one mistake the harness must catch; the run must fail with the exit code and the words
 # its "# expect-exit N" and "# expect-text WORDS" lines give (only figOS's own fixture main has the mistake words)
-if [ -d mistakes ] && [ -z "$UPDATE" ] && [ "${ROOT:-}" = "" -o "${ROOT:-}" = "$(cd ../.. && pwd)" ]; then
+if [ -d mistakes ] && [ -z "$UPDATE" ]; then
   say "== mistakes the harness must catch"
   for scn in mistakes/*.scn; do
     name=$(basename "$scn" .scn)

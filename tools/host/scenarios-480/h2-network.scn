@@ -1,0 +1,103 @@
+# The network over time: a power cut, a lamp switched off at the wall, a sensor reset by its button, one removed, the
+# values that arrive, a stack that doesn't start, the network's page, and starting over. (The C6; see h1-devices.scn.)
+seed 7
+set tour.done 1
+zb quick on
+zb add bulb lamp
+zb add white desk
+zb add blinds roller
+zb add trv radiator
+zb add climate weather
+zb add door front
+zb add aqara stairs
+wait 1
+console zb open 180
+wait 12
+console zb close
+wait 1
+open home
+wait 1
+expect text Light 2
+shot home
+# a power cut: the devices are there at once, from flash, and are read again
+zb say desk level 200
+zb restart
+wait 0.1
+expect text Light 2
+wait 6
+expect text On, 79
+shot after-power-cut
+# a lamp with no power: told, and told again when it's back
+zb mute lamp
+tap 233 230
+wait 1
+tap 233 330
+wait 1
+tap 233 330
+wait 4
+expect text Not answering
+shot not-answering
+# its page asks it again as it opens
+tap 233 330
+wait 1
+expect screen device
+expect no-text Brightness
+shot not-answering-page
+swipe back
+wait 1
+zb unmute lamp
+wait 3
+expect no-text Not answering
+# its own button
+zb press lamp
+wait 1
+expect text On, 100
+shot by-hand
+# blinds: a tap opens them, the whole glass is the slider; sent once, when the finger lifts
+drag 233 330 233 130 0.5
+wait 1
+shot home-2
+tap 233 230
+wait 1
+expect screen level
+shot blinds
+drag 233 300 233 120 0.5
+wait 4
+shot blinds-open
+swipe back
+wait 1
+# the thermostat: half a degree more, on its right
+tap 233 340
+wait 1
+expect screen thermostat
+shot thermostat
+tap 360 330
+wait 3
+expect device radiator target 21.5
+shot thermostat-more
+swipe back
+wait 1
+# what the sensors say
+swipe up
+wait 1
+zb say weather temp 23.4
+zb say weather humidity 61
+zb say front alarm 1
+zb say stairs motion 1
+wait 1
+expect text 23.4
+expect text Open
+expect text Motion
+shot sensors
+# a motion sensor that never says it's over
+wait 95
+expect text No motion
+# one that leaves on its own is told of, until it's removed
+zb leave front
+wait 1
+expect text Not answering
+shot left
+# and removed: its page, a question, gone
+tap 233 230
+wait 1
+shot left-page

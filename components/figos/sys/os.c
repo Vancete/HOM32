@@ -11,9 +11,7 @@
 #include "fig_os.h"
 #include "fig_hw.h"
 #include "board.h"
-#include "fig_link_int.h"
 #include "fig_store_int.h"
-#include "fig_perm_int.h"
 #include "console.h"
 #include "fig_dialog.h"
 #include "menu.h"
@@ -34,11 +32,9 @@
 #include "logring.h"
 #include "recovery.h"
 #include "fig_home.h"
+#include "../hub/hub.h"
 #include "fig_notify.h"
 #include "figos.h"
-#include "fig_link.h"
-#include "fig_perm.h"
-#include "link_int.h"
 #include "widgets.h"
 
 static const char *TAG = "figos";
@@ -47,8 +43,7 @@ extern const fig_screen_t FIG_SCREEN_FACE;
 
 // ----- apps -----
 
-#include "fig_wasm.h"
-#define MAXAPPS FIG_APPS_MAX             // built-in and installed (fig_wasm.h: 16 + 16; 17 bytes of internal RAM each)
+#define MAXAPPS 4                        // the hub itself (hub/hub.c), and room for a product's own
 static const fig_app_t *apps[MAXAPPS];
 static int napps;
 static const fig_app_t *offApps[MAXAPPS];  // registered but not started: quarantined (recovery.h), or all in safe mode
@@ -60,7 +55,7 @@ const fig_app_t *fig__app_any(const char *id)
     return NULL;
 }
 /// After recovery_early: quarantined apps (and in safe mode or a reset, every app) leave the list everything else
-/// reads (the launcher, tiles, faces, Link, on_frame).
+/// reads (tiles, faces, on_frame).
 static void apps_filter(void)
 {
     int k = 0;
@@ -98,7 +93,7 @@ fig_err_t fig_app_register(const fig_app_t *app)
     if (!id_ok(app->id)) return reg_refuse(app->id, FIG_ERR_ARG, "its id must be a-z, 0-9, _ - . (a letter first, at most 23)");
     if (!app->name || !app->name[0]) return reg_refuse(app->id, FIG_ERR_ARG, "it has no name");
     for (int i = 0; i < napps; i++) if (!strcmp(apps[i]->id, app->id)) return reg_refuse(app->id, FIG_ERR_EXISTS, "its id is taken");
-    if (napps >= MAXAPPS) return reg_refuse(app->id, FIG_ERR_FULL, "the device holds 32 apps");
+    if (napps >= MAXAPPS) return reg_refuse(app->id, FIG_ERR_FULL, "the device holds 4 apps");
     wakeAt[napps] = -1;
     apps[napps++] = app;
     return FIG_OK;
@@ -106,14 +101,6 @@ fig_err_t fig_app_register(const fig_app_t *app)
 void fig_wake_at(const fig_app_t *app, double t) { for (int i = 0; i < napps; i++) if (apps[i] == app) wakeAt[i] = t < 0 ? -1 : (float)t; }
 static bool keepOn[MAXAPPS];          // fig_screen_keep_on (API 1.18)
 void fig_screen_keep_on(const fig_app_t *app, bool on) { for (int i = 0; i < napps; i++) if (apps[i] == app) keepOn[i] = on; }
-void fig__app_unregister(const fig_app_t *app)   // (an installed app removed: fig_wasm.h)
-{
-    for (int i = 0; i < napps; i++) if (apps[i] == app) {
-        for (int k = i; k + 1 < napps; k++) { apps[k] = apps[k + 1]; wakeAt[k] = wakeAt[k + 1]; bgLast[k] = bgLast[k + 1]; keepOn[k] = keepOn[k + 1]; }
-        napps--;
-        return;
-    }
-}
 int fig_app_count(void) { return napps; }
 const fig_app_t *fig_app_at(int i) { return i >= 0 && i < napps ? apps[i] : NULL; }
 const fig_app_t *fig_app_foreground(void) { return fig_nav_depth() ? fig_nav_top()->app : NULL; }
@@ -184,7 +171,7 @@ static void lock(double tn)
     // whatever a finger was doing is dropped (no tap fires on wake); apps stop what shouldn't go on unseen
     fig_nav_touch_cancel(); fig_dialog_touch_cancel(); fig_notify_touch_cancel();
     for (int i = 0; i < napps; i++) if (apps[i]->on_lock) { const void *b = fig__blame_push(apps[i]); apps[i]->on_lock(); fig__blame_pop(b); }
-    { extern void fig__wifi_lock(void); fig__wifi_lock(); }   // the setup hotspot doesn't stay open unseen
+    { extern void fig__keyboard_frame(bool locking); fig__keyboard_frame(true); }   // a password half typed doesn't stay
     gfx_wait_idle(100);                // both frames sent before the panel sleeps
     // no finger on the glass as it locks (the timer's lock, two presses): the next touch wakes it; one still down must
     // lift first
@@ -229,10 +216,13 @@ static void wake(double tn)
     ESP_LOGI(TAG, "woke");
 }
 
+/// The screen on now, on the watch face (the frame loop: an alarm of the home's).
+void fig__wake(void) { wake(now()); }
+
 // ----- buttons (nav-model §1.1). Top: the foreground app's while one of its screens is on top; on the system's own
-// surfaces it switches between the watch face and the launcher; over quick settings or a dialog it puts them away and
-// goes no further. Bottom: the system's (2026-10-24): one press shows the launcher 250 ms after its release
-// (unless a second press comes: then the launcher never shows); a second press within those 250 ms locks, as it goes
+// surfaces it switches between the watch face and the device list; over quick settings or a dialog it puts them away and
+// goes no further. Bottom: the system's (2026-10-24): one press shows the device list 250 ms after its release
+// (unless a second press comes: then the device list never shows); a second press within those 250 ms locks, as it goes
 // down; a 500 ms hold opens the power menu. While locked, any press of either button (or a tap) wakes the screen on the watch face and is
 // used up. -----
 
@@ -241,7 +231,7 @@ static void wake(double tn)
 #define KNOB_POWER_HOLD 0.8
 #define DOUBLE_WINDOW 0.25      // from the first release to the second press. Android's multi-press timeout is 300 ms
                                 // (ViewConfiguration); a deliberate double press of a device button comes back down
-                                // in ~100-200 ms, and the launcher should feel at once: 250 ms
+                                // in ~100-200 ms, and the device list should feel at once: 250 ms
 
 static struct { bool was, held, taken, used, power; double t0; const fig_screen_t *s; const fig_app_t *app; int by; } top;
 static struct { bool was, held, used; int presses; double t0, up; } bot;   // presses: 1 after a first press's release
@@ -258,19 +248,19 @@ static void show_face(void)
     else fig__home_press();
 }
 
-/// show_launcher: a shell switch to the app launcher over the face (back from it is the face). From the face's other
+/// show_hub: the device list over the face (back from it is the face). From the face's other
 /// pages the pager goes to the face first, under it. Already showing: it stays.
-static void show_launcher(void)
+static void show_hub(void)
 {
     fig_sfx(FIG_SFX_CLICK);
     fig_dialogs_close_now();
-    if (fig_nav_top() == &FIG_SCREEN_LAUNCHER && !fig_nav_moving()) return;
+    if (fig_nav_top() == &FIG_SCREEN_HUB && !fig_nav_moving()) return;
     fig__home_reset();
-    fig_nav_launcher();
+    fig_nav_hub();
 }
 
-/// The system's own surfaces, where the top button is the OS's: the home (face, notifications, tiles) and the launcher.
-static bool system_surface(const fig_screen_t *s) { return s == &FIG_SCREEN_FACE || s == &FIG_SCREEN_LAUNCHER; }
+/// The system's own surfaces, where the top button is the OS's: the home (face, notifications, tiles) and the device list.
+static bool system_surface(const fig_screen_t *s) { return s == &FIG_SCREEN_FACE || s == &FIG_SCREEN_HUB; }
 /// The home: the face, or the app the user made the face (its screen is the root; its top hold stays the app's).
 static bool is_home(const fig_screen_t *s) { return s == &FIG_SCREEN_FACE || (fig_nav_depth() == 1 && s == fig_nav_root()); }
 
@@ -289,14 +279,14 @@ static void top_press(void)
     }
     if (fig_menu_up()) { fig_sfx(FIG_SFX_CLICK); fig_menu_close(); return; }   // an open menu sheet goes first
     // On a board whose one button is its knob (the CrowPanel), its press is home, as a Wear crown's: apps get its turn
-    // (.rotary) and its hold (.on_hold), not its press. The system's own screens still take it (the launcher opens the
+    // (.rotary) and its hold (.on_hold), not its press. The system's own screens still take it (the device list opens the
     // app in focus; the face's picker puts itself away).
     bool crown = fig_has(FIG_HW_KNOB);
     if (s->top_press && !(crown && s->app)) { const fig_screen_t *was = s; if (was->top_press()) return; }
     const fig_app_t *app = s->app;
     if (app && app->on_top_press && !crown) { const void *b = fig__blame_push(app); bool t = app->on_top_press(); fig__blame_pop(b); if (t) return; }
-    if (is_home(s)) { show_launcher(); return; }                                // the face, notifications, tiles
-    if (s == &FIG_SCREEN_LAUNCHER) { show_face(); return; }
+    if (is_home(s)) { show_hub(); return; }                                // the face, notifications, tiles
+    if (s == &FIG_SCREEN_HUB) { show_face(); return; }
     show_face();                                                                 // an app's screen, a system setting
 }
 
@@ -370,11 +360,8 @@ static void screen_timer(double tn, bool input)
     if (locked) return;
     if (input) { idleFrom = lastInput = tn; capSaid = false; }
     int after = fig_screen_off_after();
-    extern int link_pair_state_i(void);
     extern bool fig__wifi_keep_on(void);
-    bool exempt = after <= 0 || fig_tour_on() || fig_mic_live() || audio_recording() || audio_speaking()   // (speaking: a spoken reply playing)
-                  || link_pair_state_i() >= 1       // a pairing window open (a code to compare, a choice): locking would cancel it
-                  || fig__wifi_keep_on();           // the hotspot's screen (its password on it; sys/wifi_ui.c)
+    bool exempt = after <= 0 || fig_tour_on() || fig__wifi_keep_on() || fig__hub_keep_on();   // a password half typed or a network being joined; devices joining
     const fig_app_t *fg = fig_app_foreground();
     bool keep = false;
     for (int i = 0; i < napps && fg; i++) if (apps[i] == fg && keepOn[i]) keep = true;
@@ -443,7 +430,7 @@ static void buttons(double tn)
         return;
     }
     if (fig_safe_mode()) {
-        // no launcher, face or apps. A press turns the screen on; the top button puts a dialog away; the bottom
+        // no face, no devices. A press turns the screen on; the top button puts a dialog away; the bottom
         // button's press too, and its hold is the power menu, as everywhere (Leave safe mode, Restart, Turn off)
         bool t = board_top(), b = board_bottom();
         if (t && !top.was) { if (locked) wake(tn); else if (fig_dialog_any()) fig_dialogs_close_now(); }
@@ -489,7 +476,7 @@ static void buttons(double tn)
         fig_power_menu();
     }
     if (!on && bot.was && !bot.used && !bot.held) { bot.presses = 1; bot.up = tn; }   // one press: a second may still come
-    if (!on && bot.presses == 1 && tn - bot.up > DOUBLE_WINDOW) { bot.presses = 0; show_launcher(); }   // it didn't
+    if (!on && bot.presses == 1 && tn - bot.up > DOUBLE_WINDOW) { bot.presses = 0; show_hub(); }   // it didn't
     if (!on && bot.was) bot.used = false;
     bot.was = on;
 }
@@ -640,8 +627,7 @@ static void draw_all(void)
     }
     if (fig_notify_showing()) fig_notify_draw();
     if (fig_tour_on()) fig_tour_draw();
-    fig__mic_draw();                             // the live-mic indicator, over everything (fig_perm.h)
-    nav_prof_add("over", tc);                    // (the slow-frame log: menus, dialogs, TimeText, the card, the mic)
+    nav_prof_add("over", tc);                    // (the slow-frame log: menus, dialogs, TimeText, the card)
 }
 
 static bool skippedLast;              // the last frame drew nothing (the pacing waits one refresh, not k)
@@ -672,7 +658,7 @@ static bool moving_part_now(int box[4])
         return box[0] < box[2] && box[1] < box[3];
     }
     if (!fig__nav_moving_box(box)) return false;
-    if (fig_notify_showing() || fig_tour_on() || fig_menu_up() || fig__menu_parent_alpha() < 1) return false;   // (the mic's indicator is still: it doesn't stop it)
+    if (fig_notify_showing() || fig_tour_on() || fig_menu_up() || fig__menu_parent_alpha() < 1) return false;
     fig_xf_t pf; float pa, pt;
     fig_dialog_parent(&pf, &pa, &pt);
     if (pf.k != 1 || pf.tx != 0 || pf.ty != 0 || pa < 1 || pt < 1) return false;
@@ -742,10 +728,8 @@ static void frame(float dt, double tn)
     fig__http_frame();                             // finished HTTPS requests: their callbacks, here on the frame loop (http.h)
     { extern void fig__files_frame(void), fig__files_console(void); fig__files_console(); fig__files_frame(); }   // the memory card's answers (fig_files.h)
     fig__radio_frame();                            // the 802.15.4 scan's news (fig_radio.h)
-    fig__link_frame();                             // figOS Link: its events, the apps' callbacks, which sessions to hold (fig_link.h)
-    { extern void fig__wifi_frame(void); fig__wifi_frame(); }   // Wi-Fi: a joined network saved, the hotspot (sys/wifi_ui.c)
-    fig__wasm_frame();                             // installs and removals asked for on the console (sys/wasm_apps.c)
-    fig__mic_frame();                              // the mic only for the app in front (fig_perm.h)
+    { extern void fig__wifi_frame(void); fig__wifi_frame(); }   // Wi-Fi: a joined network saved (sys/wifi_ui.c)
+    if (napps) fig__hub_frame();                   // the home: the devices' messages, their alarms (hub/hub.c; not in safe mode)
     phase = "apps";
     double fn = fig_now();
     bool poked = console_poked;                          // (a console command: every app once, also with the screen off)
@@ -883,7 +867,7 @@ static void frame(float dt, double tn)
 // overlap: frame n+1 is drawn while n is sent). k goes up after two frames in a row overrun, and down after ten in a
 // row would have fitted one period fewer (three since 2026-11-05); a single slow frame just starts on the next edge. Setting "fps" 30 caps it.
 // Motion after a rest (frames skipped as unchanged) starts again from k = 2: the rate a heavy motion before the rest
-// settled on (a screen transition's 3) is not this one's, and a short motion (a fling of the launcher's grid: 6–10
+// settled on (a screen transition's 3) is not this one's, and a short motion (a fling of the device list's grid: 6–10
 // frames) ends before ten fitting frames could bring it down (2026-10-17: 19.8 → 29.7 fps on a 24-entry grid fling).
 static int pace_k = 2, pace_over, pace_fit, pace_kmin = 1;
 static int pace_rest;                 // frames skipped in a row
@@ -927,20 +911,6 @@ static bool pace(double t_start)
 
 // ----- the screen off: the loop sleeps until something wakes it -----
 
-/// Link has work for the frame loop: a session up or being made, or durable messages waiting (it dials for them).
-/// (Used only while link.c doesn't say when it's due: fig__link_due.)
-static bool fig__link_busy(void)
-{
-    for (int k = 0; k < link_host_count(); k++) if (link_host_up(k) || link_host_connecting(k)) return true;
-    for (int i = 0; i < napps; i++) if (fig_link_outbox(apps[i], NULL, 0)) return true;
-    return false;
-}
-
-
-/// The link's next due time (fig_now seconds; INFINITY: none), when Link says (link.c sets it); without it, a second
-/// while a session is up or being made.
-double (*fig__link_due)(void);
-
 /// When the loop has to run next with the screen off (fig_now seconds; INFINITY: only on an event).
 static double next_due(double fn)
 {
@@ -952,8 +922,6 @@ static double next_due(double fn)
         fig_ongoing_progress(apps[i], &has);
         if (has && bgLast[i] + 1.0 < due) due = bgLast[i] + 1.0;
     }
-    if (fig__link_due) { double d = fig__link_due(); if (d < due) due = d; }
-    else if (fig__link_busy()) due = fmin(due, fn + 1.0);
     double log = pm_log_due() / 1e6 - t0;                      // the power log's minute (µs since boot → fig_now)
     if (log < due) due = log;
     if (fig_tour_on()) due = fmin(due, fn + 0.05);
@@ -961,7 +929,7 @@ static double next_due(double fn)
     return due;
 }
 
-/// Wait with the screen off: until a button or a touch (GPIO wake sources), an event for the loop (pm_kick: Link, the
+/// Wait with the screen off: until a button or a touch (GPIO wake sources), an event for the loop (pm_kick: the devices, the
 /// HTTPS client, the console) or the next thing due. While something is held (a finger, a button) it polls every 30 ms.
 static void sleep_locked(void)
 {
@@ -1024,7 +992,7 @@ void fig_run(void)
     // watched from here (3 s): the boot's stages, then every app's on_start, then the frame loop. A hang anywhere is a
     // task-watchdog reset, blamed on the app whose callback it was in (recovery.h)
     esp_task_wdt_add(NULL);
-    logring_init();                                  // every log line, redacted, in a ring (`logs`, Link's sys/logs)
+    logring_init();                                  // every log line, redacted, in a ring (`logs`)
     console_start();
     phase = "boot: recovery";
     recovery_early();                                // why it restarted, the fault streak, quarantine, safe mode (recovery.h)
@@ -1101,10 +1069,6 @@ void fig_run(void)
         fig__store();                                // the apps' store opened now, before the apps run
         BOOT_RAM("the store");
         esp_task_wdt_reset();
-        phase = "boot: Link";
-        fig__link_init();                            // before the apps' on_start: they register for Link there
-        BOOT_RAM("Link");
-        esp_task_wdt_reset();
         // apps that need a part this board hasn't (fig_app_t.needs: Level and Tilt Maze need the motion sensor) are
         // left out here, before anything of theirs runs
         for (int i = 0; i < napps;) {
@@ -1113,9 +1077,6 @@ void fig_run(void)
             for (int k = i; k + 1 < napps; k++) { apps[k] = apps[k + 1]; wakeAt[k] = wakeAt[k + 1]; }
             napps--;
         }
-        phase = "boot: installed apps";
-        fig__wasm_boot();                            // the installed apps join the list (sys/wasm_apps.c)
-        esp_task_wdt_reset();
         phase = "boot: the apps' on_start";
         extern void recovery_crash_hook(const fig_app_t *app, bool in_start);
         for (int i = 0; i < napps; i++) {            // each watched on its own: 3 s, blamed on it
@@ -1178,13 +1139,6 @@ void fig_run(void)
         frames++;
         if (console_want_shot && locked) wake(now());     // a screenshot turns the screen on (it can't come from a dark panel)
         if (console_want_shot) { console_want_shot = false; gfx_want_snap = true; }
-#if FIG_NO_PSRAM
-        {   // the flash the last recording took, cleaned for the next one while nothing moves (an erase stops everything 45 ms)
-            extern void voice_flash_idle(void);
-            static double cleanAt;
-            if (skippedLast && t > cleanAt) { cleanAt = t + 0.15; voice_flash_idle(); }
-        }
-#endif
         gfx_dump();                                  // sends the copy taken at the last gfx_end, if one was asked for
         if (console_want_rows[1] > 0) { gfx_dump_rows(console_want_rows[0], console_want_rows[1]); console_want_rows[1] = 0; }
         if (console_want_tone) { console_want_tone = false; audio_tone(); }

@@ -28,11 +28,7 @@
 #include "fig_sheet.h"
 #include "fig_menu.h"
 #include "fig_top_bar.h"
-#include "fig_textview.h"
-#include "fig_text_edit.h"
-#include "fig_talkbar.h"
 #include "fig_face.h"
-#include "fig_perm.h"
 #include "fig_store.h"
 #include "fig_settings.h"
 #include "fig_imu.h"
@@ -41,8 +37,6 @@
 #include "fig_radio.h"
 #include "fig_things.h"
 #include "fig_place.h"
-#include "fig_link.h"
-#include "fig_link_status.h"
 #include "fig_console.h"
 #include "fig_hw.h"
 
@@ -59,7 +53,7 @@ struct fig_tile;
 typedef struct fig_app {
     const char *id, *name;
     int icon;                                      // an OS icon (FIG_ICON_*), or −1 and draw_icon
-    /// Its own icon, centred on (cx, cy) in a size px circle (the app list, notifications).
+    /// Its own icon, centred on (cx, cy) in a size px circle (notifications, tiles).
     void (*draw_icon)(const fig_xf_t *f, float a, float cx, float cy, float size);
     uint32_t seed;                                 // its accent: its screens' colour scheme
     uint32_t (*seed_now)(void);                    // or a seed that changes (NULL: seed)
@@ -68,7 +62,7 @@ typedef struct fig_app {
     /// sleeps: on_frame runs only for an app with an ongoing activity (once a second) and at the time it asked for with
     /// fig_wake_at (a timer's end, an alarm's next ring); dt is then at most 0.1 s: read fig_now() for the time.
     void (*on_frame)(float dt);
-    void (*on_open)(void);                         // opened from the app list or the face: push its first screen
+    void (*on_open)(void);                         // opened from a notification, its tile or the side button: push its first screen
     /// The top button held 360 ms (FIG_HOLD_DOWN) and let go (FIG_HOLD_UP) while one of its screens is on top (and that
     /// screen's top_hold didn't take it): true when it takes it. (The bottom button is the system's.)
     bool (*on_hold)(int event);
@@ -77,7 +71,7 @@ typedef struct fig_app {
     bool (*on_top_press)(void);
     /// The screen locked (the bottom button's second press): stop what shouldn't go on unseen (Notes stops a recording).
     void (*on_lock)(void);
-    /// The launcher's state on its icon: a count badge (0: none; e.g. unread items) and a progress ring
+    /// The device list's state on its icon: a count badge (0: none; e.g. unread items) and a progress ring
     /// (0…1 of something running; < 0: none). NULL: none.
     int (*badge)(void);
     float (*progress)(void);
@@ -88,10 +82,10 @@ typedef struct fig_app {
     /// Its hero: a live element of its own on the Companion face (face.h). NULL: none.
     const fig_face_hero_t *hero;
     /// The screen it shows as the watch face, when the user makes it the face (Settings › Apps, the face picker, or
-    /// its own setting through fig_face_app_request): home, the top button and the launcher's back go there. NULL: it
+    /// its own setting through fig_face_app_request): home, the top button and the device list's back go there. NULL: it
     /// can't be the face.
     const struct fig_screen *face_screen;
-    /// Its icon as rendered artwork (ui/app_icon.h: tools/gen-app-icons.py makes it from an SVG): the launcher, the
+    /// Its icon as rendered artwork (ui/app_icon.h: tools/gen-app-icons.py makes it from an SVG): the device list, the
     /// notifications, its tile, Settings and the ongoing chip draw it. NULL: draw_icon, else .icon on a disc.
     const fig_app_icon_t *icon_image;
     /// Quick settings come down over its screens (a swipe down from the top band) only when this is true and the screen
@@ -101,7 +95,7 @@ typedef struct fig_app {
     /// Bytes its data may take in the store (fig_store.h); 0: FIG_STORE_QUOTA_DEFAULT (256 KB).
     uint32_t store_quota;
     /// The parts it can't work without (FIG_HW_* or'ed, fig_hw.h; Android's required features): on a board without
-    /// them the OS leaves it out (no launcher entry, tile, complication or face; its on_start doesn't run). 0: none.
+    /// them the OS leaves it out (no tile, complication or face; its on_start doesn't run). 0: none.
     uint32_t needs;
 } fig_app_t;
 
@@ -125,7 +119,7 @@ typedef struct fig_tile {
 
 #define FIG_APP_ID_MAX 23
 /// Adds an app, from main before fig_run. FIG_OK, or an error, also logged and shown on the screen at boot: FIG_ERR_ARG
-/// (no id, a bad id, no name), FIG_ERR_EXISTS (its id is taken), FIG_ERR_FULL (32 apps at most, built-in and installed).
+/// (no id, a bad id, no name), FIG_ERR_EXISTS (its id is taken), FIG_ERR_FULL (4 at most).
 fig_err_t fig_app_register(const fig_app_t *app);
 int fig_app_count(void);
 const fig_app_t *fig_app_at(int i);
@@ -175,6 +169,6 @@ void fig_screen_keep_on(const struct fig_app *app, bool on);
 /// The power menu (the bottom button's hold): Change face, Restart, Turn off, Cancel.
 void fig_power_menu(void);
 /// The OS's own screens, for apps that link to them.
-extern const fig_screen_t FIG_SCREEN_QS, FIG_SCREEN_SETTINGS, FIG_SCREEN_LAUNCHER;
-/// The OS's own Settings artwork (the launcher's Settings entry).
+extern const fig_screen_t FIG_SCREEN_QS, FIG_SCREEN_SETTINGS, FIG_SCREEN_HUB;
+/// The OS's own Settings artwork (the device list's Settings entry).
 extern const fig_app_icon_t FIG_SETTINGS_ICON;

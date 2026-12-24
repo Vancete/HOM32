@@ -19,7 +19,8 @@
 
 typedef enum {
     FIG_THING_PLUG, FIG_THING_LIGHT, FIG_THING_BLINDS, FIG_THING_THERMOSTAT,          // what acts
-    FIG_THING_CLIMATE, FIG_THING_DOOR, FIG_THING_MOTION, FIG_THING_LEAK,              // what only says
+    FIG_THING_CLIMATE, FIG_THING_DOOR, FIG_THING_MOTION, FIG_THING_LEAK, FIG_THING_SMOKE,   // what only says
+    FIG_THING_OTHER,                     // in the network, and nothing of it to show (a remote, a repeater)
 } fig_thing_kind_t;
 
 /// What a thing has: the bits of .has and .can, and the `what` of a change.
@@ -31,7 +32,7 @@ enum {
     FIG_THING_TARGET = 1 << 4,           // the temperature a thermostat aims for, °C
     FIG_THING_TEMPERATURE = 1 << 5,      // °C
     FIG_THING_HUMIDITY = 1 << 6,         // %
-    FIG_THING_ACTIVE = 1 << 7,           // a door open, motion now, water where it shouldn't be
+    FIG_THING_ACTIVE = 1 << 7,           // a door open, motion now, water where it shouldn't be, smoke
     FIG_THING_POWER = 1 << 8,            // W
     FIG_THING_BATTERY = 1 << 9,          // %
 };
@@ -41,13 +42,16 @@ typedef struct {
     char name[32];
     char room[20];                       // "" : none yet
     uint8_t kind;                        // fig_thing_kind_t
-    uint16_t has, can;                   // what it reports; what can be asked of it
+    uint16_t has, can;                   // what it has said so far; what can be asked of it
     bool reachable;
     bool on, active;
     float level, warmth, position, target, temperature, humidity, power, battery;
     const struct fig_things_driver *driver;     // (the list's own)
     double seen;                         // fig_now() of its last report (the list's own)
 } fig_thing_t;
+
+/// What a driver knows of a thing beyond its values.
+typedef struct { char maker[26], model[34]; int signal; bool battery; } fig_thing_about_t;   // signal: 0…255, -1 not known; battery: it runs on one
 
 typedef struct fig_things_driver {
     const char *id, *name;
@@ -57,6 +61,7 @@ typedef struct fig_things_driver {
     fig_err_t (*join)(int seconds);
     /// Forget a thing (it leaves the network). NULL: it can't.
     fig_err_t (*forget)(const char *id);
+    bool (*about)(const char *id, fig_thing_about_t *out);
 } fig_things_driver_t;
 
 int fig_things_count(void);
@@ -70,6 +75,10 @@ uint32_t fig_things_version(void);
 fig_err_t fig_thing_set(const char *id, int what, float v);
 /// The user's name and room for it, kept through restarts and over what its driver calls it. NULL: as it was.
 void fig_thing_name(const char *id, const char *name, const char *room);
+/// Out of the home, with its name and room; its driver tells it to leave.
+fig_err_t fig_thing_forget(const char *id);
+/// What its driver knows of it: false when it says nothing.
+bool fig_thing_about(const char *id, fig_thing_about_t *out);
 /// Some driver can let things join; and ask them all to.
 bool fig_things_can_join(void);
 fig_err_t fig_things_join(int seconds);
@@ -78,6 +87,8 @@ void fig_things_driver(const fig_things_driver_t *d);
 void fig_thing_report(const fig_things_driver_t *d, const fig_thing_t *t);
 void fig_thing_gone(const char *id);
 
+/// What a thing of that kind is called before it has a name ("Light").
+const char *fig_thing_kind_name(int kind);
 /// Its state in a few words ("On, 60 %", "21.4 °C, 48 %", "Open"), and its icon.
 void fig_thing_words(const fig_thing_t *t, char *out, int n);
 int fig_thing_icon(const fig_thing_t *t);

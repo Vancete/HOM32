@@ -1,8 +1,8 @@
-// The OS's test fixture (make test in figOS itself): the firmware with only a fixture stopwatch (fixture_stopwatch.c,
-// the old one-screen Stopwatch app kept for the OS's tests) and Timer registered, so the OS's scenarios and goldens (the launcher's grid, the tiles' pages, Settings ›
-// Apps) don't move each time an app is added to main/main.c. Every app has its own scenarios and goldens (figos check).
+// The firmware make test runs: the hub, as main/main.c registers it, and a fixture stopwatch (fixture_stopwatch.c) the
+// scenarios try with what any app can do: a screen of its own, a tile, complications, an ongoing activity. The toolkit's
+// fixture screens (pills, circular) are pushed by it too.
 #include "fig_os.h"
-#include "timer.h"
+#include "fig_hub.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_log.h"
@@ -34,8 +34,8 @@ static void mistake_cmd(const char *a, const char *b)
 
 void app_main(void)
 {
+    fig_app_register(&HUB_APP);
     fig_app_register(&STOPWATCH_APP);
-    fig_app_register(&TIMER_APP);
     fig_console_add("pills", pills_cmd);
     fig_console_add("circular", circular_cmd);
     fig_console_add("mistake", mistake_cmd);

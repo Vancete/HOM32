@@ -7,6 +7,8 @@
 struct fig_app;
 
 void fig_notify_step(float dt);
+/// Into the notifications' list with no card and no sound: for what a dialog of its own says now.
+void fig__note_keep(const fig_app_t *app, const char *title, const char *text, void (*on_tap)(void *data), const void *data, int n);
 void fig_notify_draw(void);
 /// The touch: true when the card took it.
 bool fig_notify_touch(bool on, float x, float y);

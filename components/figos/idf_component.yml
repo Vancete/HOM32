@@ -19,3 +19,8 @@ dependencies:
     version: "~1.5"
     rules:
       - if: "target in [esp32c6]"
+  # its Zigbee stack (hub/zb_port.c): a library in binary form, Espressif's licence
+  espressif/esp-zigbee-lib:
+    version: "~2.1.1"
+    rules:
+      - if: "target in [esp32c6]"

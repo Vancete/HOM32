@@ -6,7 +6,7 @@
 //   −W/2 at 0.8 and 50 % alpha. The bottom button runs it as a 300 ms linear tween; a swipe from the left edge (30 dp)
 //   follows the finger and lets go with spring(1500, 1), committing past 50 % or on a fling over 1600 px/s.
 // - Sheets come down from the top (quick settings: the screen under dims to 50 %); risers come up from the bottom (the
-//   app list: the screen under shrinks to 0.92 and dims). Both follow the finger when pulled.
+//   device list: the screen under shrinks to 0.92 and dims). Both follow the finger when pulled.
 //
 // Immediate mode: nav_frame steps the motion and draws every visible screen through a transform each frame.
 #pragma once
@@ -48,10 +48,10 @@ typedef struct fig_screen {
     /// Or every sample itself (a screen that holds to talk, slides, …); it hands gestures to nav with fig_nav_grab().
     void (*raw)(bool on, float x, float y, double t);
     /// The top button pressed while this screen is on top (nothing covering it): true when it takes it. Not taken (and
-    /// no app on_top_press takes it): an app's screen → the watch face; the face → the launcher; the launcher → the face.
+    /// no app on_top_press takes it): an app's screen → the watch face; the face → the device list; the device list → the face.
     bool (*top_press)(void);
     /// The top button held 360 ms (FIG_HOLD_DOWN) and let go (FIG_HOLD_UP) while it's on top: true when it takes it.
-    /// Not taken: nothing happens. (Never offered on the face, the launcher, quick settings or the power menu.)
+    /// Not taken: nothing happens. (Never offered on the face, the device list, quick settings or the power menu.)
     bool (*top_hold)(int event);
     void *ctx;                                     // the screen's own (a scaffold's rows); fig_nav_current() finds it
     /// The screen's bottom action: the OS draws it as an EdgeButton (Small, 112 px) at the bottom edge, through the
@@ -60,6 +60,8 @@ typedef struct fig_screen {
     const char *(*edge_action)(int *icon, bool *tonal);
     /// The bottom action tapped (the OS has made the click).
     void (*edge_tap)(void);
+    /// Its bottom action lower (FIG_EDGE_COMPACT_H), for a screen that needs the room above it (the keyboard).
+    bool compact_edge;
     /// How left-to-right swipes are read (FIG_SWIPE_*). 0 (FIG_SWIPE_BACK): back from anywhere. FIG_SWIPE_CONTENT:
     /// they are the screen's (its drag, or raw), but a swipe that starts in the left edge band (32 px in from the round
     /// edge) is still back.
@@ -99,6 +101,8 @@ typedef struct fig_screen {
 enum { FIG_SWIPE_BACK = 0, FIG_SWIPE_CONTENT = 1 };
 /// The bottom action's height (EdgeButton Small).
 #define FIG_EDGE_ACTION_H 112.0f
+/// And with .compact_edge.
+#define FIG_EDGE_COMPACT_H 92.0f
 
 /// The screen whose callback is running (enter, step, draw, press, tap, drag, raw, top_press, top_hold), else the top
 /// one: lets one set of callbacks serve several screens (scaffolds), each with its own ctx.
@@ -110,7 +114,7 @@ const fig_screen_t *fig_nav_current(void);
 /// come before the OS has decided): true when the OS took it.
 bool fig_nav_gesture(float x0, float y0, float dx, float dy);
 void fig_nav_push(const fig_screen_t *s, fig_enter_t how);
-/// The next push (an app's on_open, from the launcher) grows out of a circle at (cx, cy) radius r instead of sliding in,
+/// The next push (an app's on_open, from the device list) grows out of a circle at (cx, cy) radius r instead of sliding in,
 /// and goes back into it (the swipe follows the finger toward it). Cleared by that push or fig_nav_open_from(0, 0, 0).
 void fig_nav_open_from(float cx, float cy, float r);
 /// Back: the top screen goes the way it came (a 300 ms tween for a pushed one).
@@ -118,10 +122,10 @@ void fig_nav_back(void);
 /// The watch face (show_face): everything above the root goes, with the home motion (the top screen shrinks and dims,
 /// the root zooms in from 1.08); a transition running is ended where it was going first.
 void fig_nav_home(void);
-/// The app launcher (show_launcher), a shell switch: the stack becomes the face with the launcher over it (back from
-/// the launcher goes to the face, never to an app that was left), with the same zoom; from the face, the launcher
+/// The device list (show_hub), a shell switch: the stack becomes the face with the device list over it (back from
+/// the device list goes to the face, never to an app that was left), with the same zoom; from the face, the device list
 /// rises as from a swipe up; already showing: nothing.
-void fig_nav_launcher(void);
+void fig_nav_hub(void);
 /// The stack becomes root + s at once, no motion (s NULL: the root alone).
 void fig_nav_jump(const fig_screen_t *s);
 /// A running transition ends now, where it was going (before acting on a button press mid-motion).
@@ -146,14 +150,14 @@ void fig_nav_grab(fig_grab_t k, const fig_screen_t *target, float x0, float y0);
 bool fig_nav_raw_cancel(void);
 /// The finger is forgotten (the screen locked; a dialog, the notification card or the tour took the finger): the
 /// screen it went down on gets its release without a tap (raw: fig_nav_raw_cancel()), and a gesture the OS was following
-/// goes back where it started: a cancel never commits. fig_nav_home / fig_nav_launcher / fig_nav_jump do it themselves.
+/// goes back where it started: a cancel never commits. fig_nav_home / fig_nav_hub / fig_nav_jump do it themselves.
 void fig_nav_touch_cancel(void);
 /// ScrollAway (Wear's Modifier.scrollAway, M3 ScrollAway.kt): TimeText follows the first item of the screen's scrolling
 /// content. offset: how far that item has moved up from where it rests, px (NaN: it is off the screen). Over the first
 /// 72 px (36 dp) TimeText scales 1 → 0.5 from the top centre, fades with it and rises 48 px; past that, or when the item
 /// is gone, it hides at once; scrolled back within 72 px it fades in again (250 ms, EasingStandard). Call it from the
 /// screen's step (each frame, or when the offset changes; it is kept per screen). fig_list_step reports its list's
-/// first item, and the launcher's grid its first row, so list screens get it with no code; a screen with other
+/// first item, and the device list's grid its first row, so list screens get it with no code; a screen with other
 /// scrolling content reports its own (after fig_list_step: the last report wins). Screens that never report keep it.
 void fig_nav_scroll_away(float offset);
 /// The theme of the screen being drawn now (inside a draw callback).

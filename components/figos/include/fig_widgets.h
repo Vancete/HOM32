@@ -116,7 +116,7 @@ typedef struct { int icon; float icon_size, label_w, w, window; bool fits; } fig
 float fig_edge_content_width(float h);
 /// What fig_edge_button shows for that icon and label: icon −1 when it's dropped; fits false when the label is too long.
 void fig_edge_layout(float h, int icon, const char *label, fig_edge_content_t *out);
-/// The same EdgeButton with its label above its icon (the launcher's "List view" / "Grid view"), filled in
+/// The same EdgeButton with its label above its icon (the device list's "List view" / "Grid view"), filled in
 /// primary (or tonal). h shrinks it as it's revealed (0…140 for Medium); the content fades in over h 60…120.
 void fig_edge_button_stacked(const fig_xf_t *f, float a, float h, int icon, const char *label, bool tonal, bool pressed);
 #define FIG_EDGE_M 140.0f                       // EdgeButton Medium (70 dp)

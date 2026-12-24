@@ -455,7 +455,7 @@ static void slot_refresh(void)
 void fig__menu_step(float dt)
 {
     if (!D.live) return;
-    if (fig_nav_top() != D.over) { fig_menu_close_now(); return; }       // home, the launcher, a jump: it goes with its screen
+    if (fig_nav_top() != D.over) { fig_menu_close_now(); return; }       // home, the device list, a jump: it goes with its screen
     if (D.m && D.m->version && D.m->version() != ver) { sheet_build(true); fig_spring_to(&D.hb, D.yb); }
     slot_refresh();
     if (D.foldIn > 0 && (D.foldIn -= dt) <= 0) fig_menu_close();      // a picked radio has shown its check

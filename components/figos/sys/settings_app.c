@@ -4,7 +4,6 @@
 #include "fig_hw.h"
 #include "board.h"
 #include "fig_version.h"
-#include "fig_perm_int.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +16,8 @@
 #include "fig_home.h"
 #include "figos.h"
 #include "widgets.h"
+#include "../hub/hub.h"
+#include "../hub/zigbee.h"
 
 #define C 233.0f
 #define PI_F FIG_PI
@@ -86,7 +87,7 @@ static void pill_row_at(const fig_xf_t *f, float a)
 
 // ----- a list of buttons (Settings, Wi-Fi) -----
 
-#define MAXROWS 34                       // (Settings › Apps: its header and every app, 32 built-in and installed)
+#define MAXROWS 16
 typedef struct { fig_list_t L; fig_button_t b[MAXROWS]; char sub[MAXROWS][48]; const char *head; int kind[MAXROWS]; } rows_t;
 
 static void rows_item(fig_list_t *L, int i, const fig_xf_t *f, float a, float w, float h, float r, bool pressed)
@@ -118,12 +119,18 @@ static void rows_layout(rows_t *R, int n)
 
 static rows_t *Sp;                        // PSRAM
 #define S (*Sp)
-extern const fig_screen_t FIG_SCREEN_WIFI, FIG_SCREEN_VOLUME, FIG_SCREEN_BRIGHTNESS, FIG_SCREEN_BATTERY, FIG_SCREEN_ABOUT, FIG_SCREEN_APPS,
-                          FIG_SCREEN_LINK, FIG_SCREEN_DISPLAY;
+extern const fig_screen_t FIG_SCREEN_WIFI, FIG_SCREEN_VOLUME, FIG_SCREEN_BRIGHTNESS, FIG_SCREEN_BATTERY, FIG_SCREEN_ABOUT, FIG_SCREEN_DISPLAY;
 static void off_after_name(char *out, size_t n, int sec) { if (sec >= 60) snprintf(out, n, "%d min", (sec / 60) % 100); else snprintf(out, n, "%d s", sec % 100); }
-extern int link_host_count(void);
 
-// The rows this board shows (fig_hw.h): Volume is Lights on a board with LEDs and no speaker; Battery only with one.
+/// This device's name, on the screen and to a computer that sets its Wi-Fi up over USB (core/improv.c): the setting "name".
+const char *fig__device_name(void)
+{
+    static char name[33];
+    if (!settings_get("name", name, sizeof name) || !name[0]) strcpy(name, "figOS");
+    return name;
+}
+
+// The rows this board shows (fig_hw.h): Zigbee only with its radio; Volume is Lights on a board with LEDs and no speaker; Battery only with one.
 // sRow[k] is the row shown k-th (1…), sN how many with the header.
 static int sRow[14], sN;
 static bool lightsRow(void) { return !fig_has(FIG_HW_SPEAKER) && fig_has(FIG_HW_LEDS); }
@@ -131,6 +138,7 @@ static void settings_rows(void)
 {
     sN = 1;
     for (int i = 1; i < 11; i++) {
+        if (i == 9 || (i == 2 && !fig_has(FIG_HW_RADIO))) continue;
         if (i == 3 && !fig_has(FIG_HW_SPEAKER) && !fig_has(FIG_HW_LEDS)) continue;
         if (i == 5 && !fig_has(FIG_HW_BATTERY)) continue;
         sRow[sN++] = i;
@@ -146,6 +154,13 @@ static const char *const LIGHTS_NAME[4] = { "Off", "Low", "Medium", "High" };
 extern int fig__leds_strength(void);
 extern void fig__leds_strength_set(int s);
 
+static void zigbee_line(char *out, size_t n)
+{
+    const zb_net_t *z = zb_net();
+    if (z->state == ZB_ON) snprintf(out, n, z->devices == 1 ? "1 device" : "%d devices", z->devices);
+    else snprintf(out, n, "%s", z->state == ZB_FAILED ? "Not running" : z->state == ZB_OFF || z->state == ZB_NONE ? "No network yet" : "Starting");
+}
+
 static void settings_fill(void)
 {
     char ssid[40] = "";
@@ -154,26 +169,22 @@ static void settings_fill(void)
     memset(S.kind, 0, sizeof S.kind);
     S.head = "Settings";
     snprintf(S.sub[1], sizeof S.sub[1], "%s", net_up() ? (ssid[0] ? ssid : "Connected") : "Not connected");
-    int nh = link_host_count();
-    if (nh) snprintf(S.sub[2], sizeof S.sub[2], nh == 1 ? "1 app on a computer" : "%d apps on computers", nh);
-    else snprintf(S.sub[2], sizeof S.sub[2], "None paired");
+    zigbee_line(S.sub[2], sizeof S.sub[2]);
     snprintf(S.sub[3], sizeof S.sub[3], volume ? "%d of 10" : "Muted", volume);
     char off[12];
     off_after_name(off, sizeof off, fig_screen_off_after());
     if (fig_screen_off_after() > 0) snprintf(S.sub[4], sizeof S.sub[4], "%d of 8 · off after %s", brightness, off);
     else snprintf(S.sub[4], sizeof S.sub[4], "%d of 8", brightness);
     snprintf(S.sub[5], sizeof S.sub[5], "%d%%", bat < 0 ? 0 : bat);
-    const struct { int icon; const char *label; } rows[] = { { 0 }, { FIG_ICON_WIFI, "Wi-Fi" }, { FIG_ICON_DEVICES, "Connected devices" },
+    const struct { int icon; const char *label; } rows[] = { { 0 }, { FIG_ICON_WIFI, "Wi-Fi" }, { FIG_ICON_HUB, "Zigbee" },
         { FIG_ICON_VOLUME, "Volume" }, { FIG_ICON_LIGHT_MODE, "Display" }, { FIG_ICON_BATTERY, "Battery" }, { FIG_ICON_PLAY, "Gestures" },
-        { FIG_ICON_INFO, "About" }, { FIG_ICON_WATCH, "Face" }, { FIG_ICON_APPS, "Apps" }, { FIG_ICON_SETTINGS, "System" },
+        { FIG_ICON_INFO, "About" }, { FIG_ICON_WATCH, "Face" }, { 0 }, { FIG_ICON_SETTINGS, "System" },
         { FIG_ICON_SCHEDULE, "Date & time" }, { FIG_ICON_BOLT, "Side button" }, { FIG_ICON_SD_CARD, "Memory card" } };
     if (fig_has(FIG_HW_SIDE_BUTTON)) snprintf(S.sub[12], sizeof S.sub[12], "Opens %s", side_name());
     if (fig_has(FIG_HW_CARD)) card_line(S.sub[13], sizeof S.sub[13]);
     { extern void fig__datetime_row_line(char *out, size_t n); fig__datetime_row_line(S.sub[11], sizeof S.sub[11]); }
     snprintf(S.sub[6], sizeof S.sub[6], "Take the tour");
     snprintf(S.sub[8], sizeof S.sub[8], "%s", fig__face_name());            // Face: the current one (an app's name too)
-    const fig_app_t *fa = fig_face_app();
-    if (fa) snprintf(S.sub[9], sizeof S.sub[9], "%s is the face", fa->name);
     snprintf(S.sub[10], sizeof S.sub[10], "Safe mode, reset");
     if (lightsRow()) snprintf(S.sub[3], sizeof S.sub[3], "%s", LIGHTS_NAME[fig__leds_strength()]);
     settings_rows();
@@ -181,7 +192,7 @@ static void settings_fill(void)
         int i = sRow[k];
         bool lights = i == 3 && lightsRow();
         S.b[k] = (fig_button_t){ .icon = lights ? FIG_ICON_LIGHTBULB : rows[i].icon, .label = lights ? "Lights" : rows[i].label,
-                                 .sub = i < 7 || i == 8 || (i == 9 && fa) || i >= 10 ? S.sub[i] : NULL, .trailing = FIG_TRAIL_NONE };
+                                 .sub = i != 7 ? S.sub[i] : NULL, .trailing = FIG_TRAIL_NONE };
     }
 }
 static void settings_enter(void)
@@ -198,7 +209,7 @@ static void settings_tap(float x, float y)
     extern const fig_screen_t FIG_SCREEN_SYSTEM;
     extern const fig_screen_t FIG_SCREEN_LIGHTS;
     extern const fig_screen_t FIG_SCREEN_DATETIME, FIG_SCREEN_SIDE, FIG_SCREEN_CARD;
-    static const fig_screen_t *to[] = { NULL, &FIG_SCREEN_WIFI, &FIG_SCREEN_LINK, &FIG_SCREEN_VOLUME, &FIG_SCREEN_DISPLAY, &FIG_SCREEN_BATTERY, NULL, &FIG_SCREEN_ABOUT, NULL, &FIG_SCREEN_APPS, &FIG_SCREEN_SYSTEM, &FIG_SCREEN_DATETIME, &FIG_SCREEN_SIDE, &FIG_SCREEN_CARD };
+    static const fig_screen_t *to[] = { NULL, &FIG_SCREEN_WIFI, &FIG_SCREEN_ZIGBEE, &FIG_SCREEN_VOLUME, &FIG_SCREEN_DISPLAY, &FIG_SCREEN_BATTERY, NULL, &FIG_SCREEN_ABOUT, NULL, NULL, &FIG_SCREEN_SYSTEM, &FIG_SCREEN_DATETIME, &FIG_SCREEN_SIDE, &FIG_SCREEN_CARD };
     int k = fig_list_hit(&S.L, x, y);
     if (k < 1 || k >= sN) return;
     int i = sRow[k];
@@ -389,9 +400,8 @@ static const char *const AB[][2] = {
     { "Device", "" },
     { "Screen", "" },
     { "System", "" },
-    { "Apps", "" },
 };
-static char appsLine[16], screenLine[48];
+static char screenLine[48];
 /// Row i's value (the board's own: board.h)
 static const char *about_value(int i)
 {
@@ -400,7 +410,6 @@ static const char *about_value(int i)
     case 2: return board_name();
     case 3: return screenLine;
     case 4: return systemLine;
-    case 5: return appsLine;
     default: return "";
     }
 }
@@ -417,14 +426,12 @@ static void about_enter(void)
     if (!abp) abp = fig_list_alloc();
     if (!abp) return;
     snprintf(systemLine, sizeof systemLine, "figOS " FIG_OS_VERSION ", %s", fig_os_commit());
-    snprintf(appsLine, sizeof appsLine, "%d", fig_app_count());              // (the names: Settings › Apps)
-    extern const char *link_device_name(void);
-    snprintf(nameLine, sizeof nameLine, "%s", link_device_name());
+    snprintf(nameLine, sizeof nameLine, "%s", fig__device_name());
     snprintf(screenLine, sizeof screenLine, "%d \xC3\x97 %d px %s", FIG_W, FIG_H,
              board_caps() & BOARD_CAP_EMISSIVE ? "AMOLED, CO5300" : "IPS LCD, GC9A01");
-    ab.n = 6; ab.draw = about_item;
+    ab.n = 5; ab.draw = about_item;
     ab.h[0] = FIG_LIST_HEADER_H; ab.w[0] = FIG_LIST_HEADER_W; ab.r0[0] = 0;
-    for (int i = 1; i < 6; i++) {
+    for (int i = 1; i < 5; i++) {
         const fig_text_layer_t *t = fig_text_layer(&FIG_TYPE_BODY_LARGE, about_value(i), 358, 4, FIG_TEXT_LEFT);
         ab.h[i] = (int16_t)(24 + 36 + 4 + (t ? t->box_h : 36) + 24); ab.w[i] = FIG_ROW_W; ab.r0[i] = FIG_RADIUS_L;
     }
@@ -435,13 +442,6 @@ static void about_draw(const fig_xf_t *f, float a) { fig_list_draw(&ab, f, a); }
 static bool about_drag(int p, int axis, float dx, float dy, float v) { return fig_list_drag(&ab, p, axis, dy); }
 const fig_screen_t FIG_SCREEN_ABOUT = { .name = "about", .time = true, .enter = about_enter, .step = about_step, .draw = about_draw, .drag = about_drag };
 
-// ----- Apps: every app; an app's own page (Use as watch face, for an app that can be the face; Open) -----
-
-static rows_t *Ap;                        // the list (PSRAM)
-static const fig_app_t *appRow[MAXROWS];
-static const fig_app_t *appShown;          // the app page's
-extern const fig_screen_t FIG_SCREEN_APP;
-
 static void app_avatar(const fig_xf_t *f, float a, float cx, float cy, float size, void *ctx)
 {
     const fig_app_t *app = ctx;
@@ -451,83 +451,8 @@ static void app_avatar(const fig_xf_t *f, float a, float cx, float cy, float siz
     else { fig_circle(f, cx, cy, size / 2, th->onPrimaryContainer, a); fig_icon(f, app->icon, cx, cy, size * 0.55f, th->primaryContainer, a); }
     fig__set_theme(NULL);
 }
-static void apps_enter(void)
-{
-    if (!Ap) Ap = heap_caps_calloc(1, sizeof(rows_t), MALLOC_CAP_SPIRAM);
-    if (!Ap) return;
-    memset(Ap->kind, 0, sizeof Ap->kind);
-    Ap->head = "Apps";
-    int n = 1;
-    const fig_app_t *fa = fig_face_app();
-    for (int i = 0; i < fig_app_count() && n < MAXROWS; i++, n++) {
-        const fig_app_t *a = fig_app_at(i);
-        appRow[n] = a;
-        Ap->b[n] = (fig_button_t){ .icon = -1, .draw_avatar = app_avatar, .ctx = (void *)a, .label = a->name, .sub = a == fa ? "Face" : NULL };
-    }
-    rows_layout(Ap, n);
-}
-static void apps_step(float dt) { if (Ap) fig_list_step(&Ap->L, dt); }
-static void apps_draw(const fig_xf_t *f, float a) { if (Ap) fig_list_draw(&Ap->L, f, a); }
-static void apps_press(float x, float y, bool d) { if (Ap) fig_list_press(&Ap->L, x, y, d); }
-static void apps_tap(float x, float y)
-{
-    int i = Ap ? fig_list_hit(&Ap->L, x, y) : -1;
-    if (i < 1 || i >= Ap->L.n) return;
-    fig_sfx(FIG_SFX_CLICK);
-    appShown = appRow[i];
-    fig_nav_push(&FIG_SCREEN_APP, FIG_ENTER_PUSH);
-}
-static bool apps_drag(int p, int axis, float dx, float dy, float v) { return Ap ? fig_list_drag(&Ap->L, p, axis, dy) : false; }
-const fig_screen_t FIG_SCREEN_APPS = { .name = "apps", .time = true, .enter = apps_enter, .step = apps_step, .draw = apps_draw,
-                                       .press = apps_press, .tap = apps_tap, .drag = apps_drag };
 
-static rows_t *Pp;                        // an app's page
-static int rowFace = -1, rowOpen = -1, rowMic = -1;
-static void app_fill(void)
-{
-    const fig_app_t *a = appShown;
-    memset(Pp->kind, 0, sizeof Pp->kind);
-    Pp->head = a->name;
-    int n = 1;
-    rowFace = rowOpen = rowMic = -1;
-    if (a->face_screen) {
-        bool on = fig_face_app() == a;
-        rowFace = n;
-        Pp->b[n++] = (fig_button_t){ .icon = -1, .label = "Use as face", .sub = on ? "Home opens it" : NULL, .trailing = on ? FIG_TRAIL_SWITCH_ON : FIG_TRAIL_SWITCH_OFF };
-    }
-    fig_perm_t mic = fig_permission(a, FIG_PERM_MIC);
-    if (mic != FIG_PERM_ASK) {           // it asked: the answer, and the switch to change it
-        rowMic = n;
-        Pp->b[n++] = (fig_button_t){ .icon = FIG_ICON_MIC, .label = "Microphone", .sub = mic == FIG_PERM_ALLOWED ? "Allowed while you use it" : "Not allowed",
-                                     .trailing = mic == FIG_PERM_ALLOWED ? FIG_TRAIL_SWITCH_ON : FIG_TRAIL_SWITCH_OFF };
-    }
-    if (a->on_open) { rowOpen = n; Pp->b[n++] = (fig_button_t){ .icon = FIG_ICON_PLAY, .label = "Open" }; }
-    Pp->L.n = n;
-}
-static void app_enter(void)
-{
-    if (!Pp) Pp = heap_caps_calloc(1, sizeof(rows_t), MALLOC_CAP_SPIRAM);
-    if (!Pp || !appShown) return;
-    app_fill();
-    rows_layout(Pp, Pp->L.n);
-}
-static void app_step(float dt) { if (!Pp || !appShown) return; int n = Pp->L.n; app_fill(); if (Pp->L.n != n) rows_layout(Pp, Pp->L.n); fig_list_step(&Pp->L, dt); }
-static void app_draw(const fig_xf_t *f, float a) { if (Pp && appShown) fig_list_draw(&Pp->L, f, a); }
-static void app_press(float x, float y, bool d) { if (Pp) fig_list_press(&Pp->L, x, y, d); }
-static void app_tap(float x, float y)
-{
-    int i = Pp ? fig_list_hit(&Pp->L, x, y) : -1;
-    if (i < 1) return;
-    fig_sfx(FIG_SFX_CLICK);
-    if (i == rowFace) fig_face_app_set(appShown, fig_face_app() != appShown);   // the user's choice: no question asked
-    else if (i == rowMic) fig__perm_set(appShown, FIG_PERM_MIC, fig_permission(appShown, FIG_PERM_MIC) == FIG_PERM_ALLOWED ? FIG_PERM_DENIED : FIG_PERM_ALLOWED);
-    else if (i == rowOpen) { fig_nav_jump(NULL); if (fig_nav_root() != appShown->face_screen) appShown->on_open(); }
-}
-static bool app_drag(int p, int axis, float dx, float dy, float v) { return Pp ? fig_list_drag(&Pp->L, p, axis, dy) : false; }
-const fig_screen_t FIG_SCREEN_APP = { .name = "app settings", .time = true, .enter = app_enter, .step = app_step, .draw = app_draw,
-                                      .press = app_press, .tap = app_tap, .drag = app_drag };
-
-// ----- Side button (a board with a third one): the app it opens, or quick settings; radio rows -----
+// ----- Side button (a board with a third one): the devices, or quick settings; radio rows -----
 
 extern void fig__side_app_set(const char *id);
 static rows_t *Kp;
@@ -602,7 +527,7 @@ static void card_fill(void)
     Qp->b[2] = (fig_button_t){ .icon = FIG_ICON_REFRESH, .label = "Look again" };
     Qp->kind[3] = 2;
     Qp->b[3].label = c.state == FIG_CARD_UNREADABLE ? "figOS reads FAT32 cards. A computer can format this one, which erases it."
-                     : c.state == FIG_CARD_READY ? "Before you take it out, wait 20 seconds after an app used it." : "Put a microSD card in the slot. figOS reads FAT32.";
+                     : c.state == FIG_CARD_READY ? "Before you take it out, wait 20 seconds after it was last used." : "Put a microSD card in the slot. figOS reads FAT32.";
 }
 static void card_got(const fig_files_result_t *r, void *ctx) { (void)r; (void)ctx; cardAsk = 0; if (Qp) card_fill(); }
 static void card_ask(void)

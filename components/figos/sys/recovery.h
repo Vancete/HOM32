@@ -26,6 +26,7 @@
 struct fig_app;
 
 #define RECOVERY_ID 24                    // an app id, NUL-padded
+#define FIG_HUB_ID "home"                 // the hub's own app (hub/hub.c): crashes are blamed on it, but it is never quarantined
 #define RECOVERY_QMAX 8                   // apps in quarantine, at most
 #define RECOVERY_STREAK_SAFE 4            // faulty boots in a row that start safe mode
 #define RECOVERY_BLAME_QUARANTINE 2       // quarantine: the same app blamed this many boots in a row

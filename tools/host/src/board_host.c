@@ -204,43 +204,12 @@ void pm_sleep_stats(int64_t *us, uint32_t *n) { if (us) *us = 0; if (n) *n = 0; 
 void pm_log(char what, float a, float b) { (void)what; (void)a; (void)b; }
 int64_t pm_log_due(void) { return INT64_MAX; }
 esp_codec_dev_handle_t board_speaker(void) { return NULL; }
-esp_codec_dev_handle_t board_mic(void) { return NULL; }
+void pm_radio(bool on) { (void)on; }
 
 float host_level = -1;
-// ----- audio.h: recording gives back a made-up clip as long as it ran (a tone at the `voice` level); nothing plays -----
-static bool recording;
-static int16_t *clip;
-static double rec_t0;
-extern double fig_now(void);
+// ----- audio.h: nothing plays; what would is counted -----
 void audio_init(void) {}
 void audio_volume(int pct) { (void)pct; }
-void audio_rec_start(bool chime) { if (chime) host_sfx(FIG_SFX_START); recording = true; rec_t0 = fig_now(); }
-const int16_t *audio_rec_stop(size_t *n)
-{
-    *n = 0;
-    if (!recording) return clip;
-    recording = false;
-    size_t k = (size_t)((fig_now() - rec_t0) * 16000);
-    if (k > 16000 * 30) k = 16000 * 30;
-    if (!clip) clip = malloc(16000 * 30 * sizeof *clip);
-    if (!clip) return NULL;
-    // FIGOS_SIM_MIC_WAV=clip.wav (16 kHz mono 16-bit PCM): what the microphone hears instead, whatever the length held
-    const char *mw = getenv("FIGOS_SIM_MIC_WAV");
-    FILE *wf = mw && *mw ? fopen(mw, "rb") : NULL;
-    if (wf) {
-        fseek(wf, 44, SEEK_SET);
-        size_t got = fread(clip, sizeof *clip, 16000 * 30, wf);
-        fclose(wf);
-        *n = got;
-        return clip;
-    }
-    // words a quarter second long with near-silence between (voice activity hears speech); `voice 0`: the room alone
-    float amp = host_level > 0 ? host_level * 8000 : host_level == 0 ? 20 : 2000;
-    for (size_t i = 0; i < k; i++) clip[i] = (int16_t)(amp * ((i / 36) % 2 ? 1 : -1) * ((i / 4000) % 2 ? 1.0f : 0.05f));
-    *n = k;
-    return clip;
-}
-bool audio_recording(void) { return recording; }
 void audio_play(const int16_t *s, size_t n) { (void)s; (void)n; }
 void audio_play_end(void) {}
 float audio_level(void) { return host_level; }
@@ -255,8 +224,8 @@ void host_sfx(int kind)
     size_t l = strlen(host_sfx_log);
     if (l < sizeof host_sfx_log - 16) snprintf(host_sfx_log + l, sizeof host_sfx_log - l, "%s%s", l ? " " : "", kind >= 0 && kind < 7 ? n[kind] : "?");
 }
-void fig_sfx(fig_sfx_t kind) { extern void fig__leds_sfx(int k); fig__leds_sfx(kind); if (!recording) host_sfx(kind); }
-void fig_sfx_gain(fig_sfx_t kind, float gain) { (void)gain; extern void fig__leds_sfx(int k); fig__leds_sfx(kind); if (!recording) host_sfx(kind); }
+void fig_sfx(fig_sfx_t kind) { extern void fig__leds_sfx(int k); fig__leds_sfx(kind); host_sfx(kind); }
+void fig_sfx_gain(fig_sfx_t kind, float gain) { (void)gain; extern void fig__leds_sfx(int k); fig__leds_sfx(kind); host_sfx(kind); }
 
 // ----- settings.h, console.h -----
 // (net.h: src/net_host.c)
@@ -291,20 +260,9 @@ static void settings_put(const char *key, const char *value)
     if (f < 0) return;
     snprintf(kv[f].k, sizeof kv[f].k, "%s", key); snprintf(kv[f].v, sizeof kv[f].v, "%s", value ? value : "");
 }
-static char secFile[600];
-static void secret_load(void);
 void host_settings_load(const char *path)
 {
     host_settings_file = path;
-    // the secret store sits beside it
-    snprintf(secFile, sizeof secFile, "%s", path);
-    char *sl = strrchr(secFile, '/');
-#ifdef _WIN32
-    char *bs = strrchr(secFile, '\\');               // (Windows paths: C:\Users\…\nvs.txt, never the current folder)
-    if (bs && (!sl || bs > sl)) sl = bs;
-#endif
-    snprintf(sl ? sl + 1 : secFile, sizeof secFile - (size_t)(sl ? sl + 1 - secFile : 0), "secret.txt");
-    secret_load();
     FILE *f = fopen(path, "r");
     if (!f) { settings_save(); return; }
     char line[128];
@@ -348,66 +306,6 @@ int settings_count_namespace(const char *ns)
 }
 void settings_close(void) {}
 
-// ----- secret.h: the system's secret store, in memory for the tests; in the simulator a file next to the settings
-// (secret.txt, 0600: key=hex lines), so `figos sim --link` keeps its identity and pairings -----
-#include <sys/stat.h>
-#include "secret.h"
-static struct { char k[16]; uint8_t v[1200]; int n; } sec[24];
-static void secret_save(void)
-{
-    if (!secFile[0]) return;
-    FILE *f = fopen(secFile, "w");
-    if (!f) return;
-    chmod(secFile, 0600);
-    for (int i = 0; i < 24; i++) {
-        if (!sec[i].k[0]) continue;
-        fprintf(f, "%s=", sec[i].k);
-        for (int j = 0; j < sec[i].n; j++) fprintf(f, "%02x", sec[i].v[j]);
-        fprintf(f, "\n");
-    }
-    fclose(f);
-}
-static void secret_load(void)
-{
-    FILE *f = fopen(secFile, "r");
-    if (!f) return;
-    static char line[2600];
-    while (fgets(line, sizeof line, f)) {
-        char *eq = strchr(line, '=');
-        if (!eq) continue;
-        *eq = 0;
-        for (int i = 0; i < 24; i++) {
-            if (sec[i].k[0]) continue;
-            snprintf(sec[i].k, sizeof sec[i].k, "%s", line);
-            int n = 0; unsigned b;
-            for (const char *h = eq + 1; n < (int)sizeof sec[i].v && sscanf(h, "%2x", &b) == 1; h += 2) sec[i].v[n++] = (uint8_t)b;
-            sec[i].n = n;
-            break;
-        }
-    }
-    fclose(f);
-}
-int secret_get(const char *key, void *buf, size_t cap)
-{
-    for (int i = 0; i < 24; i++) if (sec[i].k[0] && !strcmp(sec[i].k, key)) { if ((size_t)sec[i].n > cap) return -1; memcpy(buf, sec[i].v, (size_t)sec[i].n); return sec[i].n; }
-    return -1;
-}
-bool secret_set(const char *key, const void *buf, size_t n)
-{
-    if (n > sizeof sec[0].v) return false;
-    int f = -1;
-    for (int i = 0; i < 24; i++) { if (sec[i].k[0] && !strcmp(sec[i].k, key)) { f = i; break; } if (!sec[i].k[0] && f < 0) f = i; }
-    if (f < 0) return false;
-    snprintf(sec[f].k, sizeof sec[f].k, "%s", key);
-    memcpy(sec[f].v, buf, n); sec[f].n = (int)n;
-    secret_save();
-    return true;
-}
-bool secret_erase(const char *key)
-{
-    for (int i = 0; i < 24; i++) if (sec[i].k[0] && !strcmp(sec[i].k, key)) { memset(&sec[i], 0, sizeof sec[i]); secret_save(); }
-    return true;
-}
 volatile bool console_want_shot;
 volatile bool console_poked;
 volatile int console_want_rows[2];

@@ -135,6 +135,26 @@ void fig_thing_name(const char *id, const char *name, const char *room)
     ver++;
 }
 
+fig_err_t fig_thing_forget(const char *id)
+{
+    const fig_thing_t *t = fig_thing(id);
+    if (!t) return FIG_ERR_NOT_FOUND;
+    if (!t->driver || !t->driver->forget) return FIG_ERR_UNSUPPORTED;
+    char k[12], key[sizeof t->id];
+    key_of(t->id, k);
+    memcpy(key, t->id, sizeof key);
+    const fig_err_t e = t->driver->forget(key);          // (it says fig_thing_gone, of all the device's things)
+    if (e == FIG_OK) settings_set(k, "");
+    return e;
+}
+bool fig_thing_about(const char *id, fig_thing_about_t *out)
+{
+    const fig_thing_t *t = fig_thing(id);
+    memset(out, 0, sizeof *out);
+    out->signal = -1;
+    return t && t->driver && t->driver->about && t->driver->about(id, out);
+}
+
 bool fig_things_can_join(void) { for (int i = 0; i < DRIVERS; i++) if (drivers[i] && drivers[i]->join) return true; return false; }
 fig_err_t fig_things_join(int seconds)
 {
@@ -147,10 +167,20 @@ fig_err_t fig_things_join(int seconds)
     return e;
 }
 
+const char *fig_thing_kind_name(int k)
+{
+    static const char *const K[] = { "Plug", "Light", "Blinds", "Thermostat", "Climate", "Door", "Motion sensor", "Leak sensor", "Smoke alarm", "Device" };
+    return k >= 0 && k < (int)(sizeof K / sizeof K[0]) ? K[k] : "Device";
+}
 void fig_thing_words(const fig_thing_t *t, char *out, int n)
 {
     const int pct = (int)lroundf((t->kind == FIG_THING_BLINDS ? t->position : t->level) * 100);
     if (!t->reachable) { snprintf(out, n, "Not answering"); return; }
+    if (t->kind == FIG_THING_OTHER) { snprintf(out, n, "In the network"); return; }
+    // what its words are made of, not heard since the hub started: a sensor on a battery says it when it next wakes
+    static const uint16_t MAIN[] = { FIG_THING_ON, FIG_THING_ON, FIG_THING_POSITION, FIG_THING_TARGET, FIG_THING_TEMPERATURE | FIG_THING_HUMIDITY,
+                                     FIG_THING_ACTIVE, FIG_THING_ACTIVE, FIG_THING_ACTIVE, FIG_THING_ACTIVE };
+    if (t->kind < sizeof MAIN / sizeof MAIN[0] && !(t->has & MAIN[t->kind])) { snprintf(out, n, "Nothing heard yet"); return; }
     switch (t->kind) {
     case FIG_THING_LIGHT:
         if (t->on && t->has & FIG_THING_LEVEL) snprintf(out, n, "On, %d %%", pct < 1 ? 1 : pct);
@@ -169,18 +199,20 @@ void fig_thing_words(const fig_thing_t *t, char *out, int n)
         else snprintf(out, n, "Set to %.1f\xC2\xB0", t->target);
         break;
     case FIG_THING_CLIMATE:
-        if (t->has & FIG_THING_HUMIDITY) snprintf(out, n, "%.1f\xC2\xB0, %d %% RH", t->temperature, (int)lroundf(t->humidity));
+        if (!(t->has & FIG_THING_TEMPERATURE)) snprintf(out, n, "%d %% RH", (int)lroundf(t->humidity));
+        else if (t->has & FIG_THING_HUMIDITY) snprintf(out, n, "%.1f\xC2\xB0, %d %% RH", t->temperature, (int)lroundf(t->humidity));
         else snprintf(out, n, "%.1f\xC2\xB0", t->temperature);
         break;
     case FIG_THING_DOOR: snprintf(out, n, "%s", t->active ? "Open" : "Closed"); break;
     case FIG_THING_MOTION: snprintf(out, n, "%s", t->active ? "Motion" : "No motion"); break;
     case FIG_THING_LEAK: snprintf(out, n, "%s", t->active ? "Water found" : "Dry"); break;
+    case FIG_THING_SMOKE: snprintf(out, n, "%s", t->active ? "Smoke found" : "No smoke"); break;
     default: snprintf(out, n, "%s", "");
     }
 }
 int fig_thing_icon(const fig_thing_t *t)
 {
     static const int16_t I[] = { FIG_ICON_OUTLET, FIG_ICON_LIGHTBULB, FIG_ICON_BLINDS, FIG_ICON_THERMOSTAT, FIG_ICON_THERMOSTAT,
-                                 FIG_ICON_DOOR, FIG_ICON_MOTION, FIG_ICON_WATER_DROP };
+                                 FIG_ICON_DOOR, FIG_ICON_MOTION, FIG_ICON_WATER_DROP, FIG_ICON_FOGGY, FIG_ICON_HUB };
     return t->kind < sizeof I / sizeof I[0] ? I[t->kind] : FIG_ICON_DEVICES;
 }

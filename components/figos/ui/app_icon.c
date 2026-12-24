@@ -354,7 +354,7 @@ static void flat_draw(const fig_xf_t *f, float a, const fig_app_icon_t *ic, floa
 static void art_draw(const fig_app_icon_t *ic, int x0, int y0, int s, int D, int A)
 {
     // the pre-made size to sample: this size exactly, else the smallest above it (scaled down while drawing, bilinear in
-    // 16.16 fixed point, premultiplied). No resampling into caches: the launcher's sphere asks for a new size for every
+    // 16.16 fixed point, premultiplied). No resampling into caches: the device list's sphere asks for a new size for every
     // row on every frame, and a resample per size cost ~500 ms a frame.
     const fig_bitmap_t *bm = &ic->size[0];
     for (int i = 0; i < ic->n; i++) if (ic->size[i].w >= s && ic->size[i].w < bm->w) bm = &ic->size[i];

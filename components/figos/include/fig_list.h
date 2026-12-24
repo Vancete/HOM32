@@ -51,7 +51,7 @@ fig_list_t *fig_list_alloc(void);
 /// The list's footer action (Wear's TransformingLazyColumn + EdgeButton): the action at the end of the list, drawn as an
 /// EdgeButton (Small) that the list reveals as it reaches its end, with the room for it under the last item. Taps on it
 /// come back from fig_list_hit as FIG_LIST_FOOTER; L->pressed is FIG_LIST_FOOTER while a finger is on it. icon −1: a
-/// label alone; label NULL: an icon alone. stacked: the label above the icon (the launcher's). Call before
+/// label alone; label NULL: an icon alone. stacked: the label above the icon (the device list's). Call before
 /// fig_list_reset; fig_list_footer_off removes it. Don't draw an action as a last row: a list's action is its footer.
 void fig_list_footer(fig_list_t *L, int icon, const char *label, bool tonal);
 void fig_list_footer_stacked(fig_list_t *L, int icon, const char *label, bool tonal);

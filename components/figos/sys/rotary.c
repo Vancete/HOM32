@@ -71,7 +71,7 @@ void fig_rotary_level(float v)
     extern void fig__leds_knob(int detents, float level, bool value, bool used);
     if (!inTurn && v >= 0) { touchCtl = NULL; fig__leds_knob(0, v > 1 ? 1 : v, true, true); }
 }
-/// A place, not a value (a list's, the home's page, the launcher's app in focus): a dot on the lights, not a fill.
+/// A place, not a value (a list's, the home's page, the device list's app in focus): a dot on the lights, not a fill.
 void fig__rotary_place(float v) { level = v; isValue = false; }
 
 /// A list offers itself as it steps (list.c).

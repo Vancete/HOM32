@@ -1,7 +1,7 @@
-# figOS on the Waveshare ESP32-S3-Touch-AMOLED-1.75C and the boards below: the OS (components/figos) with its reference apps (apps/).
+# The home hub on figOS (components/figos). Its board is the Waveshare ESP32-C6-Touch-AMOLED-2.16 (FIGOS_BOARD=waveshare-c6-amoled-2.16);
+# figOS's two ESP32-S3 boards still build, without a radio for the devices.
 # Build: . ~/esp/esp-idf/export.sh && idf.py build (flash: bin/figos-board flash).
 cmake_minimum_required(VERSION 3.16)
-set(EXTRA_COMPONENT_DIRS ${CMAKE_CURRENT_LIST_DIR}/apps)
 # The board (design/os/multi-size.md section 3.1): the Waveshare 1.75C by default; -DFIGOS_BOARD=crowpanel-1.28 (or the
 # environment's FIGOS_BOARD) builds for the Elecrow CrowPanel 1.28" rotary display, in its own build folder with its
 # own sdkconfig (bin/figos-board --board crowpanel-1.28 does both). waveshare-c6-amoled-2.16: the Waveshare
@@ -18,8 +18,6 @@ if(FIGOS_BOARD STREQUAL "crowpanel-1.28")
 elseif(FIGOS_BOARD STREQUAL "waveshare-c6-amoled-2.16")
   set(SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults.c6-amoled-2.16")
   set(SDKCONFIG "${CMAKE_BINARY_DIR}/sdkconfig")
-  # installed apps' runtime (Xtensa's here, and no memory for it) and Lamp (the CrowPanel's LEDs)
-  set(EXCLUDE_COMPONENTS wamr lamp)
 elseif(NOT FIGOS_BOARD STREQUAL "waveshare-amoled-1.75c")
   message(FATAL_ERROR "FIGOS_BOARD ${FIGOS_BOARD}: no such board (waveshare-amoled-1.75c, crowpanel-1.28, waveshare-c6-amoled-2.16)")
 endif()

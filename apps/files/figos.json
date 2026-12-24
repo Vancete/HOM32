@@ -1,9 +1,0 @@
-{
-  "id": "files",
-  "name": "Files",
-  "symbol": "FILES_APP",
-  "seed": "0x9BC2E5",
-  "needs": [
-    "card"
-  ]
-}

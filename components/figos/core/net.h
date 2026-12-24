@@ -1,10 +1,10 @@
 // Wi-Fi: the saved networks (up to NET_SAVED_MAX, the newest first), joined with a backoff; a new network tried
-// (Improv over USB, the hotspot); the hotspot's AP+STA mode (design/os/wifi-setup.md).
+// (the password typed on the screen, or Improv over USB: design/os/wifi-setup.md).
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
 
-/// At boot: Wi-Fi started (also with no network saved: Improv and the hotspot find it running) and the newest saved
+/// At boot: Wi-Fi started (also with no network saved: the nearby list and Improv find it running) and the newest saved
 /// network joined.
 void net_start(void);
 bool net_up(void);
@@ -36,10 +36,10 @@ void net_saved_secrets(void);
 
 // ----- its state -----
 
-typedef enum { NET_NONE, NET_JOINING, NET_UP, NET_WAITING, NET_SETUP } net_state_t;
+typedef enum { NET_NONE, NET_JOINING, NET_UP, NET_WAITING } net_state_t;
 typedef enum { NET_WHY_NONE, NET_WHY_PASSWORD, NET_WHY_NOT_FOUND, NET_WHY_OTHER } net_why_t;
 typedef struct {
-    net_state_t state;         // none saved, joining, connected, waiting for the next try, the hotspot runs
+    net_state_t state;         // none saved, joining, connected, waiting for the next try
     char ssid[33];             // the network joined or being joined ("" with none)
     int slot;                  // its saved slot (-1: a new network being tried)
     net_why_t why;             // the last failure, while waiting
@@ -57,7 +57,7 @@ bool net_forget(int slot);
 const char *net_why_str(net_why_t w);
 
 // ----- a new network tried: joined, it's saved first and reported once saved (net_frame); not joined, the saved one
-// is joined again (not while the hotspot runs) -----
+// is joined again -----
 
 typedef enum { NET_TRY_IDLE, NET_TRY_RUNNING, NET_TRY_SAVING, NET_TRY_OK, NET_TRY_FAILED } net_try_t;
 /// False when another try runs or the name or password can't be a network's (name 1–32 bytes, password 0 or 8–64).
@@ -66,21 +66,22 @@ net_try_t net_try_state(net_why_t *why, char ssid[33]);
 /// The result read: back to idle.
 void net_try_clear(void);
 
-// ----- scanning (the hotspot's page, Improv's RPC 4): blocking, up to ~3 s; the strongest of each name, strongest
+// ----- scanning (Improv's RPC 4, and the nearby list through net_scan_begin): blocking, up to ~3 s; the strongest of each name, strongest
 // first. −1 when Wi-Fi can't scan now (joining) -----
 
 typedef struct { char ssid[33]; int8_t rssi; bool secure; } net_ap_t;
 int net_scan(net_ap_t *out, int max);
+#define NET_SCAN_PENDING (-2)
+/// The same on a task of its own, for the frame loop: `out` stays the scan's until net_scan_poll stops saying
+/// NET_SCAN_PENDING; then it's how many it found (−1: couldn't). False: one runs already, or no memory for its task.
+bool net_scan_begin(net_ap_t *out, int max);
+int net_scan_poll(void);
+/// The network joined now left, and none joined again until net_join_saved or net_try (or a restart).
+bool net_disconnect(void);
 /// The console's `wifi scan`: the joined access point, then every one in range (address, channel, signal, name).
 void net_scan_print(void);
 /// The console's radio experiments: `wifi radio b|bg|bgn`, `wifi bssid MAC|any`, `wifi txp DBM`.
 void net_radio_cmd(const char *what, const char *arg);
-
-// ----- the hotspot's side: the station leaves its network and joins nothing by itself until net_setup_end -----
-
-void net_setup_begin(void);
-void net_setup_end(void);
-bool net_setup_on(void);
 
 /// The frame loop, every frame: a tried network saved.
 void net_frame(void);

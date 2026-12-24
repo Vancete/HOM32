@@ -1,0 +1,195 @@
+# The hub with a radio: nothing yet, the first pairing (the search for a channel, the network, the devices as they come), a
+# device named and placed, the rooms, each kind's control and what the devices were told, one that stops answering, one that
+# leaves, a power cut. (--profile waveshare-c6-amoled-2.16; the devices: tools/host/src/zb_fake.c)
+seed 7
+set tour.done 1
+radio noise 13 -48
+radio noise 14 -52
+radio noise 18 -61
+radio noise 22 -57
+radio net 20 zigbee 1e07 -35 - join
+radio net 20 thread 3317 -52 Casa
+radio net 25 zigbee 416b -78
+zb add bulb lamp
+zb add white desk
+wait 1
+open home
+wait 1
+expect screen home
+expect text No devices yet
+shot empty
+# the first pairing makes the network
+tap 233 420
+wait 1
+expect screen add device
+expect text Making the network
+shot listening
+wait 7
+shot pairing
+wait 12
+expect text Tap to name it
+shot paired
+# the new device: its page, its name, its room
+tap 233 330
+wait 1
+expect screen device
+expect text Light 2
+expect text Brightness
+shot device
+tap 233 420
+wait 1
+expect screen keyboard
+shot name-keyboard
+tap 350 322
+wait 0.1
+tap 350 322
+wait 0.1
+tap 350 322
+wait 0.1
+tap 350 322
+wait 0.1
+tap 350 322
+wait 0.1
+tap 350 322
+wait 0.1
+tap 350 322
+wait 0.1
+type Lámpara
+shot name-typed
+tap 233 420
+wait 1
+expect screen device
+expect text Lámpara
+drag 233 300 233 160 0.5
+wait 1
+shot device-scrolled
+tap 233 400
+wait 1
+expect screen room
+shot rooms-choice
+tap 233 420
+wait 1
+expect screen device
+expect text Kitchen
+swipe up
+wait 1
+expect text Remove
+shot device-end
+swipe back
+wait 1
+expect screen add device
+swipe back
+wait 1
+expect screen home
+expect text Lámpara
+shot home-two
+# a tap switches; what it was told is what it does
+expect device desk on 1
+tap 233 280
+wait 1
+expect device desk on 0
+expect text Off
+tap 233 280
+wait 1
+expect device desk on 1
+# held: its page
+hold 233 280 0.8
+wait 1
+expect screen device
+# its brightness and its white, each a half
+tap 233 330
+wait 1
+expect screen level
+shot light
+drag 120 300 120 120 0.5
+wait 1.5
+shot light-more
+drag 340 300 340 380 0.5
+wait 1.5
+shot light-cooler
+# the top button switches it here
+press top
+wait 1
+expect device desk on 0
+shot light-off
+press top
+wait 1
+expect device desk on 1
+swipe back
+wait 1
+swipe back
+wait 1
+expect screen home
+# a whole home, in a moment
+zb quick on
+zb add plug heater
+zb add blinds roller
+zb add trv radiator
+zb add climate weather
+zb add door front
+zb add motion hall
+zb add leak sink
+zb add strip wall
+zb add odd curtain
+swipe up
+wait 0.6
+swipe up
+wait 0.6
+swipe up
+wait 1
+tap 233 420
+wait 1
+expect screen add device
+wait 4
+shot pairing-many
+swipe up
+wait 1
+shot pairing-many-2
+swipe back
+wait 1
+expect screen home
+shot home-many-end
+swipe down
+wait 0.6
+swipe down
+wait 0.6
+swipe down
+wait 0.6
+swipe down
+wait 1
+shot home-many
+swipe up
+wait 1
+swipe up
+wait 1
+shot home-many-3
+swipe up
+wait 1
+expect text Blinds
+shot home-many-4
+# water: whatever shows, it says so, and rings until it's answered
+home
+wait 1
+shot face
+zb say sink alarm 1
+wait 1
+expect dialog
+expect text Water leak
+shot leak
+wait 4
+tap 305 357
+wait 1
+expect no-dialog
+zb say sink alarm 0
+# the face's own: the lights, a thermometer, the tile that turns them off
+swipe left
+wait 1
+shot tile
+tap 233 420
+wait 1
+expect device desk on 0
+expect device wall on.2 0
+shot tile-off
+press side
+wait 1
+expect screen home

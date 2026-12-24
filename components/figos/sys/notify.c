@@ -120,6 +120,8 @@ void fig_notify_with(const fig_app_t *app, const char *title, const char *text, 
     { extern void fig__leds_notify(const fig_app_t *app); fig__leds_notify(app); }
 }
 
+void fig__note_keep(const fig_app_t *app, const char *title, const char *text, void (*on_tap)(void *data), const void *data, int n) { keep(app, title, text, on_tap, NULL, data, n); }
+
 void fig_notify(const fig_app_t *app, const char *title, const char *text, void (*on_tap)(void *ctx), void *ctx)
 {
     fig_notify_with(app, title, text, NULL, NULL, 0);

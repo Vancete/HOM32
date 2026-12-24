@@ -188,16 +188,16 @@ enum { F_MODULAR, F_BOLD, F_COMPANION, F_CARD, NFACES };
 static const face_t FACES[NFACES] = {
     { "md", "Modular", 3, {
         { "l", "Left", SH_CIRCLE, 118, 306, 92, { RV, ST, SI }, { "sys.battery" } },
-        { "b", "Middle", SH_CIRCLE, 233, 306, 92, { ST, SI, RV }, { "stopwatch.time" } },
-        { "r", "Right", SH_CIRCLE, 348, 306, 92, { RV, ST, SI }, { "timer.left", "stopwatch.time" } } } },
+        { "b", "Middle", SH_CIRCLE, 233, 306, 92, { ST, SI, RV }, { "home.on" } },
+        { "r", "Right", SH_CIRCLE, 348, 306, 92, { RV, ST, SI }, { "home.warm" } } } },
     { "bd", "Bold", 1, { { "m", "Middle", SH_INLINE, 0, 227, 150, { ST, RV, SI }, { "sys.battery" } } } },
     { "co", "Companion", 2, {
         { "l", "Left", SH_CIRCLE, 76, 300, 88, { RV, ST, SI }, { "sys.battery" } },
-        { "r", "Right", SH_CIRCLE, 390, 300, 88, { RV, ST, SI }, { "timer.left", "stopwatch.time" } } }, true },
+        { "r", "Right", SH_CIRCLE, 390, 300, 88, { RV, ST, SI }, { "home.warm" } } }, true },
     { "cd", "Card", 3, {
         { "c", "In the card", SH_CHIP, 233, 262, 200, { ST, RV, SI }, { "sys.battery" } },
-        { "l", "Left", SH_CIRCLE, 140, 362, 84, { ST, SI, RV }, { "stopwatch.time" } },
-        { "r", "Right", SH_CIRCLE, 326, 362, 84, { RV, ST, SI }, { "timer.left", "stopwatch.time" } } } },
+        { "l", "Left", SH_CIRCLE, 140, 362, 84, { ST, SI, RV }, { "home.on" } },
+        { "r", "Right", SH_CIRCLE, 326, 362, 84, { RV, ST, SI }, { "home.warm" } } } },
 };
 #define HERO_X 135.0f
 #define HERO_Y 214.0f
@@ -1474,7 +1474,7 @@ void fig__face_set(const char *code)
 }
 
 // ===== an app as the watch face (fig_app_t.face_screen; setting "face.app"): the root of the stack becomes its screen,
-// so home, the top button from an app and the launcher's back go there =====
+// so home, the top button from an app and the device list's back go there =====
 
 
 const fig_app_t *fig_face_app(void)

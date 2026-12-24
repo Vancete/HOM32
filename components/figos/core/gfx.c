@@ -549,7 +549,7 @@ void gfx_frame_clip_end_clean(void)
 
 // ----- a layer kept as a picture (gfx.h gfx_snap_*): a screen that doesn't change while it moves (nav's screen under an
 // opening app, or leaving one) is drawn once into a frame of its own, then each frame copied transformed and dimmed, only
-// where the other layer leaves room: drawing the launcher (45 ms) and painting the app's disc black (13–25 ms) every
+// where the other layer leaves room: drawing the device list (45 ms) and painting the app's disc black (13–25 ms) every
 // frame made opening an app 11 fps on the board (2026-11-05) -----
 static uint8_t *lsnap;                    // FIG_W × FIG_H × 3, PSRAM, on first use
 static int16_t *lsnap_x;                  // each row's drawn extent [x0, x1) in the picture (2 × FIG_H; x0 ≥ x1: none)

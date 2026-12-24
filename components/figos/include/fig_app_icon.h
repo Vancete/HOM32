@@ -49,7 +49,7 @@ struct fig_app;
 /// The app's icon centred on (cx, cy), d px across, through f at alpha a: its artwork (icon_image), else its draw_icon,
 /// else its glyph on a disc of its primary colour (the old look).
 void fig_app_icon(const fig_xf_t *f, float a, const struct fig_app *app, float cx, float cy, float d);
-/// The same, multiplied toward black by dim (1: as it is; the launcher's sphere dims its rims).
+/// The same, multiplied toward black by dim (1: as it is; the device list's sphere dims its rims).
 void fig_app_icon_dim(const fig_xf_t *f, float a, const struct fig_app *app, float cx, float cy, float d, float dim);
 /// The artwork alone (false: the app has none).
 bool fig_app_icon_art(const fig_xf_t *f, float a, const fig_app_icon_t *ic, float cx, float cy, float d, float dim);

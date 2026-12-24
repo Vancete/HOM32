@@ -1,0 +1,69 @@
+// The home hub: what this firmware is for. Its screens, on the frame loop:
+//   hub.c      the devices by room (FIG_SCREEN_HUB, over the watch face), the rooms' blind, the face's values, the tile, and
+//              the alarm for water and smoke
+//   control.c  a light's brightness and white, a blind's position, a thermostat
+//   device.c   one device: its state, name, room, what it is, Remove
+//   pair.c     Add a device; the Zigbee network's page and the radio's channels
+//   rows.c     the rows those pages are made of
+// and what's under them: zigbee.c (the devices as Zigbee knows them, a driver of fig_things.h) over zb_port.h (the stack).
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "figos.h"
+#include "fig_radio.h"
+#include "fig_things.h"
+
+extern const fig_app_t HUB_APP;
+extern const fig_screen_t FIG_SCREEN_HUB, FIG_SCREEN_PAIR, FIG_SCREEN_ZIGBEE;
+
+// ----- hub.c -----
+
+/// The services phase of every frame, the screen off too (os.c).
+void fig__hub_frame(void);
+/// The screen stays on: devices are being let in.
+bool fig__hub_keep_on(void);
+/// Every light off that is on and answers: how many.
+int hub_lights_off(void);
+
+// ----- control.c, device.c -----
+
+/// Whether a tap on it opens its page of values rather than switching it.
+bool hub_opens(const fig_thing_t *t);
+void hub_control(const char *id);
+void hub_device(const char *id);
+
+// ----- rows.c: a page of rows in one block of memory, made when the page opens and freed once it has left -----
+
+enum { HUB_BUTTON, HUB_SUB, HUB_NOTE, HUB_CARD, HUB_CUSTOM };
+typedef struct {
+    uint8_t kind;
+    int16_t tag;                         // the page's own: what a tap on it means
+    int16_t h;                           // HUB_CUSTOM: its height
+    fig_button_t b;
+    char label[40], sub[120];
+    void (*draw)(const fig_xf_t *f, float a, float w, float h);       // HUB_CUSTOM
+} hub_row_t;
+typedef struct {
+    fig_list_t L;
+    int n, max;
+    bool footer;
+    hub_row_t r[];
+} hub_rows_t;
+
+hub_rows_t *hub_rows_new(int max);
+/// Emptied, with its header.
+void hub_rows_begin(hub_rows_t *R, const char *head);
+/// One more row; its index (the last one again when full). icon: FIG_ICON_* or -1; sub NULL: none.
+int hub_row(hub_rows_t *R, int kind, int tag, int icon, const char *label, const char *sub);
+/// Laid out; keep: where it's scrolled to stays.
+void hub_rows_end(hub_rows_t *R, bool keep);
+/// The tag of the button at (x, y): -1 none, HUB_FOOTER its bottom action.
+#define HUB_FOOTER (-2)
+int hub_rows_hit(hub_rows_t *R, float x, float y);
+/// Freed and NULLed once `s` is off the stack (each frame).
+void hub_rows_sweep(hub_rows_t **R, const fig_screen_t *s);
+
+// each file's own sweep, called by fig__hub_frame
+void hub_device_frame(void);
+void hub_pair_frame(void);

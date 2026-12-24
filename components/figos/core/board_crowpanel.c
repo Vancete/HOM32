@@ -442,7 +442,7 @@ bool board_touch(int *x, int *y)
 }
 
 // The input map (design/os/multi-size.md D2): the knob's press is the top button (home and its hold; an app never gets
-// .on_top_press on a knob board, sys/os.c); BOOT, on the back, is the bottom button (the launcher, its hold the power menu).
+// .on_top_press on a knob board, sys/os.c); BOOT, on the back, is the bottom button (the device list, its hold the power menu).
 bool board_top(void) { return board_knob_pressed() || btnDown[0] || inj_button(0); }
 bool board_bottom(void) { return gpio_get_level(PIN_BOOT) == 0 || btnDown[1] || inj_button(1); }
 

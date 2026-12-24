@@ -1,9 +1,0 @@
-{
-  "id": "home",
-  "name": "Home",
-  "symbol": "HOME_APP",
-  "seed": "0xF3AE07",
-  "needs": [
-    "radio"
-  ]
-}

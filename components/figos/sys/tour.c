@@ -9,16 +9,14 @@
 //   - a button: a short arc on the rim beside it, pulsing (BOARD_BTN_*_DEG, core/board.h). The knob: an arc running
 //     clockwise down the right side of the rim; the knob's press: the whole rim pulses.
 //   - a gesture: a ghost finger (a 64 px circle) moving along it, drawn over the screen and the capsule.
-//   - Skip: the EdgeButton, only on the face (and its pages) and the launcher, where the bottom is the OS's.
+//   - Skip: the EdgeButton, only on the face (and its pages) and the device list, where the bottom is the OS's.
 // The capsule must stay inside ±70° of 12 o'clock and clear of a button's arc: an instruction that doesn't is logged as
 // an error (figos check and make test fail), and the fix is shorter words.
 //
-// Steps, adapted to what figOS has: swipe up (apps) · tap an app · swipe right (back) · top (the face) · bottom ×1
-// (the launcher, from anywhere) · top (the face again) · the side button where there is one (its app, then the face) · swipe down on the face (quick settings: they come down on the
-// system's screens, not over an app's, where the pull down is the app's) · swipe up (close them) · swipe
-// right (notifications) · swipe left (the face) · swipe left again (tiles, when an app has one) · bottom ×2 (lock: the
-// second press within 250 ms turns the screen off; the launcher never shows) · a press or a tap (wake) · bottom hold (power) ·
-// Cancel.
+// Steps: swipe up (the devices) · swipe right (back) · bottom (the devices, from anywhere) · top (the face) · the side button
+// where there is one (what it opens, then the face) · swipe down on the face (quick settings) · swipe up (close them) ·
+// swipe right (notifications) · swipe left (the face) · swipe left again (tiles) · bottom ×2 (lock: the second press
+// within 250 ms turns the screen off; the device list never shows) · a press or a tap (wake) · bottom hold (power) · Cancel.
 //
 // Cost: no scrim (a translucent full-screen layer every frame is what the board can't afford); the capsule, the arcs
 // and the ghost are bounded, and the frame is skipped between the ghost's loops.
@@ -52,11 +50,9 @@ typedef struct {
 } step_t;
 
 static bool still(void) { return !fig_nav_moving() && !fig__home_paging(); }
-static bool d_apps(void) { return fig_nav_top() == &FIG_SCREEN_LAUNCHER && still(); }
-static bool d_app(void) { return fig_nav_depth() >= 3 && still(); }
-static bool d_back(void) { return fig_nav_top() == &FIG_SCREEN_LAUNCHER && still(); }
+static bool d_hub(void) { return fig_nav_top() == &FIG_SCREEN_HUB && still(); }
 static bool d_home(void) { return fig_nav_depth() == 1 && still() && fig__home_page() == FIG_PAGE_FACE; }
-static bool d_side(void) { return fig_nav_depth() > 1 && fig_nav_top() != &FIG_SCREEN_LAUNCHER && still(); }   // (the app it opens is the user's)
+static bool d_side(void) { return fig_nav_depth() > 1 && still(); }                     // (what it opens is the user's)
 static bool d_qs(void) { return fig_nav_top() == &FIG_SCREEN_QS && still(); }
 static bool d_qs_closed(void) { return fig_nav_depth() == 1 && still(); }
 static bool d_notes(void) { return fig_nav_depth() == 1 && still() && fig__home_page() == FIG_PAGE_NOTES; }
@@ -68,18 +64,15 @@ static bool d_power(void) { return fig_power_menu_up(); }
 static bool d_cancel(void) { return !fig_power_menu_up() && !fig_dialog_any(); }
 
 // On a board with a knob (the CrowPanel: fig_hw.h): its own tour. The knob's press is the top button, a turn moves
-// through the launcher, pages the home and sets quick settings' brightness, a long press is the power menu.
+// through the device list, pages the home and sets quick settings' brightness, a long press is the power menu.
 extern int fig__rotary_turns(void);
-extern int fig__launcher_focus(void);
 static int turns0;
-static bool d_focus(void) { return fig_nav_top() == &FIG_SCREEN_LAUNCHER && fig__launcher_focus() >= 0 && still(); }
 static bool d_turned(void) { return fig__rotary_turns() != turns0 && still(); }
+static bool d_hub_turned(void) { return fig_nav_top() == &FIG_SCREEN_HUB && d_turned(); }
 static bool d_qs_turned(void) { return fig_nav_top() == &FIG_SCREEN_QS && d_turned(); }
-enum { K_TILES = 4 };
 static const step_t KSTEPS[] = {
-    { "Press the knob for apps", { 0 }, B_TOP, d_apps },
-    { "Turn the knob to pick one", { 0 }, B_KNOB, d_focus },
-    { "Press the knob to open it", { 0 }, B_TOP, d_app },
+    { "Press the knob for devices", { 0 }, B_TOP, d_hub },
+    { "Turn the knob to scroll", { 0 }, B_KNOB, d_hub_turned },
     { "Press it again for the face", { 0 }, B_TOP, d_home },
     { "Turn the knob for tiles", { 0 }, B_KNOB, d_tiles },
     { "Turn back for notifications", { 0 }, B_KNOB, d_notes },
@@ -92,16 +85,13 @@ static const step_t KSTEPS[] = {
 };
 #define NKSTEPS (int)(sizeof KSTEPS / sizeof KSTEPS[0])
 
-enum { S_TILES = 12 };
 static const step_t STEPS[] = {
-    { "Swipe up for apps", { 233, 330, 233, 120 }, B_NONE, d_apps },
-    { "Tap an app", { 233, 233, 233, 233 }, B_NONE, d_app, true },       // the ghost taps the middle app
-    { "Swipe right to go back", { 60, 270, 360, 270 }, B_NONE, d_back },
+    { "Swipe up for devices", { 233, 330, 233, 120 }, B_NONE, d_hub },
+    { "Swipe right to go back", { 60, 270, 360, 270 }, B_NONE, d_home },
+    { "Press this button", { 0 }, B_BOTTOM, d_hub },
     { "Press here", { 0 }, B_TOP, d_home },          // (the top button sits at 48°: the capsule must end before it)
-    { "Press this button", { 0 }, B_BOTTOM, d_apps },
-    { "Press here", { 0 }, B_TOP, d_home },
     { "Press this button", { 0 }, B_SIDE, d_side, false, FIG_HW_SIDE_BUTTON },
-    { "Press it again", { 0 }, B_SIDE, d_home, false, FIG_HW_SIDE_BUTTON },     // (the top one may be the app's: Timer's starts it)
+    { "Press it again", { 0 }, B_SIDE, d_home, false, FIG_HW_SIDE_BUTTON },
     { "Swipe down from the top", { 233, 20, 233, 260 }, B_NONE, d_qs },
     { "Swipe up to close", { 233, 330, 233, 120 }, B_NONE, d_qs_closed, true },   // (Skip would sit on quick settings)
     { "Swipe right for notifications", { 120, 270, 380, 270 }, B_NONE, d_notes },
@@ -134,13 +124,13 @@ static int nsteps(void) { return knobTour() ? NKSTEPS : NSTEPS; }
 bool fig_tour_on(void) { return T.on; }
 
 /// While Skip shows, the screens' own EdgeButtons are hidden and not hit: one bottom button at a time.
-/// Skip shows only on the watch face (and its pages) and the launcher, where the bottom is the OS's: anywhere else
+/// Skip shows only on the watch face (and its pages) and the device list, where the bottom is the OS's: anywhere else
 /// (quick settings, an app, a dialog) it would sit on that screen's own controls and a touch meant for them would end
 /// the tour. A step that asks for a tap at the bottom hides it too.
 static bool skip_shown(void)
 {
     if (!T.on || steps()[T.i].noSkip || fig_dialog_any() || fig_nav_moving()) return false;
-    return fig_nav_depth() == 1 || fig_nav_top() == &FIG_SCREEN_LAUNCHER;
+    return fig_nav_depth() == 1 || fig_nav_top() == &FIG_SCREEN_HUB;
 }
 static void own_bottom(void) { fig__edge_hidden = skip_shown(); }
 
@@ -148,7 +138,7 @@ static void own_bottom(void) { fig__edge_hidden = skip_shown(); }
 static void skip_absent(void)
 {
     while (T.i < nsteps() - 1 && ((steps()[T.i].needs && !fig_has(steps()[T.i].needs)) ||
-                                  (T.i == (knobTour() ? K_TILES : S_TILES) && fig__home_tiles() == 0))) T.i++;
+                                  (steps()[T.i].done == d_tiles && fig__home_tiles() == 0))) T.i++;
 }
 static float btn_deg(btn_t b)                            // core/board.h
 {
