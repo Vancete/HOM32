@@ -31,6 +31,15 @@ APP_DIRS ?= $(patsubst %/CMakeLists.txt,%,$(sort $(wildcard $(ROOT)/apps/*/CMake
 # every font the OS embeds (assets/fonts/fonts.cmake, written by tools/fonts/build-fonts.py)
 FONTS = $(addprefix $(OS)/,$(shell sed -n 's/^ *"\(assets\/[^"]*\)".*/\1/p' $(OS)/assets/fonts/fonts.cmake))
 EMBED = $(FONTS)
+# BOARD=waveshare-c6-amoled-2.16: everything a build for that board draws with (its size, its renderer, its square glass)
+BOARD ?=
+ifeq ($(BOARD),waveshare-c6-amoled-2.16)
+SIZE = 480
+BANDS = 1
+CORNER = 64
+BOARD_FLAGS = -DFIG_BOARD_WS_C6_216=1
+B ?= build-c6
+endif
 # the panel's size (the board's: 466 the Waveshare 1.75C, 240 the CrowPanel 1.28); each size builds in its own folder
 SIZE ?= 466
 ifeq ($(SIZE),466)
@@ -48,12 +57,21 @@ B := build-$(SIZE)-bands
 endif
 SIZE_FLAGS += -DGFX_BANDS=1
 endif
+# CORNER=64: a square glass, its corners rounded by that many reference px (fig_gfx.h FIG_GLASS_CORNER)
+CORNER ?=
+ifneq ($(CORNER),)
+ifneq ($(filter build-$(SIZE) build-$(SIZE)-bands,$(B)),)
+B := $(B)-square
+endif
+SIZE_FLAGS += -DFIG_GLASS_CORNER=$(CORNER)
+endif
+SIZE_FLAGS += $(BOARD_FLAGS)
 B := $(abspath $(B))
 
 # what's compiled: the OS's drawing, toolkit and system UI; the apps; main (or, for one app, a main of its own).
 # (board, audio, net, settings and console are played by src/board_host.c)
 OS_SRCS = core/gfx.c core/gfx_bands.c core/glyphs.c core/imu.c core/place.c core/shapes.c core/shapes_ref.c core/text.c core/text_fonts.c core/theme.c \
-          ui/spring.c ui/curved_text.c ui/scaling_list.c ui/icons.c ui/list.c ui/widgets.c ui/pill.c ui/circ.c ui/carousel.c ui/dot_dial.c ui/wheels.c ui/mode_dial.c ui/thermo.c ui/ring.c ui/slices.c ui/pad.c ui/dialog.c ui/sheet.c ui/talkbar.c ui/text_edit.c ui/textview.c ui/link_status.c ui/loading.c \
+          ui/spring.c ui/curved_text.c ui/scaling_list.c ui/icons.c ui/list.c ui/widgets.c ui/glass.c ui/pill.c ui/circ.c ui/carousel.c ui/dot_dial.c ui/wheels.c ui/mode_dial.c ui/thermo.c ui/ring.c ui/slices.c ui/pad.c ui/dialog.c ui/sheet.c ui/talkbar.c ui/text_edit.c ui/textview.c ui/link_status.c ui/loading.c \
           sys/nav.c sys/rotary.c sys/leds.c sys/os.c sys/home.c sys/qs.c sys/settings_app.c sys/clock.c sys/datetime_ui.c sys/notify.c sys/power.c sys/launcher.c sys/tour.c sys/face.c ui/menu.c ui/top_bar.c ui/app_icon.c sys/settings_icon.c sys/perm.c \
           sys/recovery.c sys/recovery_ui.c sys/store_api.c sys/fig_err.c core/part.c core/recstore.c core/store.c core/logring.c core/hwinfo.c core/cdinfo.c \
           sys/link_ui.c link/link.c link/lk_proto.c link/noise.c link/lk_crypto.c link/lk_store.c link/lk_queue.c link/lk_flash.c third_party/monocypher/monocypher.c

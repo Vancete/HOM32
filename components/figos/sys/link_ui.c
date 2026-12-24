@@ -373,9 +373,9 @@ static void pair_draw(const fig_xf_t *f, float a)
         float left = ceilf(link_pair_left()) / 120.0f;
         if (left < 0) left = 0;
         // the time left in the window: an arc along the rim, from 12 o'clock, shrinking
-        const float r = 221 * f->k, a0 = -PI_F / 2, gap = 0.30f;
-        fig_gfx_arc(FIG_X(f, C), FIG_Y(f, C), r, 8 * f->k, a0 + gap, a0 + 2 * PI_F - gap, th->surfaceContainer, a);
-        if (left > 0.002f) fig_gfx_arc(FIG_X(f, C), FIG_Y(f, C), r, 8 * f->k, a0 + gap, a0 + gap + (2 * PI_F - 2 * gap) * left, th->primary, a);
+        const float r = 221, a0 = -PI_F / 2, gap = 0.30f;
+        fig_rim_arc(f, r, 8, a0 + gap, a0 + 2 * PI_F - gap, th->surfaceContainer, a);
+        if (left > 0.002f) fig_rim_arc(f, r, 8, a0 + gap, a0 + gap + (2 * PI_F - 2 * gap) * left, th->primary, a);
         fig_icon(f, FIG_ICON_DEVICES, C, 96, 40, th->primary, a);
         fig_text_c(&FIG_TYPE_TITLE_MEDIUM, "Pair new device", f, C, 126, th->onSurface, a);
         const fig_text_layer_t *t = fig_text_layer(&FIG_TYPE_BODY_MEDIUM, "Choose this device on your computer.", 360, 2, FIG_TEXT_CENTER);

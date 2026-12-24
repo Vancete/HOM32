@@ -69,7 +69,7 @@ static geo_t geo(const fig_list_t *L, const sl_frame_t *fr)
 {
     int i = fr->index;
     float h0 = L->h[i], w0 = L->w[i], r0 = L->r0[i], s0 = fr->scale, ht = h0 * s0, s2 = s0;
-    if (r0 > 0) {
+    if (r0 > 0 && !FIG_GLASS_CORNER) {                 // (a square glass cuts no row: the transform is all)
         const float edge = L->sl.spec.edge_scale, Rin = C - 26;
         float t = clamp01((1 - s0) / (1 - edge)), c = 1;
         for (int k = 0; k < 3; k++) {

@@ -144,7 +144,7 @@ void fig_time_text_at(const fig_xf_t *f, float alpha, const char *leads, float f
     if (known) fig__clock_hm(&tm, clock_, sizeof clock_, false);
     else snprintf(clock_, sizeof clock_, "%s", side0 ? "--:--" : "Time not set");
     fig_curved_style_t st = fig_curved_top(&FIG_TYPE_ARC_MEDIUM);
-    st.cx = FIG_X(f, C); st.cy = FIG_Y(f, C); st.radius *= f->k; st.px *= f->k;   // (ScrollAway scales it in 0.05 steps)
+    fig_curved_xf(&st, f);   // (ScrollAway scales it in 0.05 steps)
     float wt = fig_curved_sweep(&st, clock_), wd = fig_curved_sweep(&st, " · ");
     bool side = !isnan(from) && beside > 0.004f;
     if (side) st.max_sweep = fmaxf(wt, -12 - from);               // beside a top button: from there to 12° above 3 o'clock
@@ -260,25 +260,26 @@ void fig_scroll_indicator(const fig_xf_t *f, float a, float pos, float size)
 {
     if (a <= 0.004f) return;
     const fig_theme_t *th = fig_theme();
-    const float r = (C - 4 - 6) * f->k, span = 100.0f / (C - 10), gap = 18.0f / (C - 10), len = span * size;
-    float a0 = -span / 2 + (span - len) * pos, cx = FIG_X(f, C), cy = FIG_Y(f, C), w = 12 * f->k;
-    if (a0 - gap > -span / 2) fig_gfx_arc(cx, cy, r, w, -span / 2, a0 - gap, th->track, a);
-    if (a0 + len + gap < span / 2) fig_gfx_arc(cx, cy, r, w, a0 + len + gap, span / 2, th->track, a);
-    fig_gfx_arc(cx, cy, r, w, a0, a0 + len, th->timeText, a);
+    const float r = C - 4 - 6, span = fig_rim_rad(100, r), gap = fig_rim_rad(18, r), len = span * size;
+    float a0 = -span / 2 + (span - len) * pos;
+    if (a0 - gap > -span / 2) fig_rim_arc(f, r, 12, -span / 2, a0 - gap, th->track, a);
+    if (a0 + len + gap < span / 2) fig_rim_arc(f, r, 12, a0 + len + gap, span / 2, th->track, a);
+    fig_rim_arc(f, r, 12, a0, a0 + len, th->timeText, a);
 }
 
 void fig_page_indicator(const fig_xf_t *f, float a, int n, float pos)
 {
     if (a <= 0.004f || n < 2) return;
-    const float r = (C - 10) * f->k, step = 20.0f / (C - 10), cx = FIG_X(f, C), cy = FIG_Y(f, C);
-    float bgA = (n - 1) * step / 2 + 3.0f / (C - 10);
-    fig_gfx_arc(cx, cy, r, 24 * f->k, PI_F / 2 - bgA, PI_F / 2 + bgA, fig_rgb(0, 0, 0), a * 0.85f);
+    const float r = C - 10, step = fig_rim_rad(20, r);
+    float bgA = (n - 1) * step / 2 + fig_rim_rad(3, r);
+    fig_rim_arc(f, r, 24, PI_F / 2 - bgA, PI_F / 2 + bgA, fig_rgb(0, 0, 0), a * 0.85f);
     for (int i = 0; i < n; i++) {
-        float an = PI_F / 2 + ((n - 1) / 2.0f - i) * step;
-        fig_gfx_fill_circle(cx + r * cosf(an), cy + r * sinf(an), 6 * f->k, fig_rgb(1, 1, 1), a * 0.3f);
+        float an = PI_F / 2 + ((n - 1) / 2.0f - i) * step, x, y;
+        fig_rim_at(an, r, &x, &y, NULL);
+        fig_gfx_fill_circle(FIG_X(f, x), FIG_Y(f, y), 6 * f->k, fig_rgb(1, 1, 1), a * 0.3f);
     }
     float an = PI_F / 2 + ((n - 1) / 2.0f - pos) * step, fr = pos - floorf(pos), st = sinf(fr * PI_F) * step * 0.6f;
-    fig_gfx_arc(cx, cy, r, 12 * f->k, an - st / 2 - 0.0001f, an + st / 2 + 0.0001f, fig_rgb(1, 1, 1), a);
+    fig_rim_arc(f, r, 12, an - st / 2 - 0.0001f, an + st / 2 + 0.0001f, fig_rgb(1, 1, 1), a);
     // a finger moving the pages: the place on the lights, as the knob paging gives it (rotary.c; design/os/leds.md)
     static float lastAt = -1;                      // (where it was, 0…1 of its pages)
     float at = pos / (n - 1);
@@ -289,10 +290,10 @@ void fig_page_indicator(const fig_xf_t *f, float a, int n, float pos)
 void fig_level_indicator(const fig_xf_t *f, float a, float frac)
 {
     const fig_theme_t *th = fig_theme();
-    const float r = (C - 10) * f->k, span = 72 * PI_F / 180;
+    const float r = C - 10, span = (FIG_GLASS_CORNER ? 56 : 72) * PI_F / 180;
     float lv = clamp01(frac);
-    fig_gfx_arc(FIG_X(f, C), FIG_Y(f, C), r, 12 * f->k, PI_F - span / 2, PI_F + span / 2, th->surfaceContainer, a);
-    if (lv > 0.001f) fig_gfx_arc(FIG_X(f, C), FIG_Y(f, C), r, 12 * f->k, PI_F - span / 2 + span * (1 - lv), PI_F + span / 2, th->secondaryDim, a);
+    fig_rim_arc(f, r, 12, PI_F - span / 2, PI_F + span / 2, th->surfaceContainer, a);
+    if (lv > 0.001f) fig_rim_arc(f, r, 12, PI_F - span / 2 + span * (1 - lv), PI_F + span / 2, th->secondaryDim, a);
 }
 
 // ----- controls -----
@@ -377,6 +378,7 @@ static void edge_bowl(const fig_xf_t *f, float a, float h, fig_color_t bg, fig_c
 float fig_edge_content_width(float h)
 {
     if (h < FIG_EDGE_ACTION_H) h = FIG_EDGE_ACTION_H;
+    if (FIG_GLASS_CORNER) return 300 - 2 * 32;                      // (the bar's width: shapes.c, edge_bar)
     const float W = FIG_REF_W, bp = 6, xsH = 92;
     float fade = fmaxf(0, 1 - h / xsH), eh = (116 + (h - xsH) * 1.42f) * (1 - fade) + h * fade;
     float d = W / 2 - bp - eh / 2, half = sqrtf(fmaxf(0, (W / 2) * (W / 2) - d * d));
@@ -406,7 +408,7 @@ void fig_edge_button(const fig_xf_t *f, float a, float h, int icon, const char *
     fig_color_t bg = tonal ? th->surfaceContainer : th->primary, on = tonal ? th->onSurface : th->onPrimary;
     float top = FIG_REF_H - 6 - h;
     // its target: the bowl's top chord to the glass's bottom, grown 12 px as fig_edge_button_hit is (the reference space)
-    FIG_SEM({ float dy = top - C, half = sqrtf(fmaxf(0, C * C - dy * dy)); if (a > 0.5f && h >= FIG_EDGE_ACTION_H - 1) host_sem_target(label && label[0] ? label : "EdgeButton", FIG_X(f, C - half - 12), FIG_Y(f, top - 12), FIG_X(f, C + half + 12), FIG_Y(f, FIG_REF_H)); });
+    FIG_SEM({ float dy = top - C, half = FIG_GLASS_CORNER ? 150 : sqrtf(fmaxf(0, C * C - dy * dy)); if (a > 0.5f && h >= FIG_EDGE_ACTION_H - 1) host_sem_target(label && label[0] ? label : "EdgeButton", FIG_X(f, C - half - 12), FIG_Y(f, top - 12), FIG_X(f, C + half + 12), FIG_Y(f, FIG_REF_H)); });
     edge_bowl(f, a, h, bg, on, pressed);
     float cy = top + h / 2 - 4;
     fig_edge_content_t L;

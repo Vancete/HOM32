@@ -25,6 +25,11 @@
 #define FIG_REF_W 466
 #define FIG_REF_H 466
 #define FIG_REF_C 233.0f
+/// The glass: 0 a round one; else a square one whose corners are rounded by this much (reference px). What runs along its
+/// edge goes through fig_rim_arc / fig_rim_at, and its width at a height is fig_glass_half (fig_widgets.h).
+#ifndef FIG_GLASS_CORNER
+#define FIG_GLASS_CORNER 0
+#endif
 /// Panel pixels per reference pixel: 1 on the 466 board, 240 / 466 = 0.515 on the 240 one.
 #define FIG_REF_K ((float)FIG_W / (float)FIG_REF_W)
 

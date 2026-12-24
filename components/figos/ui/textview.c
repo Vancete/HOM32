@@ -125,7 +125,7 @@ static float title_avail(float y)
     // first paragraph laid out as a title fell to the chord near the bottom, one word a line; 2026-10-20)
     if (y + TLH > C) return COLW;
     float dy = fmaxf(fabsf(y - C), fabsf(y + TLH - C));
-    float half = fminf(COLW / 2 + 10, sqrtf(fmaxf(0, R * R - dy * dy)) - 28);
+    float half = fminf(COLW / 2 + 10, fig_glass_half(C + dy) - 28);
     return 2 * fmaxf(60, half);
 }
 
@@ -238,7 +238,7 @@ static float max_scroll(const struct fig_tv_priv *p) { return fmaxf(0, p->height
 static float chord_scale(float top, float h, float half)
 {
     float dy = fmaxf(fabsf(top - C), fabsf(top + h - C));
-    float ch = sqrtf(fmaxf(0, R * R - dy * dy)) - 10;
+    float ch = fig_glass_half(C + dy) - 10;
     return clampf(ch / half, 0.5f, 1);
 }
 

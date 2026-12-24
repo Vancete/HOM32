@@ -9,6 +9,7 @@
 #pragma once
 #include <stdbool.h>
 #include "fig_gfx.h"
+#include "fig_nav.h"
 #include "fig_text.h"
 
 typedef enum { FIG_CURVED_TOP, FIG_CURVED_BOTTOM } fig_curved_side_t;
@@ -22,12 +23,17 @@ typedef struct {
     float angle;          // where its middle sits, in degrees, 0 to the right, 90 down (-90 the top, 90 the bottom)
     float max_sweep;      // degrees it may span; longer text is cut and ends in … (0: no limit)
     float spacing;        // tracking: extra px between letters
+    float glass;          // the scale of the glass whose edge it follows (fig_curved_top and _bottom: 1; under a screen's
+                          // transform its k): on a square glass the text runs straight along the side. 0: always the circle
 } fig_curved_style_t;
 
 /// The top of the screen, like Wear's TimeText: 2 dp from the edge, 70° at most.
 fig_curved_style_t fig_curved_top(const fig_text_style_t *t);
 /// The bottom, the same way (use a FIG_TYPE_ARC_*_BOTTOM role).
 fig_curved_style_t fig_curved_bottom(const fig_text_style_t *t);
+
+/// st through a screen's transform: its place, radius, size and glass.
+void fig_curved_xf(fig_curved_style_t *st, const fig_xf_t *f);
 
 /// The font's ascent at st's size, px: fig_curved_draw puts the glyphs' tops (FIG_CURVED_TOP) at radius, so the baseline sits at
 /// radius − fig_curved_ascent. For text whose caps are centred on a radius r: radius = r − capHeight / 2 + fig_curved_ascent(st).

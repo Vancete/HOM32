@@ -252,11 +252,11 @@ static void round_btn(const fig_xf_t *f, float a, float cx, float r, int icon, b
 static void draw_timer(const fig_xf_t *f, float a)
 {
     const fig_theme_t *th = fig_theme();
-    float r = remaining(), k = f->k;
+    float r = remaining();
     if (armed) {                                         // the ring at the rim (its middle at r 225), only while a timer is set
         const float a0 = -60 * FIG_PI / 180, sweep = 300 * FIG_PI / 180, frac = total > 0 ? r / total : 0;
-        fig_gfx_arc(FIG_X(f, FIG_REF_C), FIG_Y(f, FIG_REF_C), 225 * k, FIG_STROKE_TRACK * k, a0, a0 + sweep, th->surfaceContainer, a);
-        if (frac > 0.002f) fig_gfx_arc(FIG_X(f, FIG_REF_C), FIG_Y(f, FIG_REF_C), 225 * k, FIG_STROKE_TRACK * k, a0, a0 + sweep * frac, th->primary, a);
+        fig_rim_arc(f, 225, FIG_STROKE_TRACK, a0, a0 + sweep, th->surfaceContainer, a);
+        if (frac > 0.002f) fig_rim_arc(f, 225, FIG_STROKE_TRACK, a0, a0 + sweep * frac, th->primary, a);
     }
     char cap[24], big[16];
     int s = (int)(r + 0.999f), m = (int)(total + 0.5f) / 60;
@@ -324,7 +324,8 @@ static void draw_alarm(const fig_xf_t *f, float a)
     fig_wheels_draw(f, a, &W);
     // along the bottom of the glass, above the page dots: a straight line this long is cut by the chord
     fig_curved_style_t st = fig_curved_bottom(&FIG_TYPE_BODY_EXTRA_SMALL);
-    st.cx = FIG_X(f, FIG_REF_C); st.cy = FIG_Y(f, FIG_REF_C); st.radius = STATUS_R * f->k; st.px *= f->k; st.max_sweep = 96;
+    st.radius = STATUS_R; st.max_sweep = 96;
+    fig_curved_xf(&st, f);
     fig_curved_draw(&st, alStatus, ringing ? th->primary : th->onSurfaceVariant, a);
 }
 

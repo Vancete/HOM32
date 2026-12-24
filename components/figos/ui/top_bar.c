@@ -23,9 +23,15 @@
 #define AV 32.0f                                      // an avatar
 #define ICO 28.0f                                     // an icon
 #define BADGE 26.0f                                   // the count's disc
+#if FIG_GLASS_CORNER                                  // a square glass: the straight part of its top edge
+#define BUDGET 34.0f
+#define TIME_BUDGET 36.0f
+#define LABEL_MAX 46.0f
+#else
 #define BUDGET 56.0f                                  // a button's tips within ±56° of 12 o'clock
 #define TIME_BUDGET 62.0f                             // TimeText's within ±62°
 #define LABEL_MAX 62.0f                               // a label's sweep at most (then an ellipsis)
+#endif
 #define TARGET FIG_TARGET_MIN                               // touch targets: 96 px along the rim, 96 px in from the glass
 
 typedef struct {
@@ -36,7 +42,7 @@ typedef struct {
 } geo_t;
 
 static const char *TAG = "top-bar";
-static float deg_of(float px) { return px / MID * 180 / PI_F; }
+static float deg_of(float px) { return fig_rim_rad(px, MID) * 180 / PI_F; }
 static float hidden_of(const fig_top_bar_t *b) { return b->hidden; }
 static int count_of(const fig_top_bar_t *b) { return b->n > FIG_TOP_BAR_MAX ? FIG_TOP_BAR_MAX : b->n; }
 static bool is_button(const fig_slot_t *s) { return s->kind == FIG_SLOT_BLIND; }
@@ -134,7 +140,7 @@ static int layout(const fig_top_bar_t *b, geo_t *g)
     return n;
 }
 
-static void at(float deg, float r, float *x, float *y) { float t = deg * PI_F / 180; *x = C + r * cosf(t); *y = C + r * sinf(t); }
+static void at(float deg, float r, float *x, float *y) { fig_rim_at(deg * PI_F / 180, r, x, y, NULL); }
 
 static void content(const fig_xf_t *f, float a, const fig_slot_t *s, const geo_t *g, float m)
 {
@@ -148,7 +154,8 @@ static void content(const fig_xf_t *f, float a, const fig_slot_t *s, const geo_t
     else if (s->icon > 0 && !ind) fig_icon(f, s->icon, lx, ly, ICO, th->primary, a);
     if (g->lw > 0 && g->st.px > 0) {
         fig_curved_style_t st = g->st;
-        st.angle = c0 + g->la + g->g + g->lw / 2; st.cx = FIG_X(f, C); st.cy = FIG_Y(f, C); st.radius *= f->k; st.px *= f->k;
+        st.angle = c0 + g->la + g->g + g->lw / 2;
+        fig_curved_xf(&st, f);
         fig_curved_draw(&st, s->label, ink, a);
     }
     if (g->bw > 0) {
@@ -162,15 +169,15 @@ static void content(const fig_xf_t *f, float a, const fig_slot_t *s, const geo_t
 static void capsule(const fig_xf_t *f, float a, const geo_t *g, bool pressed)
 {
     const fig_theme_t *th = fig_theme();
-    float k = f->k, cx = FIG_X(f, C), cy = FIG_Y(f, C), cap = deg_of(THICK / 2), a0 = g->t0 + cap, a1 = g->t1 - cap;
+    float cap = deg_of(THICK / 2), a0 = g->t0 + cap, a1 = g->t1 - cap;
     if (a1 - a0 < 0.05f) {
         float x, y; at(g->m, MID, &x, &y);
         fig_circle(f, x, y, THICK / 2, th->surfaceContainerHigh, a);
         if (pressed) fig_circle(f, x, y, THICK / 2, th->onSurface, a * FIG_STATE_PRESSED);
     } else {
         float t0 = a0 * PI_F / 180, t1 = a1 * PI_F / 180;
-        fig_gfx_arc(cx, cy, MID * k, THICK * k, t0, t1, th->surfaceContainerHigh, a);
-        if (pressed) fig_gfx_arc(cx, cy, MID * k, THICK * k, t0, t1, th->onSurface, a * FIG_STATE_PRESSED);
+        fig_rim_arc(f, MID, THICK, t0, t1, th->surfaceContainerHigh, a);
+        if (pressed) fig_rim_arc(f, MID, THICK, t0, t1, th->onSurface, a * FIG_STATE_PRESSED);
     }
 }
 
@@ -205,9 +212,9 @@ void fig__top_bar_slot_content(const fig_xf_t *f, float a, const fig_top_bar_t *
 
 static bool in_band(float x, float y, float *d)
 {
-    float dx = x - C, dy = y - C, r = sqrtf(dx * dx + dy * dy);
-    if (r < C - TARGET || r > C + 8 || y > C) return false;
-    *d = atan2f(dy, dx) * 180 / PI_F;
+    float in = fig_rim_depth(x, y);
+    if (in > TARGET || in < -8 || y > C) return false;
+    *d = fig_rim_angle(x, y) * 180 / PI_F;
     return true;
 }
 

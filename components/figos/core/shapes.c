@@ -40,7 +40,9 @@ static const FAST_DATA uint16_t gtab[258] = {
 
 // The round panel: the first pixel of rows 0…232 that the disc of radius 233 round (233, 233) touches (the rest by
 // symmetry: row 465 − y, and x1 = 466 − x0).
-#if FIG_W == 466 && FIG_H == 466
+#if FIG_GLASS_CORNER                     // a square glass: every row shows whole (its corners round off by themselves)
+#define ROUND_IN(y) ((void)(y), 0)
+#elif FIG_W == 466 && FIG_H == 466
 #define ROUND_IN(y) round_in[(y) < 233 ? (y) : FIG_H - 1 - (y)]
 static const uint8_t round_in[233] = {
     211, 202, 195, 190, 184, 180, 176, 172, 168, 165, 162, 159, 156, 153, 150, 148, 145, 143, 140, 138,
@@ -1628,6 +1630,19 @@ static float edge_right(const edge_geo_t *g, float yy, float h)
     return FIG_REF_C + g->rx * fsqrt(q > 0 ? q : 0);
 }
 
+#if FIG_GLASS_CORNER
+/// On a square glass the EdgeButton is a bar along its bottom edge, its corners concentric with the glass's; it keeps to the
+/// width of the bowl on a round one, which is what screens leave free. Revealed (h below its small size) it narrows.
+static void edge_bar(float h, float bp, float *x, float *y, float *w, float *r)
+{
+    const float full = 300, t = h < 92 ? h / 92 : 1;
+    *w = full * (0.62f + 0.38f * t);
+    *x = FIG_REF_C - *w / 2;
+    *y = FIG_REF_H - bp - h;
+    *r = fminf(h / 2, FIG_GLASS_CORNER - bp);
+}
+#endif
+
 void shape_fill_edge_dx(float h, float bp, int dx, shape_col col) { shape_fill_edge_xf(h, bp, 1, (float)dx, 0, col); }
 #if GFX_BANDS
 typedef struct { float h, bp, k, tx, ty; shape_col col; } edge_op;
@@ -1636,6 +1651,13 @@ static void x_edge(const void *v) { const edge_op *o = v; edge_xf(o->h, o->bp, o
 void shape_fill_edge_xf(float h, float bp, float k, float tx, float ty, shape_col col)
 {
     if (h < 0.5f || !col.a || !(k > 0.01f) || !okf(tx) || !okf(ty)) return;
+#if FIG_GLASS_CORNER
+    float bx, by, bw, br;
+    edge_bar(h, bp, &bx, &by, &bw, &br);
+    r_rrect(gfx_px(FIG_REF_C + tx + (bx - FIG_REF_C) * k), gfx_px(FIG_REF_C + ty + (by - FIG_REF_C) * k), bw * k * FIG_REF_K, h * k * FIG_REF_K,
+            br * k * FIG_REF_K, paint_c(col));
+    return;
+#endif
     edge_geo_t g = edge_geo(h, bp);
     const float C = FIG_REF_C, kp = k * FIG_REF_K, cx = FIG_CX + gfx_px(tx), cy = FIG_CY + gfx_px(ty);
     float hw = fmaxf(g.rx, g.ccx + g.cr - C) * kp + 1;
@@ -1878,6 +1900,11 @@ void shape_fill_edge(float h, float bp, shape_col col, int16_t *clip_x0, int16_t
 bool shape_edge_contains(float h, float bp, float pad, float x, float y)
 {
     if (h < 1) return false;
+#if FIG_GLASS_CORNER
+    float bx, by, bw, br;
+    edge_bar(h, bp, &bx, &by, &bw, &br);
+    return y >= by - pad && y <= FIG_REF_H && x >= bx - pad && x <= bx + bw + pad;
+#endif
     edge_geo_t g = edge_geo(h, bp);
     float top = FIG_REF_H - bp - h, yy = y - top;            // (reference px, as the touch)
     if (yy < -pad || y > FIG_REF_H) return false;

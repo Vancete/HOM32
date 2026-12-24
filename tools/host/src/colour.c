@@ -14,6 +14,10 @@ typedef struct { float m[3], spread; bool in; } blk_t;
 
 static bool in_circle(int x, int y, int w, int h)
 {
+#if FIG_GLASS_CORNER
+    const float cr = FIG_GLASS_CORNER * (float)FIG_W / 466, ax = fabsf(x + 0.5f - w / 2.0f) - (w / 2.0f - cr), ay = fabsf(y + 0.5f - h / 2.0f) - (h / 2.0f - cr);
+    return ax <= 0 || ay <= 0 || ax * ax + ay * ay <= (cr - 2) * (cr - 2);
+#endif
     float dx = x + 0.5f - w / 2.0f, dy = y + 0.5f - h / 2.0f, r = w / 2.0f - 2;
     return dx * dx + dy * dy <= r * r;
 }

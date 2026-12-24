@@ -102,6 +102,10 @@ void host_panel_rgb(uint8_t *out)
         for (int y = 0; y < FIG_H; y++)
             for (int x = 0; x < FIG_W; x++) {
                 float c = (FIG_W / 2.0f + 0.5f) - hypotf(x + 0.5f - FIG_W / 2.0f, y + 0.5f - FIG_H / 2.0f);   // (233.5, 233 at 466)
+#if FIG_GLASS_CORNER                      // a square panel, its corners rounded (fig_gfx.h)
+                const float cr = FIG_GLASS_CORNER * (float)FIG_W / 466, ax = fabsf(x + 0.5f - FIG_W / 2.0f) - (FIG_W / 2.0f - cr), ay = fabsf(y + 0.5f - FIG_H / 2.0f) - (FIG_H / 2.0f - cr);
+                c = ax <= 0 || ay <= 0 ? 1 : cr + 0.5f - hypotf(ax, ay);
+#endif
                 mask[y * FIG_W + x] = c <= 0 ? 0 : c >= 1 ? 255 : (uint8_t)(c * 255 + 0.5f);
             }
         ready = true;

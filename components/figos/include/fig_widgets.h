@@ -26,6 +26,25 @@ void fig_icon(const fig_xf_t *f, int id, float cx, float cy, float size, fig_col
 /// A divider: a FIG_STROKE_HAIRLINE line w px long from (x, y), outlineVariant at 60 % (between a reading and a forecast).
 void fig_divider(const fig_xf_t *f, float a, float x, float y, float w);
 
+// ----- the glass's edge (ui/glass.c) -----
+// The same calls on a round glass and on a square one (FIG_GLASS_CORNER). An angle is a place along the edge: radians, 0 at
+// 3 o'clock, clockwise, as fig_gfx_arc's; on a square glass 12, 3, 6 and 9 o'clock are the middles of its sides and the angles
+// between them run evenly along the edge. r is how far the path is from the middle, at 12 o'clock.
+
+/// Half the glass's width at y (0 past its ends): the chord of a round one.
+float fig_glass_half(float y);
+/// The point at an angle of the path r from the middle, and the path's direction there (radians; NULL: not needed).
+void fig_rim_at(float ang, float r, float *x, float *y, float *dir);
+/// The angle px along that path take.
+float fig_rim_rad(float px, float r);
+/// The angle of the place on the edge nearest a point, and how far in from the glass the point is.
+float fig_rim_angle(float x, float y);
+float fig_rim_depth(float x, float y);
+/// A band along the edge with round ends, w wide about the path (a progress ring, an indicator): fig_gfx_arc there.
+void fig_rim_arc(const fig_xf_t *f, float r, float w, float a0, float a1, fig_color_t c, float a);
+/// The glass filled, grown by over px, through f.
+void fig_glass_fill(const fig_xf_t *f, float over, fig_color_t c, float a);
+
 // ----- TimeText (TimeText.kt): the time on the top arc (arcMedium, timeText), 70° at most, led by a short status in
 // primary. lead may hold alternatives split by '\n' ("Needs you\n1 new"): the first that fits 70° with the time; none
 // fits: no lead. Never cut. A new lead fades in over 250 ms (EasingStandard). -----

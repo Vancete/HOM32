@@ -22,7 +22,13 @@
 static const char *TAG = "pill";
 #define END_V 0.08f                   // the stretch of value at each end where a segment closes
 #define CLOSE_PX 12.0f                // a closing segment fades over its last px: no sliver on the rim
+#if FIG_GLASS_CORNER                  // a square glass: the big sizes are its rounded square, 6 px in
+#define HALF_TIP 0.0f
+#define SQ_R (FIG_GLASS_CORNER - DISC_TOP)
+#define SQ_IN 28.0f                   // a half's inner corners
+#else
 #define HALF_TIP 8.0f                 // a half's full shape starts this far below the disc's top: its corners' tips
+#endif
 
 static inline float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
 static inline float clamp01(float v) { return clampf(v, 0, 1); }
@@ -472,7 +478,7 @@ bool fig_pill_hit(const fig_pill_t *p, float x, float y)
     float lx, ly;
     if (!local(p, x, y, &lx, &ly)) return false;
     if (p->size >= FIG_PILL_HALF_L) {
-        if (hypotf(lx - C, ly - C) > C) return false;
+        if (fig_rim_depth(lx, ly) < 0) return false;
         if (p->size == FIG_PILL_HALF_L) return lx < C;
         if (p->size == FIG_PILL_HALF_R) return lx >= C;
         return true;
@@ -573,7 +579,7 @@ static void ink_at(const fig_pill_t *p, const geo_t *g, const ink_t *k, const fi
 {
     bool v = p->axis == FIG_PILL_V;
     float x = v ? g->bc : g->x + k->t, y = v ? g->y + g->h - k->t : g->cy;
-    if (g->half && !k->text) {                           // the icon on the chord's middle: low down the box's is by the glass
+    if (g->half && !k->text && !FIG_GLASS_CORNER) {                           // the icon on the chord's middle: low down the box's is by the glass
         float q = sqrtf(GLASS_R * GLASS_R - (y - C) * (y - C));
         x = p->size == FIG_PILL_HALF_L ? (C - 8 + C - q) / 2 : (C + 8 + C + q) / 2;
     }
@@ -608,6 +614,17 @@ static void vertical_outer(vseg_t *v, const fig_pill_t *p, const geo_t *g, bool 
     memset(v->b, 0, sizeof v->b);
     v->bc = g->bc; v->capsule = false;
     memset(v->corner, 0, sizeof v->corner);
+#if FIG_GLASS_CORNER
+    if (p->size >= FIG_PILL_HALF_L) {                    // the glass's rounded square, or a half of it
+        const float x0 = g->bc - g->w / 2, x1 = x0 + g->w;
+        const float rl = p->size == FIG_PILL_HALF_R ? SQ_IN : SQ_R, rr = p->size == FIG_PILL_HALF_L ? SQ_IN : SQ_R;
+        v->capsule = true;
+        v->b[0] = (bound_t){ .cx = x0 + rl, .cy = g->y + rl, .rx = rl, .ry = g->y + g->h - rl };
+        v->b[1] = (bound_t){ .cx = x1 - rr, .cy = g->y + rr, .rx = rr, .ry = g->y + g->h - rr };
+        (void)bowl; (void)ry; (void)cr;
+        return;
+    }
+#endif
     if (p->size < FIG_PILL_HALF_L) {                     // S, M, L
         float r = g->w / 2;
         v->capsule = true;
@@ -631,6 +648,7 @@ static void vertical_outer(vseg_t *v, const fig_pill_t *p, const geo_t *g, bool 
 /// every height, however far the glass has cut the half. Returns the chord's width, sets v->bc; s scales with it.
 static float half_chord(vseg_t *v, float y, float r)
 {
+    if (FIG_GLASS_CORNER) return 214;                    // (a half's width all the way)
     int line = v->b[0].line ? 0 : 1;
     y = clampf(y, DISC_TOP + HALF_TIP, 460 - HALF_TIP);
     float lx = v->b[line].x, q = rootf(GLASS_R * GLASS_R - (y - C) * (y - C)), gx = C + (line ? -q : q), w = fabsf(lx - gx);
@@ -678,7 +696,8 @@ static float fill_build(vseg_t *v, const fig_pill_t *p, const geo_t *g, float c,
     if (p->floor) {                                      // a straight root above the EdgeButton, 40 px corners
         for (int i = 0; i < 2; i++) {
             bound_t b = v->b[i]; int sg = i ? 1 : -1;
-            b.cy = 2 * p->floor - b.cy;
+            if (v->capsule) b = (bound_t){ .line = true, .x = b.cx + sg * b.rx };
+            else b.cy = 2 * p->floor - b.cy;
             fillet_t q = fillet_solve(&b, sg, C, p->floor, 0, 0, false, 40);
             if (q.on) { q.fy = 2 * p->floor - q.fy; q.yo = 2 * p->floor - q.yo; q.yc = p->floor; v->corner[2 + i] = q; }
         }
@@ -784,7 +803,7 @@ static float rim_at(const fig_rim_slider_t *s, float x, float y)
 {
     const fig_xf_t *f = &s->st.f;
     float lx = C + (x - C - f->tx) / f->k, ly = C + (y - C - f->ty) / f->k;
-    float d = atan2f(lx - C, C - ly) * 180 / PI_F, mid = (s->a0 + s->a1) / 2;
+    float d = fig_rim_angle(lx, ly) * 180 / PI_F + 90, mid = (s->a0 + s->a1) / 2;
     while (d - mid > 180) d -= 360;
     while (d - mid < -180) d += 360;
     return (d - s->a0) / (s->a1 - s->a0);
@@ -824,17 +843,17 @@ void fig_rim_slider_draw(const fig_xf_t *f, float a, fig_rim_slider_t *s)
     const fig_theme_t *th = fig_theme();
     s->st.f = *f;
     float v = clamp01(s->st.v.value), an = ang_of(s, v), sg = s->a1 > s->a0 ? 1 : -1, gp = s->gap * (1 + 0.35f * s->st.press.value);
-    float sweep = fabsf(s->a1 - s->a0), cx = FIG_X(f, C), cy = FIG_Y(f, C), R = s->r * f->k, w = s->width * f->k;
+    float sweep = fabsf(s->a1 - s->a0), dx, dy;
     tones_t tn = tones_of(th, s->tone, false);
-    if (v > 0.012f + gp / sweep) fig_gfx_arc(cx, cy, R, w, rad_of(s->a0), rad_of(an - sg * gp), tn.fill, a);
-    if (v < 0.988f - gp / sweep) fig_gfx_arc(cx, cy, R, w, rad_of(an + sg * gp), rad_of(s->a1), tn.rest, a);
-    float t = rad_of(an);
-    fig_circle(f, C + s->r * cosf(t), C + s->r * sinf(t), s->dot * (1 + 0.3f * s->st.press.value), tn.fill, a);
+    if (v > 0.012f + gp / sweep) fig_rim_arc(f, s->r, s->width, rad_of(s->a0), rad_of(an - sg * gp), tn.fill, a);
+    if (v < 0.988f - gp / sweep) fig_rim_arc(f, s->r, s->width, rad_of(an + sg * gp), rad_of(s->a1), tn.rest, a);
+    fig_rim_at(rad_of(an), s->r, &dx, &dy, NULL);
+    fig_circle(f, dx, dy, s->dot * (1 + 0.3f * s->st.press.value), tn.fill, a);
 }
 bool fig_rim_slider_hit(const fig_rim_slider_t *s, float x, float y)
 {
     const fig_xf_t *f = &s->st.f;
-    float d = hypotf(x - FIG_X(f, C), y - FIG_Y(f, C)) / f->k, v = rim_at(s, x, y);
+    float d = C - fig_rim_depth(C + (x - C - f->tx) / f->k, C + (y - C - f->ty) / f->k), v = rim_at(s, x, y);
     return d >= s->r - 60 && d <= C && v >= -0.03f && v <= 1.03f;
 }
 void fig_rim_slider_press(fig_rim_slider_t *s, float x, float y, bool down)
@@ -885,7 +904,8 @@ bool fig_rim_slider_moving_box(const fig_rim_slider_t *s, int box[4])
 {
     const fig_rim_state_t *t = &s->st;
     if (!t->dragging && !fig_spring_moving(&t->v) && !fig_spring_moving(&t->press)) return false;
-    float th = rad_of(ang_of(s, clamp01(t->v.value))), px = C + s->r * cosf(th), py = C + s->r * sinf(th);
+    float px, py;
+    fig_rim_at(rad_of(ang_of(s, clamp01(t->v.value))), s->r, &px, &py, NULL);
     float m = s->dot * 1.3f + s->width + (s->gap * 1.35f + 2) * s->r * PI_F / 180 + 4;
     box[0] = (int)(px - m); box[1] = (int)(py - m); box[2] = (int)(px + m) + 1; box[3] = (int)(py + m) + 1;
     return true;
@@ -902,7 +922,13 @@ void fig_split(const fig_xf_t *f, float a, const fig_split_t *s)
     if (!splitRows) splitRows = heap_caps_malloc(2 * FIG_H * sizeof(int16_t), MALLOC_CAP_SPIRAM);
     vseg_t v = { 0 };
     v.bc = C;
+#if FIG_GLASS_CORNER
+    v.capsule = true;
+    v.b[0] = (bound_t){ .cx = DISC_TOP + SQ_R, .cy = DISC_TOP + SQ_R, .rx = SQ_R, .ry = 460 - SQ_R };
+    v.b[1] = (bound_t){ .cx = 460 - SQ_R, .cy = DISC_TOP + SQ_R, .rx = SQ_R, .ry = 460 - SQ_R };
+#else
     v.b[0] = v.b[1] = (bound_t){ .cx = C, .cy = C, .rx = GLASS_R, .ry = GLASS_R };
+#endif
     if (s->from == FIG_SPLIT_TOP) { v.mirror = s->edge; v.y0 = DISC_TOP; v.y1 = s->edge + 0.01f; }
     else { v.y0 = s->edge; v.y1 = 460; }
     vseg_cut(&v, DISC, s->edge, 16);
@@ -942,7 +968,7 @@ static int vseg_clean(vseg_t *v)
         if (fell && w > last + 0.6f) return 3;           // a lump
         if (w < last - 0.6f) fell = true;
         last = w;
-        if (!v->b[0].line && !v->b[1].line && fabsf((l + r) / 2 - v->bc) > 0.6f) return 4;
+        if (!v->b[0].line && !v->b[1].line && v->b[0].rx == v->b[1].rx && fabsf((l + r) / 2 - v->bc) > 0.6f) return 4;
     }
     return any ? 0 : 5;
 }

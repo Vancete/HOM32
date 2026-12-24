@@ -35,6 +35,7 @@ elseif(FIGOS_BOARD STREQUAL "waveshare-c6-amoled-2.16")
   idf_build_set_property(COMPILE_DEFINITIONS "FIG_W=480" APPEND)
   idf_build_set_property(COMPILE_DEFINITIONS "FIG_H=480" APPEND)
   idf_build_set_property(COMPILE_DEFINITIONS "GFX_BANDS=1" APPEND)
+  idf_build_set_property(COMPILE_DEFINITIONS "FIG_GLASS_CORNER=64" APPEND)
   idf_build_set_property(COMPILE_DEFINITIONS "FIG_BOARD_WS_C6_216=1" APPEND)
 endif()
 # The version in the app description (what esp_app_get_description, About and `version` show): core/fig_version.h's

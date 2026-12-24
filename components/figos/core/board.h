@@ -24,8 +24,14 @@ enum {
 uint32_t board_caps(void);
 /// Where the side buttons sit round the glass, degrees clockwise from 12 o'clock (the 1.75C, measured on the board):
 /// the tour's hint arcs and the simulator's bezel draw them there. A board whose one button is the knob has none.
+#if FIG_BOARD_WS_C6_216                 // all three on its top edge, from the screen's side: BOOT, PWR, IO10
+#define BOARD_BTN_TOP_DEG 0.0f
+#define BOARD_BTN_BOTTOM_DEG 333.0f
+#define BOARD_BTN_SIDE_DEG 27.0f
+#else
 #define BOARD_BTN_TOP_DEG 48.0f
 #define BOARD_BTN_BOTTOM_DEG 128.0f
+#endif
 /// The board's name, as Settings › About shows it.
 const char *board_name(void);
 /// The knob (a rotary encoder): detents turned since the last call, clockwise positive; 0 without one.

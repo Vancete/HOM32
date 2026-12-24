@@ -194,6 +194,37 @@ static float lerpf_(float a, float b, float t) { return a + (b - a) * t; }
 static float c01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 static float smooth(float u) { u = c01(u); return u * u * (3 - 2 * u); }
 
+#if FIG_GLASS_CORNER
+/// n points of a quarter-round's or a side's outline: its places along the glass's edge at depth r (fig_rim_at)
+static void capsule_outline(float t0, float t1, float *xy)
+{
+    const float th = RIM_THICK, mid = RIM_OUT - th / 2, r0 = RIM_OUT - th, cap = fig_rim_rad(th / 2, mid);
+    float a0 = t0 * PI_F / 180 + cap, a1 = fmaxf(a0, t1 * PI_F / 180 - cap), ex, ey, d;
+    int k = 0;
+    for (int i = 0; i < NO; i++, k++) fig_rim_at(a0 + (a1 - a0) * i / (NO - 1), RIM_OUT, &xy[2 * k], &xy[2 * k + 1], NULL);
+    fig_rim_at(a1, mid, &ex, &ey, &d);
+    for (int i = 0; i < 12; i++, k++) { float u = d - PI_F / 2 + PI_F * i / 11; xy[2 * k] = ex + th / 2 * cosf(u); xy[2 * k + 1] = ey + th / 2 * sinf(u); }
+    for (int i = 0; i < NI; i++, k++) fig_rim_at(a1 - (a1 - a0) * i / (NI - 1), r0, &xy[2 * k], &xy[2 * k + 1], NULL);
+    fig_rim_at(a0, mid, &ex, &ey, &d);
+    for (int i = 0; i < 12; i++, k++) { float u = d + PI_F / 2 + PI_F * i / 11; xy[2 * k] = ex + th / 2 * cosf(u); xy[2 * k + 1] = ey + th / 2 * sinf(u); }
+}
+/// The blind: the whole width of the glass down to yb, its lower corners round (as the glass's own when it's full).
+static void sheet_outline(float yb, float *xy)
+{
+    const float over = 4, l = -over, rr = FIG_REF_W + over;
+    yb = fminf(yb, FULL_YB);
+    const float rf = fminf(yb >= FULL_YB - 1 ? FIG_GLASS_CORNER : FILLET, 0.45f * yb), y1 = yb - rf;
+    int k = 0;
+    for (int i = 0; i < NO; i++, k++) {                 // up its left side, along the top, down the right one
+        const float s = (float)i / (NO - 1) * 3;
+        xy[2 * k] = s < 1 ? l : s < 2 ? l + (rr - l) * (s - 1) : rr;
+        xy[2 * k + 1] = s < 1 ? y1 + (-over - y1) * s : s < 2 ? -over : -over + (y1 + over) * (s - 2);
+    }
+    for (int i = 0; i < 12; i++, k++) { float a = PI_F / 2 * i / 11; xy[2 * k] = rr - over - rf + (rf + (i ? 0 : over)) * cosf(a); xy[2 * k + 1] = y1 + rf * sinf(a); }
+    for (int i = 0; i < NI; i++, k++) { xy[2 * k] = (FIG_REF_W - rf) + (2 * rf - FIG_REF_W) * i / (NI - 1); xy[2 * k + 1] = yb; }
+    for (int i = 0; i < 12; i++, k++) { float a = PI_F / 2 + PI_F / 2 * i / 11; xy[2 * k] = rf + (rf + (i == 11 ? over : 0)) * cosf(a); xy[2 * k + 1] = y1 + rf * sinf(a); }
+}
+#else
 static void capsule_outline(float t0, float t1, float *xy)
 {
     const float th = RIM_THICK, mid = RIM_OUT - th / 2, r0 = RIM_OUT - th, cap = th / 2 / mid * 180 / PI_F;
@@ -221,6 +252,8 @@ static void sheet_outline(float yb, float *xy)
     for (int i = 0; i < NI; i++, k++) { xy[2 * k] = frx + (flx - frx) * i / (NI - 1); xy[2 * k + 1] = yb; }
     for (int i = 0; i < 12; i++, k++) { float a = PI_F / 2 + (aL + 2 * PI_F - PI_F / 2) * i / 11; xy[2 * k] = flx + rf * cosf(a); xy[2 * k + 1] = fcy + rf * sinf(a); }
 }
+
+#endif
 
 #define SLIVER 0.2f                                 // the share of o the capsule takes to become the sliver
 /// The phases' boundaries for openness o: u along the rim, w capsule → sliver, v the drop.
@@ -345,7 +378,7 @@ static void slot_begin(const fig_menu_t *m, const fig_top_bar_t *b, int slot)
     sheet_begin(m, b->slot[slot].height);
     D.fromSlot = slot_copy(b, slot);
     D.slide = fabsf((D.t0 + D.t1) / 2 + 90) > 1 ? RUN : 0;            // a side slot runs to 12 o'clock first
-    D.yb0 = C - (RIM_OUT - RIM_THICK) + 6;
+    D.yb0 = C - (RIM_OUT - RIM_THICK) + 6;                            // (its inner edge)
 }
 
 void fig__menu_open_slot(const fig_menu_t *m, const fig_top_bar_t *b, int slot)
@@ -547,7 +580,7 @@ bool fig__menu_touch(bool on, float x, float y, double t)
         D.lx = x; D.ly = y; D.lt = t;
         if (D.followOpen) { pull_follow(y); return true; }
         // (a finger that landed on the rim reports skewed first samples: it decides at 32 px, as nav.c's recogniser)
-        bool rim = 233 - hypotf(D.x0 - 233, D.y0 - 233) < 24;
+        bool rim = fig_rim_depth(D.x0, D.y0) < 24;
         if (!D.moved && hypotf(dx, dy) > (rim ? 32 : 16)) {
             D.moved = true;
             if (SL) SL->pressed = -1;

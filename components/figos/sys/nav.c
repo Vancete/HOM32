@@ -352,7 +352,7 @@ static fig_grab_t gk;
 
 bool fig_nav_raw_cancel(void) { return G.rawCancel; }
 
-static float left_edge_at(float y) { float d = y - 233; float q = 233 * 233 - d * d; return 233 - (q > 0 ? sqrtf(q) : 0); }
+static float left_edge_at(float y) { return 233 - fig_glass_half(y); }
 static int policy_of(const fig_screen_t *s) { return s->swipe; }
 
 static const char *owner_name(void)
@@ -684,7 +684,7 @@ void nav_touch(bool on, float x, float y, double t)
         vtrack_add(&G.vx, t, x); vtrack_add(&G.vy, t, y);
         G.zTop = y < TOP_BAND;
         G.zLeft = x - left_edge_at(y) < LEFT_BAND;
-        G.zRim = 233 - hypotf(x - 233, y - 233) < RIM_BAND;
+        G.zRim = fig_rim_depth(x, y) < RIM_BAND;
         if (T.k != T_NONE && !catch_settling(x, y) && T.k != T_NONE) G.ignore = true;   // (settled: T_NONE, read below)
         if (T.k == T_NONE && !G.ignore) {
             s = G.s = fig_nav_top();
@@ -777,7 +777,12 @@ void nav_prof_add(const char *what, int64_t t0)
 static void black_disc(float cx, float cy, float r, float a)
 {
     int64_t t0 = esp_timer_get_time();
+#if FIG_GLASS_CORNER
+    extern float fig__glass_corner(float half);
+    if (a > 0.004f) fig_gfx_fill_rrect(cx - r, cy - r, 2 * r, 2 * r, fig__glass_corner(r), fig_rgb(0, 0, 0), a > 0.996f ? 1 : a);
+#else
     if (a > 0.004f) fig_gfx_fill_circle(cx, cy, r, fig_rgb(0, 0, 0), a > 0.996f ? 1 : a);
+#endif
     nav_prof_add("black disc", t0);
 }
 
@@ -805,7 +810,7 @@ static void draw(const fig_screen_t *s, fig_xf_t f, float a)
     FIG_SEM(int wasPart = host_sem_part(SEM_PART_SCREEN));
     if (s->field) {                                // its colour field: the glass filled, under everything it draws
         const fig_field_t *F = fig_field(s->field);
-        fig_gfx_fill_circle(FIG_X(&g, 233), FIG_Y(&g, 233), 234 * g.k, F->field, a);
+        fig_glass_fill(&g, 1, F->field, a);
     }
     s->draw(&g, a);
 #if GFX_BANDS
@@ -893,7 +898,11 @@ static void under_disc(const fig_screen_t *s, fig_xf_t f, float a, float cx, flo
     if (!opaque) black_disc_o(cx, cy, r, al);
 }
 /// The black disc covers the whole glass (opaque): what's under it can't show.
-static bool covers_glass(float cx, float cy, float r, float al) { return al >= 0.95f && hypotf(cx - 233, cy - 233) + 233 <= r; }
+static bool covers_glass(float cx, float cy, float r, float al)
+{
+    if (FIG_GLASS_CORNER) return al >= 0.95f && fmaxf(fabsf(cx - 233), fabsf(cy - 233)) + 230 <= r;    // (3 px: the corners show none of it)
+    return al >= 0.95f && hypotf(cx - 233, cy - 233) + 233 <= r;
+}
 
 // ----- ScrollAway (M3 ScrollAway.kt; the round shell's prototype, index.html appChrome) -----
 // maxScrollOut 36 dp, motion fraction 1 → 0.5 (scale and alpha, pivot at the top centre), maxOffset 24 dp up; hiding is

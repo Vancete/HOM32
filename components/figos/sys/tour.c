@@ -113,8 +113,12 @@ static const step_t STEPS[] = {
 #define SKIP_H 112.0f                // EdgeButton Small (56 dp), tonal: the only bottom button while a step shows
 #define BAND_THICK 44.0f             // the top bar's band (top_bar.c): 4 px in from the glass, 44 px thick
 #define BAND_MID (229.0f - BAND_THICK / 2)
+#if FIG_GLASS_CORNER
+#define BAND_MAX 58.0f               // (a square glass: its top edge and a little into its corners)
+#else
 #define BAND_MAX 70.0f               // the capsule's tips within ±70° of 12 o'clock: alone in the band, it may run a
                                      // little past TimeText's ±62° (nothing sits beside it)
+#endif
 #define BTN_HALF 11.0f               // a button arc's half sweep, degrees
 #define BTN_CLEAR 4.0f               // and the gap the capsule keeps from it
 
@@ -203,12 +207,21 @@ static void instruction(const step_t *s, const fig_theme_t *th)
 {
     fig_curved_style_t st = fig_curved_top(&FIG_TYPE_ARC_SMALL);              // the top bar's capsule labels
     float cap = fig_text_cap_height(&FIG_TYPE_ARC_SMALL);
-    st.radius = BAND_MID - cap / 2 + fig_curved_ascent(&st);                  // the caps centred on the band's middle
+    const bool btn = (s->btn == B_TOP || s->btn == B_BOTTOM) && !knobTour();   // (the knob's press lights the whole rim)
+#if FIG_GLASS_CORNER
+    if (btn && (BOARD_BTN_TOP_DEG < 34 || BOARD_BTN_BOTTOM_DEG > 326)) {      // the buttons are over it: straight, below their hint
+        const float y = FIG_REF_C - BAND_MID + 28, w = fig_text_width(&FIG_TYPE_ARC_SMALL, s->text) + 2 * FIG_PAD_SCREEN;
+        fig_rrect(&FIG_XF_ID, FIG_REF_C - w / 2, y - BAND_THICK / 2, w, BAND_THICK, FIG_RADIUS_FULL(BAND_THICK), th->primary, 1);
+        fig_text_mid(&FIG_TYPE_ARC_SMALL, s->text, &FIG_XF_ID, FIG_REF_C, y, th->onPrimary, 1);
+        return;
+    }
+#endif
+    st.radius = BAND_MID - cap / 2 + fig_curved_ascent(&st);                       // the caps centred on the band's middle
     st.max_sweep = 0;
-    float px2deg = 180 / (FIG_PI * BAND_MID);
+    float px2deg = fig_rim_rad(1, BAND_MID) * 180 / FIG_PI;
     float text = fig_curved_sweep(&st, s->text), half = text / 2 + FIG_PAD_SCREEN * px2deg;   // the capsule's tips
     float limit = BAND_MAX;
-    if ((s->btn == B_TOP || s->btn == B_BOTTOM) && !knobTour()) {   // (the knob's press lights the whole rim)                              // and clear of the button's arc
+    if (btn) {                                             // and clear of the button's arc
         float deg = s->btn == B_TOP ? BOARD_BTN_TOP_DEG : BOARD_BTN_BOTTOM_DEG;
         float near = fminf(deg, 360 - deg) - BTN_HALF - BTN_CLEAR;
         if (near < limit) limit = near;
@@ -219,7 +232,7 @@ static void instruction(const step_t *s, const fig_theme_t *th)
     }
     float capd = BAND_THICK / 2 * px2deg;                                     // the round caps' share of the sweep
     float t0 = (-90 - half + capd) * FIG_PI / 180, t1 = (-90 + half - capd) * FIG_PI / 180;
-    fig_gfx_arc(C, C, BAND_MID, BAND_THICK, t0, t1, th->primary, 1);
+    fig_rim_arc(&FIG_XF_ID, BAND_MID, BAND_THICK, t0, t1, th->primary, 1);
     st.angle = -90;
     fig_curved_draw(&st, s->text, th->onPrimary, 1);
 }
@@ -235,19 +248,19 @@ void fig_tour_draw(void)
         float u = fmodf(T.t, 1.4f) / 1.4f;                       // one run each 1.4 s, fading at both ends
         float o = u < 0.15f ? u / 0.15f : u > 0.8f ? (1 - u) / 0.2f : 1;
         float a1 = (20 + 60 * u) * FIG_PI / 180, a0 = a1 - 26 * FIG_PI / 180;   // (its tail clear of the capsule's ±70°)
-        fig_gfx_arc(C, C, 222, 10, a0 - 0.25f, a0, th->primary, 0.30f * o);    // its fading tail
-        fig_gfx_arc(C, C, 222, 10, a0, a1, th->primary, 0.95f * o);
+        fig_rim_arc(&f, 222, 10, a0 - 0.25f, a0, th->primary, 0.30f * o);    // its fading tail
+        fig_rim_arc(&f, 222, 10, a0, a1, th->primary, 0.95f * o);
     } else if (s->btn == B_TOP && knobTour()) {                  // the knob's press: the whole rim pulses
         float k = 0.5f + 0.5f * sinf(T.t * 4.2f);
-        fig_gfx_arc(C, C, 222, 6 + 4 * k, 0, 6.2832f, th->primary, 0.35f + 0.4f * k);
+        fig_rim_arc(&f, 222, 6 + 4 * k, 0, 6.2832f, th->primary, 0.35f + 0.4f * k);
     } else if (s->btn != B_NONE) {                               // the button: a short arc on the rim beside it, pulsing
         // where the button sits round the glass, degrees clockwise from 12 (the 1.75C, measured from a photo of the
         // board and set on it: the top button at about 48°, the bottom one at about 128°)
         float deg = s->btn == B_TOP ? BOARD_BTN_TOP_DEG : BOARD_BTN_BOTTOM_DEG;   // (core/board.h)
         float mid = (deg - 90) * FIG_PI / 180, half = BTN_HALF * FIG_PI / 180;    // (gfx angles: 0 at 3 o'clock)
         float k = 0.5f + 0.5f * sinf(T.t * 4.2f);                // about 0.7 pulses a second
-        fig_gfx_arc(C, C, 224, 14 + 6 * k, mid - half - 0.03f * k, mid + half + 0.03f * k, th->primary, 0.18f + 0.14f * k);   // (its halo kept off Skip's bowl)
-        fig_gfx_arc(C, C, 222, 10, mid - half, mid + half, th->primary, 0.75f + 0.25f * k);
+        fig_rim_arc(&f, 224, 14 + 6 * k, mid - half - 0.03f * k, mid + half + 0.03f * k, th->primary, 0.18f + 0.14f * k);   // (its halo kept off Skip's bowl)
+        fig_rim_arc(&f, 222, 10, mid - half, mid + half, th->primary, 0.75f + 0.25f * k);
     }
     instruction(s, th);
     float gx, gy, go;

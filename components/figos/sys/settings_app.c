@@ -359,10 +359,10 @@ static void battery_draw(const fig_xf_t *f, float a)
     bool usb = false, charging = false;
     int bat = board_battery(&usb, &charging);
     // the ring: 12 dp, 2 dp from the edge, a 60° gap at the top for TimeText
-    const float r = 217 * f->k, a0 = -PI_F / 2 + PI_F / 6, sweep = 2 * PI_F * (1 - 60.0f / 360);
-    fig_gfx_arc(FIG_X(f, C), FIG_Y(f, C), r, 24 * f->k, a0, a0 + sweep, th->surfaceContainer, a);
+    const float r = 217, a0 = -PI_F / 2 + PI_F / 6, sweep = 2 * PI_F * (1 - 60.0f / 360);
+    fig_rim_arc(f, r, 24, a0, a0 + sweep, th->surfaceContainer, a);
     float p = clamp01(batP.value);
-    if (p > 0.002f) fig_gfx_arc(FIG_X(f, C), FIG_Y(f, C), r, 24 * f->k, a0, a0 + sweep * p, th->primary, a);
+    if (p > 0.002f) fig_rim_arc(f, r, 24, a0, a0 + sweep * p, th->primary, a);
     fig_icon(f, FIG_ICON_BATTERY, C, 162, 48, th->onSurfaceVariant, a);
     char b[16];
     snprintf(b, sizeof b, "%d%%", bat < 0 ? 0 : bat);

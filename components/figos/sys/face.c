@@ -1037,7 +1037,12 @@ void fig__face_draw(const fig_xf_t *f, float a)
         fig_xf_t g = fig_xf_in(f, (fig_xf_t){ kk, o, ty });
         if (z < 0.999f) {
             float rr = 233 * kk + 3 * f->k;
+#if FIG_GLASS_CORNER
+            (void)rr;
+            fig_rim_arc(&g, C + 3 / kk, 6 / kk, 0, 2 * PI_F, fi == curFace ? th->surfaceContainerHigh : th->surfaceContainerLow, a);
+#else
             fig_gfx_arc(FIG_X(f, C + o), FIG_Y(f, C + ty), rr, 6 * f->k, 0, 2 * PI_F, fi == curFace ? th->surfaceContainerHigh : th->surfaceContainerLow, a);
+#endif
         }
         if (fi >= NFACES) {                                       // an app as the face: its face screen, small
             const fig_app_t *ap = fig_app_at(fi - NFACES);

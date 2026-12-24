@@ -686,7 +686,9 @@ static struct {
     double glyph_ms;               // a glyph rasterised on the board (performance.md: ~0.3 ms)
     double glass_mm;               // the glass's diameter (the panel's width shows across it)
     double refresh_ms, motion_fps; // the panel's refresh period (0: no refresh edges, a loop capped at 30 fps); a motion's least fps
-#if FIG_W == 240
+#if FIG_GLASS_CORNER
+} prof = { "waveshare-c6-amoled-2.16", "rrect", 480, 480, 66, 83, 1000, 1.5, 50, 200, 0.10, 0.5, 460000, 15, 16, 2048, 30, 4270, 28, false, 2, 0.6, 38.8, 0, 12 };   // (make SIZE=480 BANDS=1 CORNER=64)
+#elif FIG_W == 240
 } prof = { "crowpanel-1.28", "round", 240, 240, 0, 200, 210, 0.5, 33.3, 100, 0.10, 0.5, 96000, 15, 16, 2048, 30, 4270, 28, false, 1.25, 0.3, 31.4, 0, 25 };   // (make SIZE=240)
 #else
 } prof = { "waveshare-amoled-1.75c", "round", 466, 466, 0, 117, 210, 0.5, 33.3, 100, 0.10, 0.5, 360000, 15, 16, 2048, 30, 4270, 28, false, 2, 0.3, 44.5, 16.825, 25 };

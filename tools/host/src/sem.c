@@ -112,6 +112,10 @@ static const char *layer_name(const fig_text_layer_t *l)
 // panel: multi-size.md §7): the glass is the circle of r 233 about (233, 233).
 static bool outside_glass(float x, float y)
 {
+#if FIG_GLASS_CORNER
+    const float cr = FIG_GLASS_CORNER, ax = fabsf(x - FIG_REF_C) - (FIG_REF_C - cr), ay = fabsf(y - FIG_REF_C) - (FIG_REF_C - cr);
+    return ax > cr || ay > cr || (ax > 0 && ay > 0 && ax * ax + ay * ay > cr * cr);
+#endif
     float r = FIG_REF_C, dx = x - r, dy = y - r;
     return dx * dx + dy * dy > r * r;
 }
@@ -277,6 +281,7 @@ int host_sem_check(sem_problem_t *out, int cap, float min_target)
             float dx = fmaxf(fabsf(a->x0 - cx), fabsf(a->x1 - cx)), dy = fmaxf(fabsf(a->y0 - cy), fabsf(a->y1 - cy));
             float h = a->y1 - a->y0, rr = fminf(h / 2, (float)a->out);         // its container's corners (0: no container)
             float ex = dx - rr, ey = dy - rr, cut = a->out > 0 ? sqrtf(ex * ex + ey * ey) + rr - r : 0;   // (text alone: not judged by its box)
+            if (FIG_GLASS_CORNER) cut = a->out > 0 ? fmaxf(dx, dy) - r : 0;
             const char *why = a->s < 0.99f ? "not at full size" : cut > 1 ? "cut by the glass" : !a->ok ? "a tap on its middle doesn't hit it" : NULL;
             if (why && (p = problem(out, &n, cap, "list-end", a, NULL)))
                 snprintf(p->msg, sizeof p->msg, "screen \"%s\": the list's last row at the end of the list is %s (scale %.2f, %.0f px past the glass)", a->screen, why, a->s, cut > 0 ? cut : 0);

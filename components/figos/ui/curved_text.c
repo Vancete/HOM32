@@ -2,6 +2,7 @@
 #include "fig_os.h"
 #include "curved_text.h"
 #include "glyphs.h"
+#include "widgets.h"
 #include "esp_timer.h"
 
 #include <math.h>
@@ -189,12 +190,18 @@ static void blit(const cglyph_t *g, int ox, int oy, int cr, int cg, int cb, int 
 fig_curved_style_t fig_curved_top(const fig_text_style_t *t)
 {
     // Wear: TimeText 2 dp from the edge (PaddingDefaults.edgePadding), MaxSweepAngle 70°; 2 px a dp here
-    return (fig_curved_style_t){ t->font, t->size, FIG_CURVED_TOP, FIG_REF_C, FIG_REF_C, FIG_REF_C - 4, -90, 70, t->tracking };
+    return (fig_curved_style_t){ t->font, t->size, FIG_CURVED_TOP, FIG_REF_C, FIG_REF_C, FIG_REF_C - 4, -90, 70, t->tracking, 1 };
 }
 
 fig_curved_style_t fig_curved_bottom(const fig_text_style_t *t)
 {
-    return (fig_curved_style_t){ t->font, t->size, FIG_CURVED_BOTTOM, FIG_REF_C, FIG_REF_C, FIG_REF_C - 4, 90, 70, t->tracking };
+    return (fig_curved_style_t){ t->font, t->size, FIG_CURVED_BOTTOM, FIG_REF_C, FIG_REF_C, FIG_REF_C - 4, 90, 70, t->tracking, 1 };
+}
+
+void fig_curved_xf(fig_curved_style_t *st, const fig_xf_t *f)
+{
+    st->cx = FIG_X(f, FIG_REF_C); st->cy = FIG_Y(f, FIG_REF_C);
+    st->radius *= f->k; st->px *= f->k; st->glass *= f->k;
 }
 
 typedef struct { float sc, rb; int size4; } metrics_t;
@@ -211,6 +218,17 @@ static metrics_t metrics(const fig_curved_style_t *st)
     m.rb = st->side == FIG_CURVED_TOP ? st->radius - asc * m.sc : st->radius + desc * m.sc;
     if (m.rb < 1) m.rb = 1;
     return m;
+}
+
+/// Radians one px along the baseline takes: on the edge of a square glass, the edge's own measure (fig_rim_at).
+static float rad_px(const fig_curved_style_t *st, const metrics_t *m)
+{
+#if FIG_GLASS_CORNER
+    if (st->glass > 0) return fig_rim_rad(1 / st->glass, m->rb / (st->glass * FIG_REF_K));
+#else
+    (void)st;
+#endif
+    return 1 / m->rb;
 }
 
 static float width(const fig_curved_style_t *st, const metrics_t *m, const char *s, const char *end)
@@ -242,14 +260,14 @@ float fig_curved_sweep(const fig_curved_style_t *st, const char *s)
 {
     init();
     metrics_t m = metrics(st);
-    return width(st, &m, s, NULL) / m.rb * (180 / PI);
+    return width(st, &m, s, NULL) * rad_px(st, &m) * (180 / PI);
 }
 
 /// The text, cut to max_sweep with … at the end when it's longer.
 static const char *fit(const fig_curved_style_t *st, const metrics_t *m, const char *s, char *buf, size_t cap)
 {
     if (st->max_sweep <= 0) return s;
-    float limit = st->max_sweep * (PI / 180) * m->rb;
+    float limit = st->max_sweep * (PI / 180) / rad_px(st, m);
     if (width(st, m, s, NULL) <= limit) return s;
     float ell = width(st, m, "…", NULL) + st->spacing;
     size_t n = strlen(s);
@@ -289,10 +307,16 @@ void fig_curved_draw(const fig_curved_style_t *st, const char *text, fig_color_t
     const char *s = fit(st, &m, text, buf, sizeof buf);
     stbtt_fontinfo *fi = font(st->font);
     float total = width(st, &m, s, NULL), dir = st->side == FIG_CURVED_TOP ? 1 : -1;
-    float th0 = st->angle * (PI / 180) - dir * total / 2 / m.rb;
+#if FIG_GLASS_CORNER
+    // the panel's px over the reference's, and the glass's scale: what fig_rim_at's places are taken by
+    const float gk = st->glass * FIG_REF_K, rpx = st->glass > 0 ? rad_px(st, &m) / FIG_REF_K : 1 / m.rb;
+#else
+    const float rpx = 1 / m.rb;
+#endif
+    float th0 = st->angle * (PI / 180) - dir * total / 2 * rpx;
     // (the semantics tree is in the 466 reference space: the style's lengths, on the panel here, back over FIG_REF_K)
     FIG_SEM(host_sem_curved(s, st->cx / FIG_REF_K, st->cy / FIG_REF_K, (st->side == FIG_CURVED_TOP ? m.rb + st->px * 0.2f : m.rb + st->px * 0.8f) / FIG_REF_K,
-                            st->px / FIG_REF_K, th0 * 180 / PI, (th0 + dir * total / m.rb) * 180 / PI, a));
+                            st->px / FIG_REF_K, th0 * 180 / PI, (th0 + dir * total * rpx) * 180 / PI, a));
     int cr = (int)(fminf(fmaxf(c.r, 0), 1) * 255 + 0.5f), cg = (int)(fminf(fmaxf(c.g, 0), 1) * 255 + 0.5f);
     int cb = (int)(fminf(fmaxf(c.b, 0), 1) * 255 + 0.5f), a256 = (int)(fminf(a, 1) * 256);
 #if GFX_BANDS
@@ -310,9 +334,16 @@ void fig_curved_draw(const fig_curved_style_t *st, const char *text, fig_color_t
         stbtt_GetCodepointHMetrics(fi, (int)cp, &adv_u, &lsb);
         float adv = adv_u * m.sc;
         // the glyph's middle on the baseline circle, and the tangent there
-        float th = th0 + dir * (pen + adv / 2) / m.rb;
+        float th = th0 + dir * (pen + adv / 2) * rpx;
         float phi = th + dir * (PI / 2);
         float bx = st->cx + m.rb * cosf(th), by = st->cy + m.rb * sinf(th);
+#if FIG_GLASS_CORNER
+        if (st->glass > 0) {
+            fig_rim_at(th, m.rb / gk, &bx, &by, &phi);
+            if (dir < 0) phi += PI;
+            bx = st->cx + (bx - FIG_REF_C) * gk; by = st->cy + (by - FIG_REF_C) * gk;
+        }
+#endif
         float ox = bx - cosf(phi) * adv / 2, oy = by - sinf(phi) * adv / 2;   // its origin, half an advance back
 #if GFX_BANDS
         if (cp != ' ') {
