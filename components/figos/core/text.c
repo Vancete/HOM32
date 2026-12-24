@@ -435,7 +435,11 @@ static inline int alpha256(float a) { return a <= 0 ? 0 : a >= 1 ? 256 : (int)(a
 /// Splits a pen position into a whole pixel and a quarter-pixel phase.
 static inline void snap(float x, int *ix, int *phase)
 {
+#if GFX_BANDS
+    int q = (int)floorf(x * (4 / GLYPH_PHASE) + 0.5f) * GLYPH_PHASE;
+#else
     int q = (int)floorf(x * 4 + 0.5f);
+#endif
     *ix = q >> 2;            // (arithmetic shift: floor for negatives too)
     *phase = q & 3;
 }
@@ -444,6 +448,11 @@ static inline void snap(float x, int *ix, int *phase)
 typedef struct { float x; int y; uint32_t c; int a; } draw_ctx;
 
 #if GFX_BANDS
+#ifdef HOST
+static void keep(void *ctx, const placed_t *p, int q) { (void)ctx; for (int ph = 0; ph < 4; ph += GLYPH_PHASE) glyph_ref(p->fid, p->gi, q, ph); }
+/// Every letter of s in st at every place it may be drawn at, into the store (tools/board/make-glyphs.py).
+void text__keep(const fig_text_style_t *st, const char *s) { fig_text_style_t ps = fig_text_scaled(st, FIG_REF_K); run(&ps, s, -1, keep, NULL); }
+#endif
 static gpos_t held[48];                // the glyphs of the run being drawn (recorded together)
 static int nheld;
 static void flush(const draw_ctx *d) { if (nheld) glyphs_draw(held, nheld, 0, 0, d->c, d->a, NULL); nheld = 0; }

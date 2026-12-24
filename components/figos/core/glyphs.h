@@ -19,6 +19,7 @@ typedef struct {
 } ghdr_t;
 
 #define GKEY(font, q, phase, gi) ((uint64_t)(font) << 30 | (uint64_t)(q) << 18 | (uint64_t)(phase) << 16 | (uint32_t)(gi))   // 38 bits
+#define GLYPH_PHASE 2                  // letters are kept at every half pixel (in quarters), across: more would double the store
 #define GKEY_ICON 200                  // the toolkit's icons, as a font: gi the icon, q its size
 #define GLYPH_MAX_W 254                // px: wider ones aren't kept
 

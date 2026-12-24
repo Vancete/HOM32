@@ -166,6 +166,7 @@ static const op_t *op_at(int i) { return (const op_t *)(const void *)(arena + (s
 #include "esp_cpu.h"
 static struct { dl_fn fn; uint32_t n; uint64_t cyc, px; } prof[16];
 static uint64_t prof_clear;
+static struct { int n, slow; int64_t rec, out, worst; } prof_f;    // the frames sent: recording them, drawing and sending
 static bool prof_on;
 static void prof_add(dl_fn fn, uint32_t cyc, uint32_t px)
 {
@@ -180,6 +181,9 @@ static void cmd_prof(const char *a, const char *b)
     prof_on = true;
     const uint32_t mhz = CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ;
     printf("@P clear %u us\n", (unsigned)(prof_clear / mhz));
+    if (prof_f.n) printf("@F %d frames: %.1f ms recording, %.1f drawing and sending, the worst %.1f; %d over 50 ms\n", prof_f.n, prof_f.rec / 1000.0 / prof_f.n,
+                         prof_f.out / 1000.0 / prof_f.n, prof_f.worst / 1000.0, prof_f.slow);
+    memset(&prof_f, 0, sizeof prof_f);
     for (int i = 0; i < 16 && prof[i].fn; i++)
         printf("@P %08x %u us %u calls %u px\n", (unsigned)(uintptr_t)prof[i].fn, (unsigned)(prof[i].cyc / mhz), (unsigned)prof[i].n, (unsigned)prof[i].px);
     printf("@OK gfxprof\n");
@@ -450,6 +454,11 @@ void gfx_end(void)
     gfx_send_occ_us = t3 - t1;
     if (sent) { gfx_sends++; st.sends++; gfx_send_us += t3 - t1; }
     if (t3 - t1 > st.out_max) st.out_max = t3 - t1;
+    if (sent) {
+        prof_f.n++; prof_f.rec += t1 - t_begin; prof_f.out += t3 - t1;
+        if (t3 - t_begin > prof_f.worst) prof_f.worst = t3 - t_begin;
+        if (t3 - t_begin > 50000) prof_f.slow++;
+    }
     st.frames++;
     if (sent && gfx_mark_t0) {
         ESP_LOGI(TAG, "touch to photon: sampled +0, recorded +%.1f, sent +%.1f ms", (t1 - gfx_mark_t0) / 1000.0, (t3 - gfx_mark_t0) / 1000.0);

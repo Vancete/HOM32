@@ -26,7 +26,7 @@ static const char *TAG = "glyphs";
 #define TAB_AT SECTOR
 #define DATA_AT (SECTOR + GSLOTS * 8)
 #define MAGIC 0x31594C47u              // "GLY1"
-#define FORMAT 3                       // the rows' code, the gamma, the icons' rasteriser: a change makes the store again
+#define FORMAT 4                       // the rows' code, the gamma, the icons' rasteriser: a change makes the store again
 
 typedef struct { uint32_t magic, format, fonts, w; } head_t;
 #define HDR(ns) (offsetof(ghdr_t, at) + (size_t)(ns) * 2)   // a glyph's header and its ns rows' places: then the rows

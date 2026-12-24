@@ -101,6 +101,9 @@ static const fig_text_style_t *row_style(int q)
 {
     static fig_text_style_t *st;            // 0…120 %
     static bool *made;
+#if GFX_BANDS
+    q = (q + 2) / 5 * 5;                    // (every size there is kept in flash: a few of them, and a row steps through them)
+#endif
     if (q < 1 || q > 120) return NULL;
     if (!st) { st = heap_caps_calloc(121, sizeof *st, MALLOC_CAP_SPIRAM); made = heap_caps_calloc(121, sizeof *made, MALLOC_CAP_SPIRAM); }
     if (!st || !made) return NULL;

@@ -667,7 +667,12 @@ static void draw_loupe(fig_textview_t *tv, const fig_xf_t *f, float a)
             c = nc;
         }
         if (i0 >= 0 && i1 > i0) {
-            fig_text_style_t big = fig_text_scaled(st, z * lf.s);
+#if GFX_BANDS
+            const float zs = roundf(z * lf.s * 5) / 5;                 // (each size is kept in flash: a few steps of it)
+#else
+            const float zs = z * lf.s;
+#endif
+            fig_text_style_t big = fig_text_scaled(st, zs);
             const fig_text_layer_t *tl = layer_of(p, &big, i0, i1);
             float bx = MX(x_at(p, l, i0)), by = MY(base) + (st->line * z * lf.s - big.line) / 2;
             if (tl) fig_layer(tl, f, bx, by, th->onSurface, al);

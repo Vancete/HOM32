@@ -349,7 +349,7 @@ void fig_curved_draw(const fig_curved_style_t *st, const char *text, fig_color_t
         if (cp != ' ') {
             float co = cosf(phi), si = sinf(phi);
             if (co > 0 && fabsf(si) < 0.004f && fabsf(k - 1) < 0.004f) {       // upright: the kept glyph as it is
-                int q = (int)floorf(ox * 4 + 0.5f);
+                int q = (int)floorf(ox * (4 / GLYPH_PHASE) + 0.5f) * GLYPH_PHASE;
                 if (nf < 40) flat[nf++] = (gpos_t){ text__glyph(st->font, cp, rest, q & 3), (int16_t)(q >> 2), (int16_t)floorf(oy + 0.5f) };
             } else if (nt < 40) turned[nt++] = (gturn_t){ text__glyph(st->font, cp, rest, 0), ox, oy, co, si };
         }

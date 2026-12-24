@@ -343,6 +343,20 @@ static void run_line(char *line)
         else for (int i = 0; i < FIG_W * FIG_H; i++) if ((uint16_t)((sh[i] >> 8) | (sh[i] << 8)) != host_panel[i]) bad++;
         if (bad || gfx__burst_count() < min) { fprintf(stderr, "panel-check: %d pixels differ, %d burst frames (wanted %d)\n", bad, gfx__burst_count(), min); exit(1); }
     }
+#if GFX_BANDS
+    else if (!strcmp(cmd, "glyphs")) {           // glyphs: the letters any text may need, into the glyph store (FIGOS_GLYPHS_OUT)
+        extern void text__keep(const fig_text_style_t *st, const char *s);
+        static const fig_text_style_t *const ROLES[] = { &FIG_TYPE_BODY_LARGE, &FIG_TYPE_BODY_MEDIUM, &FIG_TYPE_BODY_SMALL, &FIG_TYPE_BODY_EXTRA_SMALL,
+            &FIG_TYPE_LABEL_MEDIUM, &FIG_TYPE_LABEL_SMALL, &FIG_TYPE_TITLE_LARGE, &FIG_TYPE_TITLE_MEDIUM, &FIG_TYPE_TITLE_SMALL };
+        static const fig_text_style_t *const NUMERALS[] = { &FIG_TYPE_FACE_MODULAR, &FIG_TYPE_FACE_BOLD, &FIG_TYPE_FACE_COMPANION, &FIG_TYPE_FACE_CARD,
+            &FIG_TYPE_NUMERAL_EXTRA_LARGE, &FIG_TYPE_NUMERAL_LARGE, &FIG_TYPE_NUMERAL_MEDIUM, &FIG_TYPE_NUMERAL_SMALL, &FIG_TYPE_NUMERAL_EXTRA_SMALL };
+        char ascii[96];
+        for (int i = 0; i < 95; i++) ascii[i] = (char)(32 + i);
+        ascii[95] = 0;
+        for (int i = 0; i < (int)(sizeof ROLES / sizeof ROLES[0]); i++) { text__keep(ROLES[i], ascii); text__keep(ROLES[i], "áéíóúüñÁÉÍÓÚÑ¿¡ç°·…–"); }
+        for (int i = 0; i < (int)(sizeof NUMERALS / sizeof NUMERALS[0]); i++) text__keep(NUMERALS[i], "0123456789:-");
+    }
+#endif
     else if (!strcmp(cmd, "console")) {          // console CMD [ARGS]: a console command (the board's), e.g. an app's own
         extern void host_console(const char *cmd, const char *a);
         if (sscanf(args, "%63s", a) != 1) bad(line);
@@ -1678,6 +1692,9 @@ int main(int argc, char **argv)
     else { fprintf(stderr, "unknown command %s\n", argv[1]); return 2; }
     if (opt.hashes) fclose(opt.hashes);
     if (opt.frames) fclose(opt.frames);
+#if GFX_BANDS
+    { extern void glyphs_save(const char *path); const char *g = getenv("FIGOS_GLYPHS_OUT"); if (g) glyphs_save(g); }
+#endif
     fflush(stdout);
     _exit(r);                       // the firmware's tasks are parked on their waits: leave them there
 }
