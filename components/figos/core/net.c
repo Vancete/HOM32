@@ -77,8 +77,8 @@ static uint8_t lockBssid[6];             // the console's `wifi bssid`: join thi
 static void apply(const char *ssid, const char *pass)
 {
     memset(&wc, 0, sizeof wc);
-    strncpy((char *)wc.sta.ssid, ssid, sizeof wc.sta.ssid);
-    strncpy((char *)wc.sta.password, pass, sizeof wc.sta.password);
+    memcpy(wc.sta.ssid, ssid, strnlen(ssid, sizeof wc.sta.ssid));             // (no end byte when full: the driver's rule)
+    memcpy(wc.sta.password, pass, strnlen(pass, sizeof wc.sta.password));
     wc.sta.threshold.authmode = pass[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
     wc.sta.pmf_cfg.capable = true;
     // every channel scanned, the strongest access point of the network joined: with a mesh (two or more access points

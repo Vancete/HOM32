@@ -12,13 +12,17 @@
 #include "pomodoro.h"
 #include "timer.h"
 #include "playground.h"
+#ifndef FIG_BOARD_WS_C6_216
 #include "lamp.h"
+#endif
 #include "orbit.h"
 
 void app_main(void)
 {
     fig_app_register(&TIMER_APP);
+#ifndef FIG_BOARD_WS_C6_216               // (not in that build at all: main/CMakeLists.txt)
     fig_app_register(&LAMP_APP);          // (only on a board with LEDs: its .needs)
+#endif
     fig_app_register(&ORBIT_APP);
     fig_app_register(&POMODORO_APP);
     fig_app_register(&TILES_APP);

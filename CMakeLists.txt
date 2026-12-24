@@ -4,7 +4,8 @@ cmake_minimum_required(VERSION 3.16)
 set(EXTRA_COMPONENT_DIRS ${CMAKE_CURRENT_LIST_DIR}/apps)
 # The board (design/os/multi-size.md section 3.1): the Waveshare 1.75C by default; -DFIGOS_BOARD=crowpanel-1.28 (or the
 # environment's FIGOS_BOARD) builds for the Elecrow CrowPanel 1.28" rotary display, in its own build folder with its
-# own sdkconfig (bin/figos-board --board crowpanel-1.28 does both).
+# own sdkconfig (bin/figos-board --board crowpanel-1.28 does both). waveshare-c6-amoled-2.16: the Waveshare
+# ESP32-C6-Touch-AMOLED-2.16, another chip altogether (design/os/esp32-c6.md), so its defaults stand alone.
 if(NOT FIGOS_BOARD AND DEFINED ENV{FIGOS_BOARD})
   set(FIGOS_BOARD $ENV{FIGOS_BOARD})
 endif()
@@ -14,8 +15,13 @@ endif()
 if(FIGOS_BOARD STREQUAL "crowpanel-1.28")
   set(SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults;${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults.crowpanel-1.28")
   set(SDKCONFIG "${CMAKE_BINARY_DIR}/sdkconfig")
+elseif(FIGOS_BOARD STREQUAL "waveshare-c6-amoled-2.16")
+  set(SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults.c6-amoled-2.16")
+  set(SDKCONFIG "${CMAKE_BINARY_DIR}/sdkconfig")
+  # installed apps' runtime (Xtensa's here, and no memory for it) and Lamp (the CrowPanel's LEDs)
+  set(EXCLUDE_COMPONENTS wamr lamp)
 elseif(NOT FIGOS_BOARD STREQUAL "waveshare-amoled-1.75c")
-  message(FATAL_ERROR "FIGOS_BOARD ${FIGOS_BOARD}: no such board (waveshare-amoled-1.75c, crowpanel-1.28)")
+  message(FATAL_ERROR "FIGOS_BOARD ${FIGOS_BOARD}: no such board (waveshare-amoled-1.75c, crowpanel-1.28, waveshare-c6-amoled-2.16)")
 endif()
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 idf_build_set_property(FIGOS_BOARD ${FIGOS_BOARD})
@@ -23,6 +29,13 @@ if(FIGOS_BOARD STREQUAL "crowpanel-1.28")
   idf_build_set_property(COMPILE_DEFINITIONS "FIG_W=240" APPEND)
   idf_build_set_property(COMPILE_DEFINITIONS "FIG_H=240" APPEND)
   idf_build_set_property(COMPILE_DEFINITIONS "FIG_BOARD_CROWPANEL=1" APPEND)
+elseif(FIGOS_BOARD STREQUAL "waveshare-c6-amoled-2.16")
+  # the component manager's lock names a target: this one's own, or a build here would rewrite the S3's
+  idf_build_set_property(DEPENDENCIES_LOCK "${CMAKE_CURRENT_LIST_DIR}/dependencies.lock.esp32c6")
+  idf_build_set_property(COMPILE_DEFINITIONS "FIG_W=480" APPEND)
+  idf_build_set_property(COMPILE_DEFINITIONS "FIG_H=480" APPEND)
+  idf_build_set_property(COMPILE_DEFINITIONS "GFX_BANDS=1" APPEND)
+  idf_build_set_property(COMPILE_DEFINITIONS "FIG_BOARD_WS_C6_216=1" APPEND)
 endif()
 # The version in the app description (what esp_app_get_description, About and `version` show): core/fig_version.h's
 # number, then the commit. Worked out when CMake runs, so a commit reconfigures; -dirty is as of that run.

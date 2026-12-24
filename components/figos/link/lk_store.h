@@ -36,11 +36,21 @@
 #define LKS_CHUNK_HDR (LKS_APP + LKS_HOST + 12)
 #define LKS_CHUNK_MAX 3968                           // a file chunk's data, at most
 #define LKS_META_MAX 512
+#if FIG_NO_PSRAM                         // (the index is in internal RAM: 48 bytes a chunk, 100 a message)
+#define LKS_FILE_MAX (256u * 1024u)
+#else
 #define LKS_FILE_MAX (512u * 1024u)
+#endif
 
+#if FIG_NO_PSRAM
+#define LKS_MAX_PEERS 16
+#define LKS_MAX_MSGS 48
+#define LKS_MAX_CHUNKS 96
+#else
 #define LKS_MAX_PEERS 64
 #define LKS_MAX_MSGS 512
 #define LKS_MAX_CHUNKS 1024
+#endif
 #define LKS_MAX_MARKS 8
 
 typedef struct {

@@ -1,0 +1,25 @@
+# Name,   Type, SubType,  Offset,    Size
+# figOS on the Waveshare ESP32-C6-Touch-AMOLED-2.16: 16 MiB of flash (design/os/esp32-c6.md). Layout 2's names and
+# subtypes (partitions.csv), so the store, Link's store and the recovery record need no new code, and three more:
+nvs,      data, nvs,      0x9000,    0x6000
+otadata,  data, ota,      0xf000,    0x2000
+phy_init, data, phy,      0x11000,   0x1000
+nvs_keys, data, nvs_keys, 0x12000,   0x1000
+sysrec,   data, 0x41,     0x13000,   0x2000
+updmeta,  data, 0x42,     0x15000,   0x2000
+# the 802.15.4 side (Zigbee's network, its factory data; Matter's factory data): kept for the home controller
+zb_storage, data, fat,    0x17000,   0x4000
+zb_fct,   data, fat,      0x1b000,   0x1000
+fctry,    data, nvs,      0x1c000,   0x4000
+ota_0,    app,  ota_0,    0x20000,   0x500000
+ota_1,    app,  ota_1,    0x520000,  0x500000
+coredump, data, coredump, 0xa20000,  0x40000
+# glyphs and icons rasterised once and read back through the cache (core/glyphs.c): there is no PSRAM to keep them in
+glyphs,   data, 0x45,     0xa60000,  0x200000
+# a recording while it is made (core/voice_flash.c): 30 s at 16 kHz is 960 KB, more than the chip's whole RAM; two of
+# them, so the last one stays readable until the next starts
+rec,      data, 0x46,     0xc60000,  0x1e0000
+storage,  data, 0x44,     0xe40000,  0x120000
+figstore, data, 0x40,     0xf60000,  0x80000
+# the home controller's devices, rooms and scenes
+home,     data, nvs,      0xfe0000,  0x20000

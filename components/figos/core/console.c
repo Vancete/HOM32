@@ -76,7 +76,11 @@ static void handle(char *line)
         if (settings_get(a, v, sizeof v)) printf("@OK %s %s\n", a, secret ? "(set)" : v);
         else printf("@OK %s (not set)\n", a);
     } else if (!strcmp(cmd, "tone")) console_want_tone = true;
+#if GFX_BANDS
+    else if (!strcmp(cmd, "bench")) printf("@ERR bench: it draws into a whole frame, which this board has no memory for\n");
+#else
     else if (!strcmp(cmd, "bench")) shapes_bench();
+#endif
     else if (!strcmp(cmd, "version")) {
         const esp_app_desc_t *d = esp_app_get_description();
         char elf[17];

@@ -369,12 +369,12 @@ bool gfx_again(void)
         pass_begin();
         return true;
     }
-    if (overflow && win1 - win0 > 16) { win1 = win0 + ((win1 - win0) / 2 & ~1); pass_begin(); return true; }
+    if (overflow && win1 - win0 > 16) { win1 = win0 + (((win1 - win0) / 2) & ~1); pass_begin(); return true; }
     if (overflow) ESP_LOGE(TAG, "rows %d to %d don't fit the list: drawn in part", win0, win1);
     send_box((box_t){ 0, win0, FIG_W, win1 });
     if (win1 >= FIG_H) return false;
     int h = win1 - win0;
-    win0 = win1; win1 = win0 + h * 3 / 2 & ~1;
+    win0 = win1; win1 = win0 + ((h * 3 / 2) & ~1);
     if (win1 > FIG_H) win1 = FIG_H;
     pass_begin();
     return true;

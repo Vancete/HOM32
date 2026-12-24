@@ -19,6 +19,7 @@ enum {
     BOARD_CAP_IMU = 1 << 4, BOARD_CAP_SPEAKER = 1 << 5, BOARD_CAP_MIC = 1 << 6, BOARD_CAP_BATTERY = 1 << 7,
     BOARD_CAP_POWER_OFF = 1 << 8, BOARD_CAP_LEDS = 1 << 9, BOARD_CAP_TE = 1 << 10,
     BOARD_CAP_EMISSIVE = 1 << 11,   // black pixels are off (AMOLED); an LCD's backlight lights black too
+    BOARD_CAP_SIDE = 1 << 12,       // a third button (board_side)
 };
 uint32_t board_caps(void);
 /// Where the side buttons sit round the glass, degrees clockwise from 12 o'clock (the 1.75C, measured on the board):
@@ -73,6 +74,8 @@ bool board_touch(int *x, int *y);
 /// The top button (talk) and the bottom one, held now.
 bool board_top(void);
 bool board_bottom(void);
+/// A third button, on a board with BOARD_CAP_SIDE (the Waveshare C6 2.16).
+bool board_side(void);
 
 /// Acceleration in g, gravity included (the chip's axes; on only while the IMU service runs: imu.h).
 bool board_accel(float *ax, float *ay, float *az);

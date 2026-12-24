@@ -23,7 +23,11 @@
 static const char *TAG = "http";
 
 #define SLOTS 6                          // one running, four waiting, one being handed back
+#if FIG_NO_PSRAM
+#define BODY_MAX (12 * 1024)             // an answer, and as much again for its JSON tree, beside a TLS session
+#else
 #define BODY_MAX (64 * 1024)
+#endif
 
 typedef struct {
     int id;                              // 0: free

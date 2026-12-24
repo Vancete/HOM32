@@ -18,6 +18,9 @@ static void scratch_free(void *p);
 #define STB_TRUETYPE_IMPLEMENTATION
 #define STBTT_malloc(x, u) ((void)(u), scratch_alloc(x))
 #define STBTT_free(x, u) ((void)(u), scratch_free(x))
+#if GFX_BANDS
+#define STBTT_HHEAP_COUNT 32              // active edges to a piece: a glyph has a dozen at once (2000 are 56 KB)
+#endif
 #include "third_party/stb_truetype.h"
 
 #define PSRAM (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)

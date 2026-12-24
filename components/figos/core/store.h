@@ -29,8 +29,13 @@
 #define FSTORE_VALUE_MAX 3968             // a value, at most (one record fits a sector)
 #define FSTORE_TXN_OPS 16                 // changes in one transaction, at most
 #define FSTORE_TXN_BYTES (16 * 1024)      // and their values, together
-#define FSTORE_MAX_KEYS 1024              // keys on the device, every app's
+#if FIG_NO_PSRAM                          // the index is in internal RAM, 48 bytes a key
+#define FSTORE_MAX_KEYS 128
+#define FSTORE_APP_KEYS 64
+#else
+#define FSTORE_MAX_KEYS 1024              // keys on the device, every app's (a power of two)
 #define FSTORE_APP_KEYS 256               // keys of one app with a quota, so one app can't take every key
+#endif
 
 enum { FSTORE_PUT = 1, FSTORE_DEL, FSTORE_CLEAR };
 typedef struct {

@@ -233,7 +233,7 @@ void pm_init(void)
     held = true;
     ready = true;
     if (enabled) {
-        esp_pm_config_t c = { .max_freq_mhz = 240, .min_freq_mhz = 80, .light_sleep_enable = true };
+        esp_pm_config_t c = { .max_freq_mhz = CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ, .min_freq_mhz = 80, .light_sleep_enable = true };
         e = esp_pm_configure(&c);
         if (e != ESP_OK) ESP_LOGW(TAG, "esp_pm_configure: %s", esp_err_to_name(e));
         esp_sleep_enable_gpio_wakeup();
@@ -245,7 +245,7 @@ void pm_init(void)
     }
     usb_check();
     apply();
-    ESP_LOGI(TAG, "power management %s: CPU %s, Wi-Fi power save %s with the screen off", enabled ? "on" : "off (setting pm)",
-             enabled ? "80-240 MHz, light sleep when idle" : "240 MHz", enabled ? ps_name(psLow) : "none");
+    ESP_LOGI(TAG, "power management %s: CPU %s%d MHz%s, Wi-Fi power save %s with the screen off", enabled ? "on" : "off (setting pm)",
+             enabled ? "80-" : "", CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ, enabled ? ", light sleep when idle" : "", enabled ? ps_name(psLow) : "none");
     pm_log('b', (float)bootReason / 10, 0);
 }

@@ -9,7 +9,11 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#if FIG_NO_PSRAM
+#define LOGRING_SIZE (4 * 1024)            // (all of it internal RAM there)
+#else
 #define LOGRING_SIZE (64 * 1024)
+#endif
 
 /// Hooks ESP-IDF's log output (esp_log_set_vprintf) and adds the previous boot's last lines (RTC) to the ring.
 void logring_init(void);

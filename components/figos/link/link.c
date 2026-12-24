@@ -194,6 +194,21 @@ static bool make_identity(void)
     return true;
 }
 
+// The network side (its task, its queues) and the durable store: from boot where there is PSRAM. Without it they're
+// about 40 KB of the only RAM, taken once they have a use: a host app is paired, or the pairing window opens.
+#if FIG_NO_PSRAM
+#define LINK_LAZY 1
+#else
+#define LINK_LAZY 0
+#endif
+static void durable_open(void);
+static void services(void)
+{
+    const int paired = link_host_count();
+    if (L->have_id && (!LINK_LAZY || paired || L->pst == LP_WAITING)) link_net_start(L->priv);
+    if (LINK_LAZY && paired && !L->store) durable_open();
+}
+
 static void identity_ready(void)
 {
     lk_x25519_public(L->pub, L->priv);
@@ -203,7 +218,7 @@ static void identity_ready(void)
     if (settings_get("name", n, sizeof n)) snprintf(L->name, sizeof L->name, "%s", n);
     else snprintf(L->name, sizeof L->name, "figOS-%.4s", L->fp);
     L->have_id = true;
-    link_net_start(L->priv);
+    services();
 }
 
 static void load(void)
@@ -982,6 +997,7 @@ void link_pair_open(void)
     L->pst = LP_WAITING;
     L->pair_until = now() + PAIR_WINDOW_S;
     L->pair_addr[0] = 0;
+    services();
     char info[96];
     int n = snprintf(info, sizeof info, "{\"name\":\"%s\",\"os\":\"figOS\"}", L->name);
     link_net_cmd(&(link_cmd_t){ .kind = NC_PAIR_OPEN, .data = ps_dup(info, (size_t)n), .len = n });
@@ -1063,6 +1079,7 @@ static void pair_store(void)
         pair_fail("This device couldn't store the pairing. Try again.");
         return;
     }
+    services();
     link_net_cmd(&(link_cmd_t){ .kind = NC_PAIR_STORED });
     L->pst = LP_PAIRED;
     L->pair_fails = 0;
@@ -1375,13 +1392,8 @@ static double link_due(void)
     return d;
 }
 
-void fig__link_init(void)
+static void durable_open(void)
 {
-    if (L) return;
-    fig__link_due = link_due;
-    L = heap_caps_calloc(1, sizeof *L, MALLOC_CAP_SPIRAM);
-    if (!L) { ESP_LOGW(TAG, "no memory for Link"); return; }
-    load();
     lks_flash_t fl;
     if (lk_flash_open(&fl) && (L->store = lks_open(&fl))) {
         L->q = lkq_open(L->store, &(lkq_io_t){ q_send, q_room, q_done, q_deliver, q_utc, q_up, q_rand, NULL, q_can_write, q_saved },
@@ -1391,6 +1403,16 @@ void fig__link_init(void)
         lks_stats(L->store, &used, &fr, NULL, NULL);
         ESP_LOGI(TAG, "durable store: %u bytes waiting, %d sectors used, %d free", (unsigned)lks_used(L->store, NULL), used, fr);
     } else ESP_LOGW(TAG, "durable store not opened: durable messages are off");
+}
+
+void fig__link_init(void)
+{
+    if (L) return;
+    fig__link_due = link_due;
+    L = heap_caps_calloc(1, sizeof *L, MALLOC_CAP_SPIRAM);
+    if (!L) { ESP_LOGW(TAG, "no memory for Link"); return; }
+    load();
+    if (LINK_LAZY) services(); else durable_open();
     fig_console_add("link", cmd_link);
     ESP_LOGI(TAG, "%s, %d paired", L->name, link_host_count());
 }

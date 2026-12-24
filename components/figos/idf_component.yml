@@ -1,7 +1,21 @@
 dependencies:
   idf: ">=5.5"
-  waveshare/esp32_s3_touch_amoled_1_75c: "^3.0.0"
   espressif/cjson: "~1.7"
+  waveshare/esp32_s3_touch_amoled_1_75c:
+    version: "^3.0.0"
+    rules:
+      - if: "target in [esp32s3]"
   # the Elecrow CrowPanel 1.28 (FIGOS_BOARD=crowpanel-1.28): its GC9A01 panel and its five WS2812 LEDs
-  espressif/esp_lcd_gc9a01: "^2.0.0"
-  espressif/led_strip: "^3.0.0"
+  espressif/esp_lcd_gc9a01:
+    version: "^2.0.0"
+    rules:
+      - if: "target in [esp32s3]"
+  espressif/led_strip:
+    version: "^3.0.0"
+    rules:
+      - if: "target in [esp32s3]"
+  # the Waveshare C6 2.16 (FIGOS_BOARD=waveshare-c6-amoled-2.16) has no BSP here: its codecs' driver alone
+  espressif/esp_codec_dev:
+    version: "~1.5"
+    rules:
+      - if: "target in [esp32c6]"

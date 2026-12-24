@@ -16,6 +16,9 @@
 #include "freertos/semphr.h"
 #include "esp_timer.h"
 #include "pm.h"
+#if FIG_NO_PSRAM
+#include "voice_flash.h"
+#endif
 
 static const char *TAG = "audio";
 #define MAX_SECONDS 30
@@ -128,19 +131,29 @@ static void play_sfx(int kind, bool forRec, float gain)
         note_t nt = FIG_SFX_NOTES[kind][n];
         if (nt.f <= 0) break;
         int total = (int)((nt.d + 0.03f) * AUDIO_RATE), len = (int)(nt.d * AUDIO_RATE);
+        // an 8 ms exponential attack from 1/1200 of the peak, then an exponential decay to it over the rest
+        const float w = 2 * 3.14159265f * nt.f / AUDIO_RATE, floor_ = 0.0001f / 0.12f;
+        const int attack = (int)(0.008f * AUDIO_RATE);
+        const int64_t c2 = (int64_t)(2 * cosf(w) * (1 << 29));                          // Q29
+        const int64_t up = (int64_t)(expf(-logf(floor_) / attack) * (1 << 30));         // Q30, a sample's step
+        const int64_t down = (int64_t)(expf(logf(floor_) / (len - attack)) * (1 << 30));
+        int64_t y1 = 0, y2 = (int64_t)(-sinf(w) * (1 << 29));                           // Q29: sin(0), sin(-w)
+        int64_t env = (int64_t)(peak * floor_ * 65536);                                 // Q16, the peak's units
         for (int i0 = 0; i0 < total; i0 += CHUNK) {
             if (!forRec && recOn) return;
             int k = total - i0 < CHUNK ? total - i0 : CHUNK;
             for (int i = 0; i < k; i++) {
                 int j = i0 + i;
-                float v = 0;
+                int32_t v = 0;
                 if (j < len) {
-                    float t = (float)j / AUDIO_RATE;
-                    float env = t < 0.008f ? expf(logf(0.0001f / 0.12f) * (1 - t / 0.008f))
-                                           : expf(logf(0.0001f / 0.12f) * (t - 0.008f) / (nt.d - 0.008f));
-                    v = sinf(2 * 3.14159265f * nt.f * t) * peak * env;
+                    // the sine as y[n] = 2 cos(w) y[n-1] - y[n-2] and the envelope as a product, both in fixed point: an
+                    // expf and a sinf a sample took 40 % of a chip with no FPU while a sound played
+                    int64_t y = ((c2 * y1) >> 29) - y2;
+                    y2 = y1; y1 = y;
+                    env = env * (j < attack ? up : down) >> 30;
+                    v = (int32_t)((y * (env >> 8)) >> 37);
                 }
-                st[2 * i] = st[2 * i + 1] = (int16_t)v;
+                st[2 * i] = st[2 * i + 1] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
             }
             out_write(st, k);
         }
@@ -179,9 +192,9 @@ void fig_sfx(fig_sfx_t kind) { fig_sfx_gain(kind, 1); }
 
 static float level(const int16_t *s, size_t n)
 {
-    float sum = 0;
-    for (size_t i = 0; i < n; i++) sum += (float)s[i] * s[i];
-    float rms = sqrtf(sum / (n ? n : 1)) / 32768.0f;
+    uint64_t sum = 0;
+    for (size_t i = 0; i < n; i++) sum += (uint32_t)((int32_t)s[i] * s[i]);
+    float rms = sqrtf((float)sum / (n ? n : 1)) / 32768.0f;
     // speech sits around −30 to −10 dBFS: that range is 0…1
     float db = 20 * log10f(rms + 1e-6f);
     float v = (db + 45) / 35;
@@ -193,8 +206,8 @@ static int16_t *recBuf, *playBuf;                      // CHUNK × 2 each, PSRAM
 static void rec_task(void *arg)
 {
     int16_t *st = recBuf;
-    float x1 = 0, y1 = 0;
-    const float a = 1 / (1 + 2 * 3.14159f * 80 / AUDIO_RATE);   // one-pole high-pass at 80 Hz (Muse SDK)
+    int32_t x1 = 0, y1 = 0;                              // Q7 of a sample
+    const int64_t a = (int64_t)(65536 / (1 + 2 * 3.14159f * 80 / AUDIO_RATE));   // one-pole high-pass at 80 Hz (Muse SDK), Q16
     for (;;) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
         if (chimeFirst) { chimeFirst = false; play_sfx(FIG_SFX_START, true, 1); }
@@ -203,13 +216,19 @@ static void rec_task(void *arg)
             if (esp_codec_dev_read(board_mic(), st, CHUNK * 2 * sizeof(int16_t)) != ESP_CODEC_DEV_OK) { vTaskDelay(1); continue; }
             int16_t mono[CHUNK];
             for (int i = 0; i < CHUNK; i++) {
-                float x = 0.5f * ((float)st[2 * i] + (float)st[2 * i + 1]);
-                float y = a * (y1 + x - x1);
-                x1 = x; y1 = y;
+                int32_t x = ((int32_t)st[2 * i] + st[2 * i + 1]) * 64;   // the two mics' mean
+                y1 = (int32_t)(a * (y1 + x - x1) >> 16);
+                x1 = x;
+                int32_t y = y1 / 128;
                 mono[i] = y > 32767 ? 32767 : y < -32768 ? -32768 : (int16_t)y;
             }
             liveLevel = level(mono, CHUNK);
-            if (rec && recN + CHUNK <= (size_t)AUDIO_RATE * MAX_SECONDS) { memcpy(rec + recN, mono, sizeof mono); recN += CHUNK; }
+            if (recN + CHUNK > (size_t)AUDIO_RATE * MAX_SECONDS) continue;
+#if FIG_NO_PSRAM
+            if (voice_flash_add(mono, CHUNK)) recN += CHUNK;
+#else
+            if (rec) { memcpy(rec + recN, mono, sizeof mono); recN += CHUNK; }
+#endif
         }
         liveLevel = -1;
         mic_close();
@@ -229,8 +248,12 @@ void audio_init(void)
         ESP_LOGI(TAG, "no speaker or mics on this board: sounds are silent (the LEDs and the screen are the feedback)");
         return;
     }
+#if FIG_NO_PSRAM
+    voice_flash_open();
+#else
     rec = heap_caps_malloc(AUDIO_RATE * MAX_SECONDS * 2, MALLOC_CAP_SPIRAM);
     if (!rec) ESP_LOGE(TAG, "no memory for the recording buffer: recordings come back empty");
+#endif
     recDone = xSemaphoreCreateBinary();
     outLock = xSemaphoreCreateMutex();
     for (int i = 0; i < 2; i++) sfxBuf[i] = heap_caps_malloc(CHUNK * 2 * sizeof(int16_t), MALLOC_CAP_SPIRAM);
@@ -287,6 +310,9 @@ void audio_volume(int pct)
 void audio_rec_start(bool chime)
 {
     if (recOn || noAudio) return;
+#if FIG_NO_PSRAM
+    voice_flash_begin();
+#endif
     recN = 0; chimeFirst = chime; recOn = true;
     xTaskNotifyGive(recTask);
 }
@@ -294,6 +320,14 @@ void audio_rec_start(bool chime)
 const int16_t *audio_rec_stop(size_t *n)
 {
     if (recOn) { recOn = false; xSemaphoreTake(recDone, pdMS_TO_TICKS(500)); }
+#if FIG_NO_PSRAM
+    if (!recDone) { *n = 0; return NULL; }
+    const int16_t *in_flash = voice_flash_end(n);
+    if (!injectOn) return in_flash;
+    *n = (size_t)(DICT_PCM_END - DICT_PCM) / 2;          // (the phrase is in flash too: handed out in place)
+    ESP_LOGI(TAG, "mic inject: the recording is the built-in phrase (%.1f s)", *n / (float)AUDIO_RATE);
+    return (const int16_t *)DICT_PCM;
+#endif
     if (injectOn) {
         size_t k = (size_t)(DICT_PCM_END - DICT_PCM) / 2;
         if (k > (size_t)AUDIO_RATE * MAX_SECONDS) k = (size_t)AUDIO_RATE * MAX_SECONDS;
@@ -332,18 +366,26 @@ bool audio_speaking(void) { return speechOn; }
 // lowest, and that was the boot's lowest point
 static void tone_play(void)
 {
-    int16_t *buf = heap_caps_malloc(AUDIO_RATE / 4 * sizeof(int16_t), MALLOC_CAP_SPIRAM);   // (8 KB: not internal RAM)
-    if (!buf) return;
+    int16_t buf[CHUNK];
     const float f[2] = { 660, 880 };
     for (int k = 0; k < 2; k++) {
-        for (int i = 0; i < AUDIO_RATE / 4; i++) {
-            float t = (float)i / AUDIO_RATE, env = fminf(1, t * 50) * fminf(1, (0.25f - t) * 20);
-            buf[i] = (int16_t)(sinf(2 * 3.14159f * f[k] * t) * 9000 * env);
+        const float w = 2 * 3.14159265f * f[k] / AUDIO_RATE;
+        const int64_t c2 = (int64_t)(2 * cosf(w) * (1 << 29));
+        int64_t y1 = 0, y2 = (int64_t)(-sinf(w) * (1 << 29));
+        const int total = AUDIO_RATE / 4, in = AUDIO_RATE / 50, out = AUDIO_RATE / 20;   // up in 20 ms, down in 50
+        for (int i0 = 0; i0 < total; i0 += CHUNK) {
+            int n = total - i0 < CHUNK ? total - i0 : CHUNK;
+            for (int i = 0; i < n; i++) {
+                int j = i0 + i;
+                int64_t y = ((c2 * y1) >> 29) - y2;
+                y2 = y1; y1 = y;
+                int amp = j < in ? 9000 * j / in : total - j < out ? 9000 * (total - j) / out : 9000;
+                buf[i] = (int16_t)((y * amp) >> 29);
+            }
+            audio_play(buf, n);
         }
-        audio_play(buf, AUDIO_RATE / 4);
     }
     audio_play_end();   // (the chime counts as speech: no sound plays over it)
-    heap_caps_free(buf);
 }
 
 void audio_tone(void) { int k = FIG_SFX_TONE; if (sfxQ) xQueueSend(sfxQ, &k, 0); }

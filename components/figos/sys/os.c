@@ -462,6 +462,12 @@ static void cmd_info(const char *a, const char *b)
            locked ? "true" : "false", fig_now(), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
            (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
 }
+#if FIG_NO_PSRAM                                      // all of memory is internal: what each step of the boot leaves of it
+#define BOOT_RAM(what) ESP_LOGI(TAG, "RAM free after %s: %u", (what), (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL))
+#else
+#define BOOT_RAM(what) ((void)0)
+#endif
+
 // the lowest free internal RAM the board should see in use (Wi-Fi reconnects and a TLS handshake need what is left)
 #define FIG_INTERNAL_FLOOR (30 * 1024)
 
@@ -1009,6 +1015,7 @@ void fig_run(void)
     phase = "boot: power and sound";
     pm_init();                                       // the power service: held awake while the screen is on (pm.h)
     audio_init();
+    BOOT_RAM("sound");
     esp_task_wdt_reset();
     fig_device_apply();
     audio_tone();                                    // a chime at start: the speaker works
@@ -1036,9 +1043,11 @@ void fig_run(void)
         phase = "boot: the store";
         fstore_set_tick(wdt_feed);                   // (a full store's open: a second or so, fed as it goes)
         fig__store();                                // the apps' store opened now, before the apps run
+        BOOT_RAM("the store");
         esp_task_wdt_reset();
         phase = "boot: Link";
         fig__link_init();                            // before the apps' on_start: they register for Link there
+        BOOT_RAM("Link");
         esp_task_wdt_reset();
         // apps that need a part this board hasn't (fig_app_t.needs: Level and Tilt Maze need the motion sensor) are
         // left out here, before anything of theirs runs
@@ -1059,6 +1068,7 @@ void fig_run(void)
             recovery_crash_hook(apps[i], true);      // (the console's `crash app ID [hang] start`)
             if (apps[i]->on_start) apps[i]->on_start();
             fig__blame_pop(b);
+            BOOT_RAM(apps[i]->id);
         }
         esp_task_wdt_reset();
         { extern void fig__face_boot(void); fig__face_boot(); }   // an app the user made the face: the root
@@ -1108,6 +1118,13 @@ void fig_run(void)
         frames++;
         if (console_want_shot && locked) wake(now());     // a screenshot turns the screen on (it can't come from a dark panel)
         if (console_want_shot) { console_want_shot = false; gfx_want_snap = true; }
+#if FIG_NO_PSRAM
+        {   // the flash the last recording took, cleaned for the next one while nothing moves (an erase stops everything 45 ms)
+            extern void voice_flash_idle(void);
+            static double cleanAt;
+            if (skippedLast && t > cleanAt) { cleanAt = t + 0.15; voice_flash_idle(); }
+        }
+#endif
         gfx_dump();                                  // sends the copy taken at the last gfx_end, if one was asked for
         if (console_want_rows[1] > 0) { gfx_dump_rows(console_want_rows[0], console_want_rows[1]); console_want_rows[1] = 0; }
         if (console_want_tone) { console_want_tone = false; audio_tone(); }
@@ -1155,8 +1172,8 @@ void fig_run(void)
 #endif
         // about 30 frames a second (the host harness's clock, and the board when the panel gives no refresh edges)
         double spent = now() - t;
-#ifdef FIG_BOARD_CROWPANEL
-        int wait = (int)((1.0 / 50 - spent) * 1000);   // (no refresh edges: 50 a second, the GC9A01's frame is 11.5 ms on the wire)
+#if defined FIG_BOARD_CROWPANEL || defined FIG_BOARD_WS_C6_216
+        int wait = (int)((1.0 / 50 - spent) * 1000);   // (no refresh edges: 50 a second; the GC9A01's frame is 11.5 ms on the wire)
 #else
         int wait = (int)((1.0 / 30 - spent) * 1000);
 #endif
