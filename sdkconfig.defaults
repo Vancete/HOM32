@@ -83,6 +83,6 @@ CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
 CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF=y
 CONFIG_ESP_COREDUMP_CHECKSUM_CRC32=y
 CONFIG_ESP_COREDUMP_MAX_TASKS_NUM=32
-# cJSON recurses once per nesting level. A link frame of about 190 nested brackets would overrun the 12 KB stack of
-# the "link" task, so parsing stops at 32 levels.
+# cJSON recurses once per nesting level. An answer of deeply nested brackets would overrun the 8 KB stack of the
+# "http" task (core/http.c), so parsing stops at 32 levels.
 CONFIG_CJSON_NESTING_LIMIT=32

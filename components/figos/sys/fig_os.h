@@ -22,7 +22,6 @@
 #include "part.h"
 #include "pm.h"
 #include "recovery.h"
-#include "secret.h"
 #include "settings.h"
 #include "shapes.h"
 #include "store.h"

@@ -93,7 +93,6 @@ bin/figos-board     the board over USB: flash, Wi-Fi, settings, screenshots, log
 tools/host/         the simulator and the tests: scenarios, goldens, the made-up Zigbee devices
 tools/figos/        the boards' profiles
 web/                the web flasher (Chrome or Edge; not yet tested against a board)
-link/, tools/link/, components/figos/link/   figOS Link, a protocol to a computer: not compiled into this firmware
 ```
 
 The version is in `components/figos/core/fig_version.h` (0.1.0). In 0.x any release can change behaviour. Flashing a new
@@ -115,4 +114,3 @@ Alliance. Their names are used only to say what this runs on, works with or is m
 - Jetpack Compose and Android, by The Android Open Source Project, under the Apache License 2.0: the springs, the fling
   decay and the velocity tracker follow their algorithms.
 - stb_truetype, by Sean Barrett, public domain or MIT; cJSON, by Dave Gamble and contributors, MIT.
-- Monocypher, by Loup Vaillant and contributors, 2-clause BSD or CC0 1.0 (used by figOS Link, not compiled here).

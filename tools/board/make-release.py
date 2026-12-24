@@ -16,8 +16,7 @@ BOARD = 'waveshare-amoled-1.75c'
 REPLACED_ON_UPDATE = {'otadata', 'ota_0', 'ota_1'}
 LICENCES = ['components/figos/assets/fonts/OFL.txt', 'components/figos/assets/fonts/TRADEMARKS.md', 'components/figos/assets/MonaSans-OFL.txt',
             'components/figos/assets/MonaspaceNeon-OFL.txt', 'components/figos/ui/APACHE-2.0.txt', 'tools/host/third_party/cJSON/LICENSE',
-            'NOTICE', 'components/figos/third_party/qrcodegen/LICENSE.txt', 'components/figos/third_party/monocypher/LICENCE.md',
-            'components/wamr/wamr/LICENSE']
+            'NOTICE']
 TYPES = {0: 'app', 1: 'data'}
 
 
@@ -52,18 +51,18 @@ def image(name, path, data, offset):
 def notices():
     head = ['figOS binary notices', '', 'This firmware contains the third-party software below. Licences not in the figOS',
             'repository are copied here from the components the build used.', '']
-    readme = open(os.path.join(ROOT, 'README.md')).read()
+    readme = open(os.path.join(ROOT, 'README.md'), encoding='utf-8').read()
     m = re.search(r'^## (?:Licence and c|C)redits\n(.*?)(?=^## |\Z)', readme, re.S | re.M)
     parts = ['\n'.join(head), m.group(1).strip() if m else '']
     for rel in LICENCES:
-        parts.append(f'----- {rel} -----\n' + open(os.path.join(ROOT, rel), errors='replace').read())
+        parts.append(f'----- {rel} -----\n' + open(os.path.join(ROOT, rel), encoding='utf-8', errors='replace').read())
     for d in sorted(glob.glob(os.path.join(ROOT, 'managed_components', '*'))):
         for f in sorted(glob.glob(os.path.join(d, '*'))):
             if re.match(r'(LICEN[CS]E|COPYING|NOTICE)', os.path.basename(f), re.I) and os.path.isfile(f):
-                parts.append(f'----- {os.path.basename(d)}: {os.path.basename(f)} -----\n' + open(f, errors='replace').read())
+                parts.append(f'----- {os.path.basename(d)}: {os.path.basename(f)} -----\n' + open(f, encoding='utf-8', errors='replace').read())
     idf = os.environ.get('IDF_PATH')
     if idf and os.path.exists(os.path.join(idf, 'COPYRIGHT.rst')):
-        parts.append('----- ESP-IDF: COPYRIGHT.rst -----\n' + open(os.path.join(idf, 'COPYRIGHT.rst'), errors='replace').read())
+        parts.append('----- ESP-IDF: COPYRIGHT.rst -----\n' + open(os.path.join(idf, 'COPYRIGHT.rst'), encoding='utf-8', errors='replace').read())
     return '\n\n'.join(parts) + '\n'
 
 
@@ -111,7 +110,7 @@ def make(build, out, merged, tag=None, board=BOARD):
     for src in (elf, elf[:-4] + '.map'):
         shutil.copyfile(src, os.path.join(ddest, os.path.basename(src)))
         debug.append({'path': os.path.basename(src), 'sha256': sha256(open(src, 'rb').read())})
-    open(os.path.join(dest, 'NOTICES.txt'), 'w').write(notices())
+    open(os.path.join(dest, 'NOTICES.txt'), 'w', encoding='utf-8').write(notices())
     prof = json.load(open(os.path.join(ROOT, f'tools/figos/profiles/{board}.json')))
     fs = fa['flash_settings']
     manifest = {

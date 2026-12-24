@@ -44,7 +44,4 @@ yet**: `bin/figos-board shot` prints it.
 
 ## Over Wi-Fi
 
-Not built. USB stays the only path: a remote screenshot is private data, and every path needs consent on the device. The
-cheap way when it's wanted: a Link request next to `sys/logs` (`link/link.c`), so it has pairing and encryption already,
-with its own on-device yes ("Let Studio Mac see this screen?"), for one host, for 10 minutes, never across a restart, and
-off in release builds unless the user turns it on. Link chunks of 3 KB put a median shot at about 15 requests.
+Not built. USB stays the only path: a remote screenshot is private data, and every path needs consent on the device.

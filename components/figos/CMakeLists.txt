@@ -1,5 +1,4 @@
 # figOS: the device OS. core/ services, ui/ toolkit, sys/ system UI and the app API (include/figos.h), hub/ the home hub.
-# (link/, figOS Link, isn't compiled: nothing here talks to a computer)
 include(${CMAKE_CURRENT_LIST_DIR}/assets/fonts/fonts.cmake)
 
 # The board's own code (design/os/multi-size.md section 3.1): one file implementing core/board.h per board.

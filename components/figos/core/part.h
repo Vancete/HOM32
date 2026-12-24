@@ -1,4 +1,4 @@
-// A flash partition by its label, as read/write/erase functions (the shape lk_store.h's lks_flash_t has): the system
+// A flash partition by its label, as read/write/erase functions: the system
 // record (sysrec), the apps' store (storage), and the resets that erase them. On the board esp_partition, through a small
 // internal buffer (a PSRAM source makes esp_flash allocate an internal bounce buffer as big as the transfer); on the Mac
 // (the host harness, the tests) memory, or a file per partition in FIGOS_FLASH_DIR.

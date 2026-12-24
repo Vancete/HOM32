@@ -1,8 +1,0 @@
-{
-  "name": "Notes Host",
-  "id": "dev.figos.example.notes",
-  "entry": "notes.ts",
-  "settings": "automation",
-  "why": "Notes Host puts the notes you make on your figOS device into Apple Notes.",
-  "symbol": "note.text"
-}

@@ -8,8 +8,8 @@ What this firmware is now, and why:
 
 The others came with figOS, the small-screen OS under the hub. What they say of the toolkit, the renderer, power, the
 clock, the store and recovery still holds. They also name things that are no longer in this repository: the launcher, the
-apps (Timer, Notes, Controller, Level, Weather …), apps installed as WebAssembly, the hotspot for a phone, and figOS Link,
-whose sources are here and aren't compiled. Read those parts as history, and the numbers measured with them too.
+apps (Timer, Notes, Controller, Level, Weather …), apps installed as WebAssembly, the hotspot for a phone, and figOS Link
+(a protocol to a computer). Read those parts as history, and the numbers measured with them too.
 
 - os/: `foundation.md` (flash, partitions, recovery, the store), `multi-size.md`, `performance.md`, `power.md`,
   `time-setting.md`, `face-model.md`, `leds.md`, `crowpanel.md`, `device-capture.md`.

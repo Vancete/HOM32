@@ -22,7 +22,7 @@ endorsed by or sponsored by any of them.
 | Waveshare | Waveshare | the maker of the ESP32-C6-Touch-AMOLED-2.16 and ESP32-S3-Touch-AMOLED-1.75C boards |
 | Elecrow, CrowPanel | Elecrow | the maker of the CrowPanel 1.28" rotary display |
 | GitHub | GitHub, Inc. | the maker of Monaspace, and where Mona Sans is published (fonts, below) |
-| Apple, Mac, macOS, Apple Notes, HomeKit, Keychain | Apple Inc. | the computer the tools run on, and what the example hosts in `link/` drive |
+| Apple, Mac, macOS | Apple Inc. | a computer the tools run on |
 | Microsoft, Windows, PowerShell, Edge | Microsoft Corporation | the tools run on Windows; the web flasher runs in Edge |
 | Linux | Linus Torvalds | the tools run on Linux |
 | Zigbee, Matter | Connectivity Standards Alliance | the hub speaks Zigbee; Matter is named as something it does not do yet. The hub is not a certified product |

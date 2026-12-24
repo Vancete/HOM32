@@ -26,8 +26,6 @@ This product includes third-party work, each under its own licence:
   board.c, audio.c, components/figos/sys/os.c).
 - esptool-js 0.7.0, Copyright Espressif Systems, under the Apache License 2.0, which bundles pako 2.1.0, Copyright Vitaly Puzrin and Andrei Tuputcyn, under the MIT License, with zlib's notice
   for its zlib port (web/vendor/esptool-js-0.7.0.js; web/vendor/esptool-js-LICENSE and web/vendor/pako-LICENSE).
-- Monocypher, Copyright Loup Vaillant and contributors, under the 2-clause BSD licence or CC0 1.0
-  (components/figos/third_party/monocypher/; LICENCE.md there).
 - stb_truetype, by Sean Barrett, under the MIT License or public domain
   (components/figos/third_party/stb_truetype.h; the notice at the end of the file).
 - cJSON, Copyright Dave Gamble and contributors, under the MIT License

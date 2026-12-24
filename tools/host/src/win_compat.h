@@ -4,7 +4,6 @@
 // (localtime_r and gmtime_r: MinGW has them with _POSIX_THREAD_SAFE_FUNCTIONS, which the Makefile defines too.)
 #pragma once
 #ifdef _WIN32
-#define _CRT_RAND_S                 // (rand_s for link/lk_crypto.c: this header's stdlib.h comes before its own define)
 #include <stdlib.h>
 // The firmware's clock is the harness's (-Dtime=host_time, tools/host/Makefile). MinGW's time.h defines time() as an
 // inline function: seen through that macro it became a local host_time reading the real clock. So time.h is read here

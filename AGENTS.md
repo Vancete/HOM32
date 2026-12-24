@@ -38,9 +38,6 @@ ESP32-S3 boards still build; they have no 802.15.4 radio, so their hub has no de
 | `design/os/hub.md` | how the hub and its Zigbee side work, and why |
 | `design/os/esp32-c6.md` | the board, drawing without a frame buffer, memory, flash |
 
-`link/`, `components/figos/link/` and `tools/link/` are figOS Link (a protocol to a computer). This firmware doesn't
-compile it.
-
 ## The loop
 
 You do not need the board. The simulator runs the whole firmware on Windows or macOS, with its Zigbee devices played.

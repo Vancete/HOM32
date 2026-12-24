@@ -30,6 +30,11 @@ def ok(cond, what):
     if not cond: sys.exit(f'test_tools: FAILED: {what}')
 
 
+# ----- a release's notices -----
+release = load('figos_make_release', os.path.join(here, 'make-release.py'))
+for rel in release.LICENCES: ok(os.path.isfile(os.path.join(root, rel)), f'{rel}, a licence a release carries, is there')
+ok('esp-zigbee-lib' in release.notices(), "a release's notices have the README's credits")
+
 # ----- ports -----
 saved = os.environ.pop('FIGOS_PORT', None)
 ok(boards.pick('/dev/x', ['/dev/a', '/dev/b']) == '/dev/x', 'a named port wins')
