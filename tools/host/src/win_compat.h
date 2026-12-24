@@ -1,7 +1,7 @@
 // Windows (MSYS2 clang64, MinGW-w64): the few POSIX names the host harness uses that MinGW spells differently.
-// Forced into every host file by tools/host/Makefile and tools/link/Makefile on Windows only (-include); nothing on
+// Forced into every host file by tools/host/Makefile on Windows only (-include); nothing on
 // macOS or Linux sees it. It includes as little as it can: MinGW's io.h would bring names like tell() into every file.
-// (localtime_r and gmtime_r: MinGW has them with _POSIX_THREAD_SAFE_FUNCTIONS, which the Makefiles define too.)
+// (localtime_r and gmtime_r: MinGW has them with _POSIX_THREAD_SAFE_FUNCTIONS, which the Makefile defines too.)
 #pragma once
 #ifdef _WIN32
 #define _CRT_RAND_S                 // (rand_s for link/lk_crypto.c: this header's stdlib.h comes before its own define)
@@ -29,13 +29,9 @@ static inline int setenv(const char *k, const char *v, int overwrite)
     return _putenv_s(k, v);
 }
 
-// strcasestr: a BSD name MinGW's string.h doesn't have (core/portal_http.c reads HTTP headers with it).
-#include <string.h>
-static inline char *figos_strcasestr(const char *s, const char *find)
-{
-    size_t n = strlen(find);
-    for (; *s || !n; s++) if (!_strnicmp(s, find, n)) return (char *)s;
-    return NULL;
-}
-#define strcasestr figos_strcasestr
+// the wall clock by the TZ string's own rules, as on the board (win_tz.c): the C runtime doesn't read them
+struct tm *host_localtime_r(const time_t *t, struct tm *out);
+time_t host_mktime(struct tm *tm);
+#define localtime_r host_localtime_r
+#define mktime host_mktime
 #endif

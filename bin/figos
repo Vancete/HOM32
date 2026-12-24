@@ -1,89 +1,62 @@
 #!/usr/bin/env python3
-"""figos: build, see, check and drive figOS apps.
+"""figos: run, see, check and drive the hub's firmware on this computer.
 
-The project is the ESP-IDF project being worked on: this repository by default (the OS in components/figos, the
-reference apps in apps/, main/), or another one that uses figOS (FIGOS_PROJECT=its firmware folder, with figOS in it as
-a submodule; FIGOS_HOST_DIR=the folder of its own host scenarios, goldens and build outputs). Apps are looked up in the
-project's apps/ and figOS's apps/.
-
-  figos new app NAME [--title T] [--seed 0xRRGGBB] [--no-register]
-        an app in the project's apps/NAME from tools/figos/template (a focus timer: list, buttons, dialogs, springs),
-        registered in the project's main/ (main.c, main/CMakeLists.txt) so the board's build has it; --no-register:
-        only the simulator knows it.
-  figos sim [APP] [SCENARIO] [--profile ID] [--out DIR] [--headless] [--zoom Z] [--no-video] [--net] [--link]
+  figos sim [SCENARIO] [--profile ID] [--out DIR] [--headless] [--zoom Z] [--no-video] [--net]
             [--full] [--glass] [--ppi N] [--finger] [--pace]
-        --full: contact sheet and films at full scale; --glass: shots also through the glass view (uncalibrated);
-        --ppi N: the Mac display's real pixels per inch, so the window shows the glass at its true diameter (or
-        FIGOS_SIM_PPI, or ~/.figos/sim/display.json {"ppi": N}); --finger: the mouse as a fingertip; --pace: the window
-        at the board's cadence.
-        (--profile crowpanel-1.28: built at 240 x 240 in build-240/, every screen through the 466 reference transform;
-        --profile waveshare-c6-amoled-2.16: the ESP32-C6 board's square 480 x 480 glass and its renderer, in build-c6/;
-        scenario and dev coordinates stay in the 466 space)
-        APP and a SCENARIO (a .scn file, or the name of one in APP/scenarios): run it headless on the fake clock and
-        write the shots, a contact sheet, films, a GIF and an MP4, and the cost model's report; print their paths.
         No SCENARIO: the interactive simulator (a window at the panel's true pixel size: the mouse is the finger,
         Up/Down the buttons, P a screenshot, R a recording, Esc quits); --headless: no window, driven by figos dev.
-        No APP: the whole firmware (the project's main.c and every app). The simulator's settings (its NVS) live in
-        ~/.figos/sim/APP/nvs.txt (key=value lines). --net: built with esp_http_client over libcurl (an app's host.mk
-        adds its own network client), so apps reach the network. --link: figOS Link on real sockets and DNS-SD: the
-        simulator is a device on the LAN that host apps pair with (its secret store: ~/.figos/sim/APP/secret.txt).
+        Its Zigbee network is played (tools/host/src/zb_fake.c): `figos dev zb add bulb` and the like put devices in it.
+        A SCENARIO (a .scn file, or a name in tools/host/scenarios or scenarios-480): run it headless on the fake clock
+        and write the shots, a contact sheet, films, a GIF and an MP4, and the cost model's report; print their paths.
+        --profile: the board (figos profiles lists them); the ESP32-C6's by default, the one with a Zigbee radio.
+        Scenario and dev coordinates are the 466 reference space's on every board.
+        --full: contact sheet and films at full scale; --glass: shots also through the glass view (uncalibrated);
+        --ppi N: the display's real pixels per inch, so the window shows the glass at its true size (or FIGOS_SIM_PPI,
+        or ~/.figos/sim/display.json {"ppi": N}); --finger: the mouse as a fingertip; --pace: the window at the board's
+        cadence; --net: built with esp_http_client over libcurl, so the firmware reaches the network.
+        The simulator's settings (its NVS) live in ~/.figos/sim/hub/nvs.txt (key=value lines).
   figos dev [--target sim|board] COMMAND...
-        one command to the running simulator (or the board): tap X Y, drag X0 Y0 X1 Y1 S, swipe up|down|left|right|back,
-        press top|bottom, button top|bottom down|up, wait S, open APP, home, shot NAME, film NAME N [EVERY],
-        record DIR, record stop, info, log [N], budgets, expect screen|app|text|no-text|dialog|no-dialog|still …;
-        and: gif NAME SECONDS (record, then a GIF). The simulator's socket is one per checkout ($TMPDIR/figos-HASH.sock;
-        FIGOS_SIM_SOCKET overrides it).
-  figos check [APP...] [--quick] [--profile ID]
-        lint every app (or those named), their static RAM, every scenario of theirs against the budgets, and (without
-        --quick) the host harness's tests (tools/host: make test, with the project's scenarios). Exits non-zero on any
-        failure. --profile crowpanel-1.28: the same at 240 x 240, without goldens (none at that size yet).
-  figos install [--target sim|board] APP.wasm
-        an installable app (WebAssembly, tools/wasm/figos_app.h; build: tools/wasm/build.sh) into the running simulator
-        or the board (over the serial console: bin/figos-board serial must be running); it shows in the launcher and
-        Settings › Apps. Installing an app with the same id updates it.
-  figos uninstall [--target sim|board] ID
-        removes an installed app, its data and its settings
-  figos golden APP SCENARIO    accept the last run's shots as the app's goldens (then sim and check diff against them)
-  figos lint [APP...]          the forbidden patterns only
+        one command to the running simulator (or the board): tap X Y, touch WORDS, find WORDS, drag X0 Y0 X1 Y1 S,
+        swipe up|down|left|right|back, press top|bottom|side, button top|bottom down|up, wait S, open home, home,
+        zb …, shot NAME, film NAME N [EVERY], record DIR, record stop, info, log [N], budgets,
+        expect screen|text|no-text|dialog|no-dialog|still …; and: gif NAME SECONDS (record, then a GIF).
+        The simulator's socket is one per checkout ($TMPDIR/figos-HASH.sock; FIGOS_SIM_SOCKET overrides it).
+  figos check [--quick] [--profile ID]
+        lint the hub's screens, run its scenarios against the checks and budgets, and (without --quick) the host
+        harness's tests (tools/host: make test) for every board, or the one named. Exits non-zero on any failure.
+  figos lint                   the patterns the hub's screens may not use, only
   figos profiles               the device profiles (tools/figos/profiles), which are supported and which sketches
   figos web [--release DIR] [--port 8823]
         the web flasher (web/) on this computer only, with a release folder (tools/board/make-release.py) as its latest
   figos doctor [--board] [--port P] [--probe] [--json]
-        checks the simulator's tools (Python, clang, zlib, SDL2 …), the board's (ESP-IDF, pinned to 5.5.2, esptool, the
-        port) and Node.js, with the exact command for each thing that's wrong. Exits 1 when the simulator isn't ready
+        checks the simulator's tools (Python, clang, zlib, SDL2 …) and the board's (ESP-IDF, pinned to 5.5.2, esptool,
+        the port), with the exact command for each thing that's wrong. Exits 1 when the simulator isn't ready
         (the simulator needs no ESP-IDF); with --board, also when the board's part isn't. It opens the board's port
         only with --probe.
-  figos link test pair|check|run SCRIPT|hosts|forget
-        a fake device on the command line (the firmware's own Link code): pair a host app with it, run the
-        conformance checks against that host, or play a script of device-side traffic (tools/link/figlink.c)
   figos mcp                    the same as an MCP server on stdio (tools: sim_start, sim_stop, command, screenshot,
                                film, run_scenario, check, lint)
 """
 import base64, glob, hashlib, importlib.util, json, os, re, shutil, socket, subprocess, sys, tempfile, time
 
 FIGOS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # this repository
-FW = os.path.abspath(os.environ.get('FIGOS_PROJECT') or FIGOS)          # the ESP-IDF project: main/, apps/
-ROOT = FW                                                               # paths are printed relative to it
-APPS = os.path.join(FW, 'apps')                                         # new apps go here
-APP_SEARCH = [APPS] + ([os.path.join(FIGOS, 'apps')] if FW != FIGOS else [])
+ROOT = FIGOS                                                            # paths are printed relative to it
 HOST = os.path.join(FIGOS, 'tools', 'host')                             # the harness
-HOSTDIR = os.path.abspath(os.environ.get('FIGOS_HOST_DIR') or HOST)     # the project's scenarios, goldens, builds
+HOSTDIR = os.path.abspath(os.environ.get('FIGOS_HOST_DIR') or HOST)     # the scenarios, goldens and builds
 BUILD = os.path.abspath(os.environ.get('FIGOS_BUILD_DIR') or os.path.join(HOSTDIR, 'build'))   # its build outputs
-KIT = os.path.join(FIGOS, 'tools', 'figos')
-PROFILES = os.path.join(KIT, 'profiles')
-TEMPLATE = os.path.join(KIT, 'template')
+PROFILES = os.path.join(FIGOS, 'tools', 'figos', 'profiles')
+HUB = os.path.join(FIGOS, 'components', 'figos', 'hub')
 SIMHOME = os.path.expanduser(os.path.join('~', '.figos', 'sim'))
-# the simulator's control socket: one per checkout and project (two checkouts' simulators run at once), at a short path
+# the simulator's control socket: one per checkout (two checkouts' simulators run at once), at a short path
 # (a Unix socket's path must fit in 104 bytes on macOS: a long $HOME made ~/.figos/sim/ctl.sock too long)
 def _sock_path():
-    h = hashlib.sha1(f'{FIGOS}\0{FW}\0{BUILD}'.encode()).hexdigest()[:10]
+    h = hashlib.sha1(f'{FIGOS}\0{BUILD}'.encode()).hexdigest()[:10]
     if os.name == 'nt': return os.path.join(tempfile.gettempdir(), f'figos-{h}.sock')   # (a file holding "tcp PORT": no length limit)
     for d in (os.environ.get('TMPDIR') or '', '/tmp'):
         p = os.path.join(d, f'figos-{os.getuid()}-{h}.sock' if d == '/tmp' else f'figos-{h}.sock') if d else ''
         if p and len(p.encode()) < 104: return p
     die('no short path for the control socket: set TMPDIR to a short folder')
 SOCK = os.environ.get('FIGOS_SIM_SOCKET') or _sock_path()
-DEFAULT_PROFILE = 'waveshare-amoled-1.75c'
+DEFAULT_PROFILE = 'waveshare-c6-amoled-2.16'
 
 
 def load_tool(name, path):
@@ -138,12 +111,6 @@ def exec_program(exe, argv, env=None):
     sys.stdout.flush()
     if WIN: sys.exit(subprocess.run([exe, *argv[1:]], env=env).returncode)
     os.execve(exe, argv, env if env is not None else os.environ)
-# the seeds figOS ships a scheme for (core/theme.c); any other seed gets the nearest of these by hue. 0x8858F8 is the
-# system's (an app with it looks like system UI); 0xF4F4F6 and 0xFFFFFF are the greys.
-SHIPPED = ['0x8858F8', '0xD97757', '0xF4F4F6', '0xF3AE07', '0x9BC2E5', '0xFACD35', '0xE52B3F', '0xFFFFFF', '0xFA674F']
-SEEDS = ['0xD97757', '0xF3AE07', '0x9BC2E5', '0xFACD35', '0xE52B3F', '0xFA674F']
-RESERVED = {'list', 'dialog', 'widgets', 'nav', 'figos', 'text', 'theme', 'gfx', 'shapes', 'spring', 'icons', 'board',
-            'audio', 'net', 'settings', 'console', 'main', 'json', 'log', 'driver', 'sheet', 'talkbar', 'notify', 'power'}
 
 
 def die(msg, code=1):
@@ -168,75 +135,6 @@ def flag(args, name):
     return False
 
 
-# ----- apps -----
-
-def app_dir(name):
-    cands = [name] if os.path.isdir(name) else [os.path.join(a, name) for a in APP_SEARCH]
-    for d in cands:
-        if os.path.isfile(os.path.join(d, 'figos.json')): return os.path.abspath(d)
-    die(f'no app {name}: an app is a folder in apps/ with a figos.json (figos new app NAME makes one)')
-
-
-def manifest(d):
-    return json.load(open(os.path.join(d, 'figos.json')))
-
-
-def all_apps():
-    return sorted({os.path.basename(os.path.dirname(p)) for a in APP_SEARCH for p in glob.glob(os.path.join(a, '*', 'figos.json'))})
-
-
-def new_app(args):
-    if len(args) < 2 or args[0] != 'app': die('usage: figos new app NAME [--title T] [--seed 0xRRGGBB] [--no-register]')
-    register = not flag(args, '--no-register')
-    flag(args, '--register')
-    title = arg(args, '--title')
-    seed = arg(args, '--seed')
-    name = args[1]
-    if not re.fullmatch(r'[a-z][a-z0-9_]{0,23}', name): die('NAME: lower case letters, digits and _, starting with a letter (it becomes C names)')
-    if name in RESERVED: die(f'{name} is taken by a figOS header or an ESP-IDF component: pick another name')
-    dest = os.path.join(APPS, name)
-    for a in APP_SEARCH:
-        if os.path.exists(os.path.join(a, name)): die(f'{os.path.join(a, name)} exists')
-    title = title or name.replace('_', ' ').title()
-    if seed is None: seed = SEEDS[int(hashlib.sha1(name.encode()).hexdigest(), 16) % len(SEEDS)]
-    if not re.fullmatch(r'0x[0-9A-Fa-f]{6}', seed): die('--seed: 0xRRGGBB')
-    if seed.upper().replace('0X', '0x') not in SHIPPED:
-        print(f'note: figOS ships schemes for {", ".join(SEEDS)} (and the system\'s and two greys); {seed} gets the nearest by hue')
-    sym = name.upper() + '_APP'
-    subs = {'__name__': name, '__Title__': title, '__SYM__': sym, '__SEED__': seed}
-    for src in glob.glob(os.path.join(TEMPLATE, '**', '*'), recursive=True):
-        if os.path.isdir(src): continue
-        rel = os.path.relpath(src, TEMPLATE).replace('__name__', name)
-        out = os.path.join(dest, rel)
-        os.makedirs(os.path.dirname(out), exist_ok=True)
-        text = open(src).read()
-        for k, v in subs.items(): text = text.replace(k, v)
-        open(out, 'w').write(text)
-    print(f'made {os.path.relpath(dest, ROOT)}: {name}.c, {name}.h, figos.json, CMakeLists.txt, scenarios/tour.scn and finish.scn')
-    if register: register_app(name, sym)
-    print(f'see it:   bin/figos sim {name} tour      (headless: shots, contact sheet, GIF, budgets)')
-    print(f'use it:   bin/figos sim {name}           (a window; Esc quits)')
-    print(f'check it: bin/figos check {name}')
-    if not register: print('not registered in main/ (--no-register): only the simulator knows it')
-
-
-def register_app(name, sym):
-    mc = os.path.join(FW, 'main', 'main.c')
-    cm = os.path.join(FW, 'main', 'CMakeLists.txt')
-    s = open(mc).read()
-    if f'&{sym}' not in s:
-        if '#include "figos.h"' not in s or '    fig_run();' not in s: die(f'{mc}: no #include "figos.h" / fig_run(); to anchor on: register {sym} by hand')
-        s = s.replace('#include "figos.h"', f'#include "figos.h"\n#include "{name}.h"', 1)
-        s = s.replace('    fig_run();', f'    fig_app_register(&{sym});\n    fig_run();', 1)
-        open(mc, 'w').write(s)
-    c = open(cm).read()
-    if not re.search(rf'\b{name}\b', c):
-        if 'REQUIRES' not in c: die(f'{cm}: no REQUIRES to add {name} to')
-        c = re.sub(r'REQUIRES ([^)]*)\)', lambda m: f'REQUIRES {m.group(1).rstrip()} {name})', c, count=1)
-        open(cm, 'w').write(c)
-    print(f'registered {sym} in main/main.c and {name} in main/CMakeLists.txt (REQUIRES)')
-
-
 # ----- building the simulator -----
 
 class Panel:
@@ -251,23 +149,14 @@ class Panel:
         self.goldens = not self.make            # (no goldens at other sizes yet)
 
 
-def build(app, net=False, link=False, panel=None):
-    """The host binary for the app alone (or the whole firmware when app is None; net: esp_http_client over libcurl and
-    the apps' network clients; link: figOS Link on real sockets, so the simulator is a device on the LAN), for a panel
-    (a profile's; None: the 1.75C's); returns its path and build folder."""
+def build(net=False, panel=None):
+    """The host binary of the firmware (net: esp_http_client over libcurl) for a panel (a profile's; None: the C6's);
+    returns its path and build folder."""
     panel = panel or Panel()
-    extra = (['NET=real'] if net else []) + (['LINK=real'] if link else []) + panel.make
-    root = panel.root
-    if app:
-        d = app_dir(app)
-        m = manifest(d)
-        b = os.path.join(root, f'app-{os.path.basename(d)}' + ('-net' if net else '') + ('-link' if link else ''))
-        extra += [f'APP_DIR={d}', f'APP_SYM={m["symbol"]}', f'APP_ID={m["id"]}']
-    else:
-        b = root + ('-net' if net else '') + ('-link' if link else '')
+    extra = (['NET=real'] if net else []) + panel.make
+    b = panel.root + ('-net' if net else '')
     t0 = time.time()
-    extra = [mk(e) for e in extra]                # (APP_DIR=C:\…: forward slashes for make)
-    r = subprocess.run(make_cmd('-s', '-C', mk(HOST), f'-j{os.cpu_count() or 4}', f'ROOT={mk(FW)}', f'B={mk(b)}', *extra, f'{mk(b)}/figos-host{EXE}'),
+    r = subprocess.run(make_cmd('-s', '-C', mk(HOST), f'-j{os.cpu_count() or 4}', f'B={mk(b)}', *extra, f'{mk(b)}/figos-host{EXE}'),
                        capture_output=True, text=True, encoding='utf-8', errors='replace', env=tool_env())
     errs = '\n'.join(l for l in (r.stdout + r.stderr).splitlines() if 'reducing alignment' not in l and 'ld: warning' not in l)
     if r.returncode:
@@ -283,15 +172,13 @@ def profile_path(pid):
     return p
 
 
-def scenario_path(app, scn):
+def scenario_path(scn):
     if os.path.isfile(scn): return os.path.abspath(scn)
-    cands = []
-    if app: cands.append(os.path.join(app_dir(app), 'scenarios', scn + ('' if scn.endswith('.scn') else '.scn')))
-    for h in dict.fromkeys([HOSTDIR, HOST]):
-        cands.append(os.path.join(h, 'scenarios', scn + ('' if scn.endswith('.scn') else '.scn')))
+    cands = [os.path.join(h, d, scn + ('' if scn.endswith('.scn') else '.scn'))
+             for h in dict.fromkeys([HOSTDIR, HOST]) for d in ('scenarios', 'scenarios-480', 'scenarios-240')]
     for c in cands:
         if os.path.isfile(c): return c
-    die(f'no scenario {scn} (looked in {", ".join(os.path.relpath(c, ROOT) for c in cands)})')
+    die(f'no scenario {scn} (looked in {", ".join(os.path.relpath(os.path.dirname(c), ROOT) for c in cands)})')
 
 
 def video(frames, out_base, fps=30):
@@ -313,13 +200,12 @@ def video(frames, out_base, fps=30):
     return made
 
 
-def run_scenario(app, scn, profile=None, out=None, videos=True, quiet=False, full=False, glass=False):
+def run_scenario(scn, profile=None, out=None, videos=True, quiet=False, full=False, glass=False):
     panel = Panel(profile)
-    exe, bdir = build(app, panel=panel)
-    sp = scenario_path(app, scn)
+    exe, _ = build(panel=panel)
+    sp = scenario_path(scn)
     name = os.path.splitext(os.path.basename(sp))[0]
-    label = os.path.basename(app_dir(app)) if app else 'firmware'
-    out = os.path.abspath(out or os.path.join(panel.root, 'sim', label, name))
+    out = os.path.abspath(out or os.path.join(panel.root, 'sim', name))
     safe = panel.root + os.sep
     if os.path.isdir(out):
         if out.startswith(safe) or os.path.exists(os.path.join(out, '.figos-out')): shutil.rmtree(out)
@@ -329,9 +215,8 @@ def run_scenario(app, scn, profile=None, out=None, videos=True, quiet=False, ful
     frames = os.path.join(out, 'frames')
     cmd = [exe, 'run', sp, '--out', out, '--check', '--budget', '--report', os.path.join(out, 'report.json'),
            '--contact', os.path.join(out, 'contact.png'), '--profile', profile_path(profile)]
-    # what the checks find that is a design call: the OS's (tools/host/allow.txt) and the app's own (apps/NAME/allow.txt)
-    for al in ([os.path.join(HOST, 'allow.txt')] + ([os.path.join(app_dir(app), 'allow.txt')] if app else [])):
-        if os.path.isfile(al): cmd += ['--allow', al]
+    al = os.path.join(HOST, 'allow.txt')           # what the checks find that is a design call
+    if os.path.isfile(al): cmd += ['--allow', al]
     if videos: cmd += ['--record', frames]
     if full: cmd += ['--contact-scale', '1']        # --full: the contact sheet and films at full scale (the dither's grain)
     if glass: cmd += ['--glass']                    # --glass: shots also as NAME.glass.png (uncalibrated panel view)
@@ -361,21 +246,6 @@ def run_scenario(app, scn, profile=None, out=None, videos=True, quiet=False, ful
                    and os.path.basename(p) != 'contact.png' and not os.path.basename(p).startswith(('stale-', 'expect-fail-', 'layout-', 'colour-')))
     for p in glob.glob(os.path.join(out, '*.rgb.png')): os.remove(p)       # the pre-dither frames: the tests' business
     films = sorted(glob.glob(os.path.join(out, '*.film.png')))
-    # the app's goldens (figos golden APP SCENARIO accepts a run): every shot against its golden, diffs in out/diff
-    gdir = os.path.join(app_dir(app), 'golden', name) if app and panel.goldens else None
-    gres = []
-    if gdir and os.path.isdir(gdir):
-        os.makedirs(os.path.join(out, 'diff'), exist_ok=True)
-        for shot in shots:
-            g = os.path.join(gdir, os.path.basename(shot))
-            if not os.path.exists(g):
-                gres.append(f'FAIL {os.path.basename(shot)}: no golden (figos golden {app} {name})')
-                r = subprocess.CompletedProcess(r.args, 1, r.stdout, r.stderr)
-                continue
-            c = subprocess.run([exe, 'compare', shot, g, os.path.join(out, 'diff', os.path.basename(shot))], capture_output=True, text=True, encoding='utf-8', errors='replace')
-            gres.append(c.stdout.strip())
-            if c.returncode: r = subprocess.CompletedProcess(r.args, 1, r.stdout, r.stderr)
-        log += '\ngoldens:\n' + '\n'.join('  ' + l for l in gres) + '\n'
     if not quiet:
         print(log.rstrip())
         print(f'\nran {os.path.relpath(sp, ROOT)} in {time.time() - t0:.1f} s; out: {out}')
@@ -389,24 +259,7 @@ def run_scenario(app, scn, profile=None, out=None, videos=True, quiet=False, ful
         if shots: print(f'  shots          {len(shots)} in {out}')
         for p in sorted(glob.glob(os.path.join(out, 'expect-fail-*.png'))): print(f'  expect failed  {p}')
         if not (os.path.exists(contact) or os.path.exists(report) or shots): print('  nothing written: the run stopped before its first frame (above)')
-        if gdir and not os.path.isdir(gdir) and shots: print(f'  goldens        none yet: bin/figos golden {app} {name} after you have looked at the shots')
-        if app and not panel.goldens: print(f'  goldens        none at {panel.size} px yet (design/os/multi-size.md, phase 7): not compared')
     return r.returncode, out, log
-
-
-def golden(args):
-    """Accepts the last run of a scenario: its shots become the app's goldens (look at them first)."""
-    if len(args) < 2: die('usage: figos golden APP SCENARIO')
-    app, scn = args[0], os.path.splitext(os.path.basename(args[1]))[0]
-    out = os.path.join(BUILD, 'sim', app, scn)
-    shots = [p for p in glob.glob(os.path.join(out, '*.png')) if not p.endswith('.film.png') and os.path.basename(p) != 'contact.png'
-             and not os.path.basename(p).startswith(('stale-', 'expect-fail-', 'layout-', 'colour-'))]
-    if not shots: die(f'no shots in {out}: run bin/figos sim {app} {scn} first')
-    g = os.path.join(app_dir(app), 'golden', scn)
-    if os.path.isdir(g): shutil.rmtree(g)
-    os.makedirs(g)
-    for p in shots: shutil.copy(p, g)
-    print(f'{len(shots)} goldens in {os.path.relpath(g, ROOT)}; from now on figos sim and figos check compare against them')
 
 
 def sim(args):
@@ -421,27 +274,17 @@ def sim(args):
     pace = flag(args, '--pace')
     full = flag(args, '--full')
     net = flag(args, '--net')
-    link = flag(args, '--link')
-    app = args[0] if args else None
-    if app in ('firmware', 'all', '-'): app = None
-    scn = args[1] if len(args) > 1 else None
-    if scn:
-        rc, _, _ = run_scenario(app, scn, profile, out, not novideo, full=full, glass=glass)
+    if len(args) > 1: die('usage: figos sim [SCENARIO] [--profile ID] …: there is one firmware, no app to name')
+    if args:
+        rc, _, _ = run_scenario(args[0], profile, out, not novideo, full=full, glass=glass)
         sys.exit(rc)
     panel = Panel(profile)
-    if link and WIN: die('figos sim --link is macOS only for now: its DNS-SD is mDNSResponder\'s (dns_sd); the simulator '
-                         'without --link, and figos link test, run on Windows')
-    exe, bdir = build(app, net=net, link=link, panel=panel)
-    label = os.path.basename(app_dir(app)) if app else 'firmware'
-    out = os.path.abspath(out or os.path.join(panel.root, 'sim', label, 'live'))
+    exe, _ = build(net=net, panel=panel)
+    out = os.path.abspath(out or os.path.join(panel.root, 'sim', 'live'))
     os.makedirs(out, exist_ok=True)
-    os.makedirs(os.path.join(SIMHOME, label), exist_ok=True)
+    os.makedirs(os.path.join(SIMHOME, 'hub'), exist_ok=True)
     cmd = [exe, 'sim', '--out', out, '--profile', profile_path(profile),
-           '--settings', os.path.join(SIMHOME, label, 'nvs.txt'), '--sim-opt', f'socket={SOCK}']
-    if app:                                  # straight into the app (the face is one press of the top button away)
-        boot = os.path.join(out, 'open.scn')
-        open(boot, 'w').write(f'wait 0.3\nopen {manifest(app_dir(app))["id"]}\n')
-        cmd.insert(2, boot)
+           '--settings', os.path.join(SIMHOME, 'hub', 'nvs.txt'), '--sim-opt', f'socket={SOCK}']
     if headless: cmd += ['--sim-opt', 'headless']
     if zoom: cmd += ['--sim-opt', f'zoom={zoom}']
     # the Mac display's real pixels per inch, so the glass shows at its true diameter (one setting: --ppi, FIGOS_SIM_PPI,
@@ -450,14 +293,12 @@ def sim(args):
     if not ppi:
         try: ppi = json.load(open(os.path.join(SIMHOME, 'display.json'))).get('ppi')
         except (OSError, ValueError): ppi = None
-    if not ppi: ppi = json.load(open(profile_path(profile))).get('display', {}).get('sim_display_ppi')
+    if not ppi: ppi = json.load(open(profile_path(profile), encoding='utf-8')).get('display', {}).get('sim_display_ppi')
     if ppi: cmd += ['--sim-opt', f'ppi={ppi}']
     if finger: cmd += ['--sim-opt', 'finger']
     if glass: cmd += ['--sim-opt', 'glass']
     if pace: cmd += ['--sim-opt', 'pace']
-    if link: print('figOS Link: the simulator is a device on the LAN (pairing on port 7790 while Settings › Connected devices › Pair is open); '
-                   f'its identity and pairings live in {os.path.join(SIMHOME, label)}/secret.txt')
-    print(f'simulator: {app or "the whole firmware"}; shots and recordings go to {out}; drive it with bin/figos dev …')
+    print(f'simulator: {panel.make[0].split("=")[1] if panel.make else "466 px"}; shots and recordings go to {out}; drive it with bin/figos dev …')
     exec_program(exe, cmd, {**tool_env(), 'FIGOS_SIM_OUT': out})     # (Windows: SDL2's and libcurl's DLLs on PATH)
 
 
@@ -470,7 +311,7 @@ def sim_send(line, timeout=None):
     try:
         s = boards.ctl_connect(SOCK, timeout)
     except OSError:
-        raise RuntimeError(f'no simulator on {SOCK}: start one with bin/figos sim [APP] (or --headless)')
+        raise RuntimeError(f'no simulator on {SOCK}: start one with bin/figos sim (or --headless)')
     s.sendall((line + '\n').encode())
     buf = b''
     while not buf.endswith(b'\n.\n'):
@@ -635,14 +476,14 @@ def board_send(words):
         line = f'in button {words[1]} {words[2] if len(words) > 2 else "press"}'
     elif c == 'button' and len(words) > 2:
         line = 'in ' + ' '.join(words)
-    elif c in ('open', 'home', 'info', 'notify', 'tour', 'face'):
+    elif c in ('open', 'home', 'info', 'notify', 'tour', 'face', 'zb'):
         line = ' '.join(words)
-    elif c == 'console' and len(words) > 1:      # any console command: link pair, controller press ID, set KEY VALUE …
+    elif c == 'console' and len(words) > 1:      # any console command: set KEY VALUE, power …
         try: r = board_console(' '.join(words[1:]))
         except RuntimeError as e: return f'err {e}'
         return ('ok ' if r.startswith('@OK') else 'err ') + r.split(' ', 1)[1] if ' ' in r else r
     else:
-        return f'err "{c}" is not on the board (board commands: tap, hold, drag, swipe, down, move, up, press, button, wait, frames, open, home, info, face, shot, log, console …)'
+        return f'err "{c}" is not on the board (board commands: tap, hold, drag, swipe, down, move, up, press, button, wait, frames, open, home, info, face, zb, shot, log, console …)'
     try: r = board_console(line)
     except RuntimeError as e: return f'err {e}'
     if r.startswith('@ERR'): return 'err ' + r[4:].strip()
@@ -681,86 +522,16 @@ def dev(args):
     sys.exit(0 if reply.startswith('ok') else 1)
 
 
-# ----- installed apps (design/os/installable-apps.md): the console's `app` command, on the frame loop -----
-
-def _app_outcome_sim(t0_lines):
-    """The install's or removal's outcome from the simulator's log (sys/wasm_apps.c logs it on the frame loop)."""
-    for _ in range(100):
-        time.sleep(0.1)
-        lines = [l for l in sim_send('log 40').splitlines() if ' apps' in l or 'apps:' in l]
-        new = [l for l in lines if l not in t0_lines]
-        for l in new:
-            if 'not installed' in l or 'not removed' in l: return False, l.split(':', 1)[-1].strip()
-            if re.search(r': (installed|updated|removed)\b', l): return True, l.split('] ', 1)[-1].strip()
-    return False, 'the simulator did not say (bin/figos dev log 40)'
-
-
-def install(args):
-    target = arg(args, '--target', 'sim')
-    if len(args) != 1 or not args[0].endswith('.wasm'): die('usage: figos install [--target sim|board] APP.wasm')
-    path = os.path.abspath(args[0])
-    try: data = open(path, 'rb').read()
-    except OSError as e: die(f'{args[0]}: {e.strerror}')
-    if not data.startswith(b'\0asm'): die(f'{args[0]}: not a WebAssembly module (build it with tools/wasm/build.sh)')
-    if len(data) > 256 * 1024: die(f'{args[0]}: {len(data)} bytes; an app may be 256 KB')
-    if target == 'sim':
-        if ' ' in path:                                  # (the console splits on spaces)
-            tmp = os.path.join(tempfile.gettempdir(), f'figos-install-{os.getpid()}.wasm')
-            shutil.copyfile(path, tmp); path = tmp
-        try:
-            before = [l for l in sim_send('log 40').splitlines() if ' apps' in l or 'apps:' in l]
-            r = sim_send(f'console app file {path}')
-            if not r.startswith('ok'): die(r)
-            ok, what = _app_outcome_sim(before)
-        except RuntimeError as e: die(str(e))
-        print(f'{"ok" if ok else "err"} {what}')
-        sys.exit(0 if ok else 1)
-    # the board: the module in base64 pieces over the console, each answered, then checked (size, CRC) and installed
-    import zlib
-    try:
-        r = board_console(f'app begin {len(data)} {zlib.crc32(data):08x}')
-        if not r.startswith('@OK'): die(r)
-        step = 360                                       # (the console's line is 512 bytes)
-        for off in range(0, len(data), step):
-            b = base64.b64encode(data[off:off + step]).decode()
-            r = boards.exchange(BOARD_DIR, f'app data {off} {b}', 6.0, want=lambda l: l.startswith(('@OK app data', '@ERR app')))
-            if not r.startswith('@OK'): die(r)
-            print(f'\r{min(off + step, len(data))} of {len(data)} bytes', end='', flush=True)
-        print()
-        r = boards.exchange(BOARD_DIR, 'app end', 30.0, want=lambda l: l.startswith(('@APP', '@ERR app')))
-    except (RuntimeError, boards.BoardError) as e: die(str(e))
-    print(r)
-    sys.exit(0 if r.startswith('@APP installed') else 1)
-
-
-def uninstall(args):
-    target = arg(args, '--target', 'sim')
-    if len(args) != 1: die('usage: figos uninstall [--target sim|board] ID')
-    if target == 'sim':
-        try:
-            before = [l for l in sim_send('log 40').splitlines() if ' apps' in l or 'apps:' in l]
-            r = sim_send(f'console app remove {args[0]}')
-            if not r.startswith('ok'): die(r)
-            ok, what = _app_outcome_sim(before)
-        except RuntimeError as e: die(str(e))
-        print(f'{"ok" if ok else "err"} {what}')
-        sys.exit(0 if ok else 1)
-    try: r = boards.exchange(BOARD_DIR, f'app remove {args[0]}', 10.0, want=lambda l: l.startswith(('@APP', '@ERR app')))
-    except boards.BoardError as e: die(str(e))
-    print(r)
-    sys.exit(0 if r.startswith('@APP removed') else 1)
-
-
 # ----- checks -----
 
 LINT = [
     # (level, pattern, what to do instead)
     ('error', r'\bgfx_rgb\s*\(', 'the frame buffer is the OS\'s: draw with the toolkit (figos.h: fig_rrect, fig_text, fig_gfx_arc …)'),
-    ('error', r'\bgfx_(begin|end|invalidate)\s*\(', 'the OS owns the frame: apps draw only inside their screen\'s draw()'),
+    ('error', r'\bgfx_(begin|end|invalidate)\s*\(', 'the OS owns the frame: a screen draws only inside its draw()'),
     ('error', r'\besp_lcd_\w+|\bboard_(init|lcd|lcd_io|screen|brightness)\s*\(', 'the panel is the OS\'s'),
-    ('error', r'\b(vTaskDelay|xTaskCreate\w*|xSemaphoreTake|xQueueReceive|usleep|sleep)\s*\(', 'apps run on the frame loop: never block; keep state and check fig_now() in step/on_frame'),
+    ('error', r'\b(vTaskDelay|xTaskCreate\w*|xSemaphoreTake|xQueueReceive|usleep|sleep)\s*\(', 'a screen runs on the frame loop: never block; keep state and check fig_now() in step/on_frame'),
     ('error', r'\bgfx_text(_box|_width)?\s*\(', 'the old text calls: use the type roles (fig_text, fig_text_c, fig_text_layer with FIG_TYPE_*)'),
-    ('error', r'\bfig_(hex|rgb)\s*\(\s*(0x|[0-9.])', 'colours only from the theme: fig_theme()->primary, onSurface, surfaceContainer … (an app picks its seed)'),
+    ('error', r'\bfig_(hex|rgb)\s*\(\s*(0x|[0-9.])', 'colours only from the theme: fig_theme()->primary, onSurface, surfaceContainer … (the hub picks its seed)'),
     ('error', r'\(fig_color_t\)\s*\{\s*(\.r\s*=\s*)?[0-9.]', 'colours only from the theme: fig_theme() roles (mix two roles if you need a blend)'),
     ('warn', r'\bfig_gfx_(fill_rect|fill_rrect|fill_circle|fill_ellipse|line|polyline|fill_poly)\s*\(', 'untransformed: it ignores the screen\'s transform f and alpha a (transitions break); use fig_rrect/fig_circle, or XX(f,x), YY(f,y), size*f->k and a'),
     ('warn', r'\b(ceil|floor|sin|cos|tan|atan2|sqrt|pow|fabs|fmod|exp|log)\s*\(', 'double maths is software on the ESP32-S3 (its FPU is single precision): ceilf, sinf, sqrtf …'),
@@ -865,7 +636,7 @@ def top_bar_pattern(code):
     for pos, sl in slots:
         kind = re.search(r'FIG_SLOT_(\w+)', sl).group(1)
         if kind == 'ACTION':
-            out.append((line_of(pos), 'FIG_SLOT_ACTION is gone: an app has one blind button (FIG_SLOT_BLIND), whose blind holds every choice and Settings'))
+            out.append((line_of(pos), 'FIG_SLOT_ACTION is gone: a screen has one blind button (FIG_SLOT_BLIND), whose blind holds every choice and Settings'))
         if kind in ('STATUS', 'INDICATOR') and (re.search(r'\.icon\s*=(?!\s*-\s*1\b)', sl) or '.draw_avatar' in sl):
             out.append((line_of(pos), 'a status with an icon: a status is plain text, never a capsule or an icon (that is the blind button)'))
         if kind in ('STATUS', 'INDICATOR') and re.search(r'\.(menu|page|on_tap)\s*=', sl):
@@ -874,7 +645,7 @@ def top_bar_pattern(code):
             out.append((line_of(pos), 'a top-bar slot that pushes a page: the top bar never does (vertical is its layer; pages come from the content)'))
     for m in re.finditer(r'fig_top_bar_t\)\s*\{(.*?)\}\s*\}\s*;', code, flags=re.S):
         if len(re.findall(r'FIG_SLOT_BLIND', m.group(1))) > 1:
-            out.append((line_of(m.start()), 'two blind buttons: an app has one; its blind holds every choice and, last, Settings'))
+            out.append((line_of(m.start()), 'two blind buttons: a screen has one; its blind holds every choice and, last, Settings'))
     blind_menus = set(re.findall(r'\.kind\s*=\s*FIG_SLOT_BLIND[^}]*?\.menu\s*=\s*&(\w+)', code))
     for m in re.finditer(r'fig_menu_t\s+(\w+)\s*=\s*\{(.*?)\};', code, flags=re.S):
         if m.group(1) in blind_menus and re.search(r'\.settings\s*=\s*&', m.group(2)):
@@ -886,12 +657,12 @@ def top_bar_pattern(code):
     return out
 
 
-def lint(apps, quiet=False):
+def lint(quiet=False):
+    """The hub's screens (hub/, without its radio's side and the generated icon)."""
     errors = warns = 0
-    for a in apps:
-        d = app_dir(a)
-        for path in sorted(glob.glob(os.path.join(d, '*.[ch]'))):
-            raw = open(path).read().splitlines()
+    for path in sorted(glob.glob(os.path.join(HUB, '*.c'))):
+        if os.path.basename(path) not in ('zb_port.c', 'zigbee.c', 'hub_icon.c'):
+            raw = open(path, encoding='utf-8').read().splitlines()
             code = strip_comments('\n'.join(raw)).splitlines()
             for i, line in enumerate(code):
                 if 'figos-lint: allow' in raw[i]: continue
@@ -927,7 +698,7 @@ def lint(apps, quiet=False):
             for i, msg in top_bar_pattern('\n'.join(code)):
                 errors += 1
                 if not quiet: print(f'{os.path.relpath(path, ROOT)}:{i}: error: {msg}\n    design/round-shell/top-bar-pattern.md (binding)')
-            # shape and size tokens (fig_theme.h, fig_list.h): warnings, so an existing app still passes
+            # shape and size tokens (fig_theme.h, fig_list.h): warnings
             for i, msg in size_literals('\n'.join(code)):
                 if 'figos-lint: allow' in raw[i - 1]: continue
                 warns += 1
@@ -940,24 +711,15 @@ def lint(apps, quiet=False):
     return errors, warns
 
 
-def static_ram(app, bdir, limit_kb):
-    """The app's .data + .bss (+ common): on the ESP32-S3 these sit in internal RAM."""
-    sr = load_tool('figos_static_ram', os.path.join(FIGOS, 'tools', 'static-ram.py'))
-    total = sum(sr.object_static_bytes(o) for o in glob.glob(os.path.join(bdir, 'apps', os.path.basename(app_dir(app)), '*.o')))
-    ok = total <= limit_kb * 1024
-    print(f'  {"ok  " if ok else "FAIL"} static RAM             {app}: {total / 1024:.1f} KB of .data/.bss (limit {limit_kb} KB on the board: internal RAM)')
-    return ok
-
-
-def damage_compare(app, scn, out, panel=None):
+def damage_compare(scn, out, profile, panel):
     """The scenario damage-limited (frames skipped, retained frames that redraw only a moving part) against the same
     scenario fully re-rendered every frame (--fresh): the panel must be the same every frame (as make test does for the
     OS's own scenarios)."""
-    exe, _ = build(app, panel=panel)
-    sp = scenario_path(app, scn)
+    exe = os.path.join(panel.root, 'figos-host' + EXE)
+    sp = scenario_path(scn)
     hl, hf = os.path.join(out, 'damage.limited.txt'), os.path.join(out, 'damage.fresh.txt')
     for extra, h, o in (([], hl, 'damage-limited'), (['--fresh'], hf, 'damage-fresh')):
-        subprocess.run([exe, 'run', sp, '--out', os.path.join(out, o), '--hashes', h] + extra, capture_output=True, text=True, encoding='utf-8', errors='replace',
+        subprocess.run([exe, 'run', sp, '--out', os.path.join(out, o), '--hashes', h, '--profile', profile_path(profile)] + extra, capture_output=True, text=True, encoding='utf-8', errors='replace',
                        cwd=HOST, timeout=600)
     a = open(hl).read().splitlines() if os.path.exists(hl) else []
     b = open(hf).read().splitlines() if os.path.exists(hf) else []
@@ -970,103 +732,56 @@ def damage_compare(app, scn, out, panel=None):
     return False
 
 
-BUDGET_CHECKS = ('smooth', 'no stalls', 'idle')
-
-
-def allow_wildcards(d):
-    """An app's allow.txt lines that waive a budget (smooth, no stalls, idle) for every screen: the FAIL lines to print.
-    A budget line must name one screen, so it excuses that screen's frames and no others (the simulator ignores the rest)."""
-    p = os.path.join(d, 'allow.txt')
-    if not os.path.isfile(p): return []
-    out = []
-    for n, line in enumerate(open(p, encoding='utf-8'), 1):
-        body = line.split('#', 1)[0]
-        if not body.strip() or line.lstrip().startswith('#'): continue
-        f = [x.strip() for x in body.split('|')]
-        if len(f) < 3: continue
-        name = f[0].split('@', 1)[0]
-        if name in BUDGET_CHECKS and f[1] in ('*', ''):
-            out.append(f'  FAIL {os.path.relpath(p, ROOT)}:{n}: "{name} | {f[1]} | …" waives the {name} budget on every screen. '
-                       f'Name the screen, exactly as its fig_screen_t .name (the budget line prints it: "screen timer"): '
-                       f'"{name} | SCREEN | *  # why, with the board\'s numbers". A line for one screen excuses only that '
-                       f'screen\'s frames; a wildcard also hides every screen added later, so the check would protect nothing. '
-                       f'The OS\'s own transitions, dialogs and blinds are not the app\'s: they are already left out of its budgets.')
-    return out
-
-
 def check(args):
     quick = flag(args, '--quick')
     profile = arg(args, '--profile')
-    apps = args or all_apps()
+    if args: die('usage: figos check [--quick] [--profile ID]: there is one firmware, no app to name')
+    os.environ.setdefault('FIGOS_HOST_TIMING', 'warn')         # (the budgets depend on this computer: warnings unless strict)
     fail = 0
-    print(f'== lint: {", ".join(apps)}')
-    e, w = lint(apps)
+    print('== lint: the hub\'s screens')
+    e, w = lint()
     print(f'  {e} errors, {w} warnings')
     fail |= e > 0
-    limit = json.load(open(profile_path(profile))).get('cost', {}).get('app_static_kb', 8)
-    panel = Panel(profile)
-    root = panel.root
-    # what the device has (the profile's "caps"; without them, the 466 board's parts) against what each app needs
-    # (figos.json "needs", as fig_app_t.needs: an app is left out of a board without them, so it isn't run there)
-    caps = set(json.load(open(profile_path(profile))).get('caps') or
-               ['touch', 'top', 'bottom', 'imu', 'speaker', 'mic', 'battery', 'power_off'])
-    for a in apps:
-        d = app_dir(a)
-        try: needs = set(json.load(open(os.path.join(d, 'figos.json'))).get('needs', []))
-        except (OSError, ValueError): needs = set()
-        if needs - caps:
-            print(f'== {a}: skipped (it needs {", ".join(sorted(needs - caps))}; this device has none)')
-            continue
-        bad = allow_wildcards(d)
-        for l in bad: print(l)
-        fail |= bool(bad)
-        scns = sorted(glob.glob(os.path.join(d, 'scenarios', '*.scn')))
-        print(f'== {a}: {len(scns)} scenario(s) against the budgets')
-        if not scns: print('  FAIL no scenarios: add scenarios/tour.scn (every screen, every dialog)'); fail = 1; continue
+    if profile in (None, DEFAULT_PROFILE):
+        panel = Panel(DEFAULT_PROFILE)
+        scns = sorted(glob.glob(os.path.join(HOST, 'scenarios-480', 'h*.scn')))
+        print(f'== the hub: {len(scns)} scenario(s) against the checks and the budgets')
         for s in scns:
-            rc, out, log = run_scenario(a, s, profile, os.path.join(root, 'check', os.path.basename(d),
-                                        os.path.splitext(os.path.basename(s))[0]), videos=False, quiet=True)
+            rc, out, log = run_scenario(s, DEFAULT_PROFILE, os.path.join(panel.root, 'check', os.path.splitext(os.path.basename(s))[0]), videos=False, quiet=True)
             for l in log.splitlines():
-                if l.startswith(('  ok', '  FAIL', '  warn', '  os  ', '  allowed')) or 'check:' in l or l.startswith('layout') or l.startswith('colour') or "can't read" in l or l.startswith('FAIL') or l.startswith('goldens') or l.startswith('expect:') or l.startswith('host:') or 'the screen then:' in l: print(l)
+                if l.startswith(('  ok', '  FAIL', '  warn', '  os  ', '  allowed', 'layout', 'colour', 'FAIL', 'expect:', 'host:')) or 'check:' in l or "can't read" in l or 'the screen then:' in l: print(l)
             print(f'  {"ok  " if rc == 0 else "FAIL"} {os.path.basename(s)}: {out}')
             fail |= rc != 0
-            fail |= not damage_compare(a, s, out, panel)
-        fail |= not static_ram(a, os.path.join(root, f'app-{os.path.basename(d)}'), limit)
-    # the board build's static internal RAM (DIRAM: .data, .bss, IRAM code), when there is one: the apps' statics above
-    # are one part; the OS's and ESP-IDF's are the rest (make test budgets the OS's on the host)
-    # (the profile's board's: build-crowpanel for the CrowPanel, never the 1.75C's build for it)
-    board = json.load(open(profile_path(profile))).get('id', boards.DEFAULT_BOARD)
-    dirs = ({os.environ.get('FIGOS_IDF_BUILD_DIR') or '', os.path.join(FW, 'build'), os.path.join(FW, 'build-local-figos')}
-            if board == boards.DEFAULT_BOARD else {boards.board_build_dir(FW, board)})
-    elfs = [e for d in dirs if d for e in glob.glob(os.path.join(d, '*.elf'))]
-    if elfs:
-        e = max(elfs, key=os.path.getmtime)
-        print(f'== the board build ({board}, built {time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(e)))})', flush=True)
-        subprocess.run([sys.executable, os.path.join(FIGOS, 'tools', 'static-ram.py'), 'elf', e])
+            fail |= not damage_compare(s, out, DEFAULT_PROFILE, panel)
     if not quick:
-        print(f'== the host harness (tools/host: make test, scenarios in {os.path.relpath(os.path.join(HOSTDIR, "scenarios"), ROOT)})')
-        r = subprocess.run(make_cmd('-s', '-C', mk(HOST), f'-j{os.cpu_count() or 4}', f'ROOT={mk(FW)}', f'B={mk(root)}', *panel.make,
-                                    f'SCENARIOS={mk(os.path.join(HOSTDIR, "scenarios"))}', f'GOLDEN={mk(os.path.join(HOSTDIR, "golden"))}', 'test'),
-                           capture_output=True, text=True, encoding='utf-8', errors='replace', env=tool_env())
-        tail = (r.stdout + r.stderr).strip().splitlines()
-        bad = [l for l in tail if l.startswith('FAIL')]
-        for l in bad[:20]: print('  ' + l)
-        # one summary line: the counted checks ("sys-test: 1666 checks", "test_tools: 1008 checks passed") and each
-        # "ok …" line; the raw last line is often a test's own expected error or a linker warning
-        n = sum(int(m.group(1)) for l in tail for m in [re.search(r'(\d+) checks\b', l)] if m)
-        n += sum(1 for l in tail if l.startswith('ok '))
-        if r.returncode == 0: print(f'  host harness: PASS ({n} checks)')
-        else:
-            if not bad: print('\n'.join('  ' + l for l in tail[-10:]))
-            print(f'  host harness: FAIL (make test exited {r.returncode}; the full output: cd tools/host && make test)')
-        fail |= r.returncode != 0
+        pids = [profile] if profile else [json.load(open(p, encoding='utf-8'))['id'] for p in sorted(glob.glob(os.path.join(PROFILES, '*.json')))
+                                          if json.load(open(p, encoding='utf-8')).get('supported')]
+        print(f'== the host harness (tools/host: make test) for {", ".join(pids)}', flush=True)
+        run = []
+        for pid in pids:                              # (each board builds in its own folder: they run side by side)
+            panel = Panel(pid)
+            logp = os.path.join(tempfile.gettempdir(), f'figos-check-{os.getpid()}-{pid}.log')
+            run.append((pid, logp, subprocess.Popen(make_cmd('-s', '-C', mk(HOST), f'-j{max(2, (os.cpu_count() or 4) // len(pids))}', f'B={mk(panel.root)}', *panel.make, 'test'),
+                                                    stdout=open(logp, 'w', encoding='utf-8'), stderr=subprocess.STDOUT, env=tool_env())))
+        for pid, logp, p in run:
+            rc = p.wait()
+            tail = open(logp, encoding='utf-8', errors='replace').read().strip().splitlines()
+            bad = [l for l in tail if l.startswith('FAIL')]
+            for l in bad[:20]: print('  ' + l)
+            # one summary line: the counted checks ("sys-test: 1666 checks") and each "ok …" line
+            n = sum(int(m.group(1)) for l in tail for m in [re.search(r'(\d+) checks\b', l)] if m) + sum(1 for l in tail if l.startswith('ok '))
+            if rc == 0: print(f'  {pid}: PASS ({n} checks)'); os.remove(logp)
+            else:
+                if not bad: print('\n'.join('  ' + l for l in tail[-10:]))
+                print(f'  {pid}: FAIL (make test exited {rc}; its output: {logp})')
+            fail |= rc != 0
     print('== PASS' if not fail else '== FAIL')
     sys.exit(1 if fail else 0)
 
 
 def profiles(args):
     for p in sorted(glob.glob(os.path.join(PROFILES, '*.json'))):
-        j = json.load(open(p))
+        j = json.load(open(p, encoding='utf-8'))
         d = j['display']
         print(f'{j["id"]:26} {d["width"]}x{d["height"]} {d["shape"]:6} {"supported  " if j.get("supported") else "unsupported"} {j.get("status", "")[:90]}')
 
@@ -1074,12 +789,12 @@ def profiles(args):
 # ----- MCP (stdio, JSON-RPC 2.0): the same verbs for an agent's tool calls -----
 
 MCP_TOOLS = [
-    {'name': 'sim_start', 'description': 'Start the figOS simulator (headless by default) for an app (or the whole firmware when app is empty). Replaces a running one.',
-     'inputSchema': {'type': 'object', 'properties': {'app': {'type': 'string'}, 'profile': {'type': 'string'}, 'window': {'type': 'boolean'}}}},
+    {'name': 'sim_start', 'description': 'Start the simulator (headless by default) of a board (the ESP32-C6 when profile is empty). Replaces a running one.',
+     'inputSchema': {'type': 'object', 'properties': {'profile': {'type': 'string'}, 'window': {'type': 'boolean'}}}},
     {'name': 'sim_stop', 'description': 'Stop the running simulator.', 'inputSchema': {'type': 'object', 'properties': {}}},
-    {'name': 'command', 'description': 'One device command, on the simulator or the board: tap X Y, drag X0 Y0 X1 Y1 S, swipe up|down|left|right|back, press top|bottom, button top|bottom down|up, wait S, open APP, home, info, log N, budgets; on the simulator also expect screen NAME|app ID|text WORDS|no-text WORDS|dialog|no-dialog|still (err when not so). Coordinates are panel pixels (0..465).',
+    {'name': 'command', 'description': 'One device command, on the simulator or the board: tap X Y, drag X0 Y0 X1 Y1 S, swipe up|down|left|right|back, press top|bottom|side, button top|bottom down|up, wait S, home, zb …, info, log N, budgets; on the simulator also touch WORDS, find WORDS, expect screen NAME|text WORDS|no-text WORDS|dialog|no-dialog|still (err when not so). Coordinates are of the 466 reference space (0..465) on every board.',
      'inputSchema': {'type': 'object', 'properties': {'line': {'type': 'string'}, 'target': {'type': 'string', 'enum': ['sim', 'board']}}, 'required': ['line']}},
-    {'name': 'screenshot', 'description': 'The screen now, as a PNG (466 x 466), on the simulator or the real device (target board): on the board, what was sent to the panel.', 'inputSchema': {'type': 'object', 'properties': {'name': {'type': 'string'}, 'target': {'type': 'string', 'enum': ['sim', 'board']}}}},
+    {'name': 'screenshot', 'description': 'The screen now, as a PNG, on the simulator or the real device (target board): on the board, what was sent to the panel.', 'inputSchema': {'type': 'object', 'properties': {'name': {'type': 'string'}, 'target': {'type': 'string', 'enum': ['sim', 'board']}}}},
     {'name': 'film', 'description': 'The next N frames (every EVERYth) on one strip, on the simulator or the board, while `do` (commands, ; between) runs: how a motion looks frame by frame.',
      'inputSchema': {'type': 'object', 'properties': {'name': {'type': 'string'}, 'frames': {'type': 'integer'}, 'every': {'type': 'integer'}, 'do': {'type': 'string'}, 'target': {'type': 'string', 'enum': ['sim', 'board']}}, 'required': ['frames']}},
     {'name': 'sweep', 'description': 'A contact sheet across values: a finger held and moved from x0,y0 to x1,y1 in steps with a shot at each, or `states` (commands, ; between, | between states). Catches what shows only at some values.',
@@ -1087,10 +802,10 @@ MCP_TOOLS = [
     {'name': 'compare', 'description': 'The screen now on the simulator or the board against a golden: a diff image and a score (percent of pixels off by more than the tolerance).',
      'inputSchema': {'type': 'object', 'properties': {'golden': {'type': 'string'}, 'tol': {'type': 'integer'}, 'limit': {'type': 'number'}, 'target': {'type': 'string', 'enum': ['sim', 'board']}}, 'required': ['golden']}},
     {'name': 'run_scenario', 'description': 'Run a scenario headless (fake clock, deterministic) and return its contact sheet, the budgets and the output paths (shots, films, GIF, MP4, report.json).',
-     'inputSchema': {'type': 'object', 'properties': {'app': {'type': 'string'}, 'scenario': {'type': 'string'}, 'profile': {'type': 'string'}}, 'required': ['scenario']}},
-    {'name': 'check', 'description': 'figos check: lint, static RAM, every scenario against the budgets, the harness tests.',
-     'inputSchema': {'type': 'object', 'properties': {'app': {'type': 'string'}, 'quick': {'type': 'boolean'}}}},
-    {'name': 'lint', 'description': 'The forbidden patterns in an app.', 'inputSchema': {'type': 'object', 'properties': {'app': {'type': 'string'}}, 'required': ['app']}},
+     'inputSchema': {'type': 'object', 'properties': {'scenario': {'type': 'string'}, 'profile': {'type': 'string'}}, 'required': ['scenario']}},
+    {'name': 'check', 'description': 'figos check: lint, the hub\'s scenarios against the budgets, the harness tests on every board (not with quick).',
+     'inputSchema': {'type': 'object', 'properties': {'quick': {'type': 'boolean'}}}},
+    {'name': 'lint', 'description': 'The patterns the hub\'s screens may not use.', 'inputSchema': {'type': 'object', 'properties': {}}},
 ]
 
 _proc = None
@@ -1115,8 +830,7 @@ def mcp_call(name, a):
     global _proc
     if name == 'sim_start':
         if _proc and _proc.poll() is None: _proc.terminate(); _proc.wait()
-        app = a.get('app') or None
-        cmd = [sys.executable, os.path.abspath(__file__), 'sim'] + ([app] if app else []) + ([] if a.get('window') else ['--headless'])
+        cmd = [sys.executable, os.path.abspath(__file__), 'sim'] + ([] if a.get('window') else ['--headless'])
         if a.get('profile'): cmd += ['--profile', a['profile']]
         if os.path.exists(SOCK): os.remove(SOCK)
         os.makedirs(SIMHOME, exist_ok=True)
@@ -1155,17 +869,17 @@ def mcp_call(name, a):
         p = reply.split(' ', 1)[1].split('\n')[0] if ' ' in reply else ''
         return ([_img(p)] if os.path.exists(p) else []) + [{'type': 'text', 'text': reply}], not reply.startswith('ok')
     if name == 'run_scenario':
-        args = ['sim', a.get('app') or 'firmware', a['scenario']] + (['--profile', a['profile']] if a.get('profile') else [])
+        args = ['sim', a['scenario']] + (['--profile', a['profile']] if a.get('profile') else [])
         rc, text = _cli(args)
         m = re.search(r'contact sheet  (\S+)', text)
         content = [{'type': 'text', 'text': text[-6000:]}]
         if m and os.path.exists(m.group(1)): content.insert(0, _img(m.group(1)))
         return content, rc != 0
     if name == 'check':
-        rc, text = _cli(['check'] + ([a['app']] if a.get('app') else []) + (['--quick'] if a.get('quick') else []))
+        rc, text = _cli(['check'] + (['--quick'] if a.get('quick') else []))
         return [{'type': 'text', 'text': text[-8000:]}], rc != 0
     if name == 'lint':
-        rc, text = _cli(['lint', a['app']])
+        rc, text = _cli(['lint'])
         return [{'type': 'text', 'text': text}], rc != 0
     raise KeyError(name)
 
@@ -1211,37 +925,21 @@ def web(args):
     os.execv(sys.executable, [sys.executable, '-m', 'http.server', port, '--bind', '127.0.0.1', '--directory', root])
 
 
-def link(args):
-    """figos link test …: a fake device from the firmware's own Link code (tools/link/figlink.c)."""
-    if not args or args[0] != 'test':
-        die('usage: figos link test pair [--port P] [--grant a,b] | check [--app ID] | run SCRIPT | hosts | forget')
-    tl = os.path.join(FIGOS, 'tools', 'link')
-    r = subprocess.run(make_cmd('-s', '-C', mk(tl), f'build/figlink{EXE}'), capture_output=True, text=True, encoding='utf-8', errors='replace', env=tool_env())
-    if r.returncode: die(f'build failed:\n{r.stdout}{r.stderr}')
-    exe = os.path.join(tl, 'build', 'figlink' + EXE)
-    exec_program(exe, [exe, *args[1:]], tool_env())
-
-
 def main():
     a = sys.argv[1:]
     if not a or a[0] in ('-h', '--help', 'help'): print(__doc__); return
     c, rest = a[0], a[1:]
-    if c == 'new': new_app(rest)
-    elif c == 'sim': sim(rest)
+    if c == 'sim': sim(rest)
     elif c == 'dev': dev(rest)
     elif c == 'check': check(rest)
     elif c == 'lint':
-        e, w = lint(rest or all_apps())
+        e, w = lint()
         print(f'{e} errors, {w} warnings')
         sys.exit(1 if e else 0)
     elif c == 'profiles': profiles(rest)
     elif c == 'web': web(rest)
     elif c == 'doctor': exec_program(sys.executable, [sys.executable, '-I', os.path.join(FIGOS, 'tools', 'board', 'doctor.py'), *rest])
-    elif c == 'golden': golden(rest)
-    elif c == 'install': install(rest)
-    elif c == 'uninstall': uninstall(rest)
     elif c == 'mcp': mcp(rest)
-    elif c == 'link': link(rest)
     else: die(f'unknown command {c}\n{__doc__}')
 
 

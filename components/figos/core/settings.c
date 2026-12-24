@@ -19,8 +19,8 @@ bool settings_init(void)
 {
     esp_err_t e = nvs_flash_init();
     if (e == ESP_OK) { closed = false; logring_secret_settings(); return true; }
-    // never erased here: full pages or a newer firmware's format would lose Wi-Fi, pairings and
-    // Link's identity before anyone chose to. The partition is kept as it is; recovery starts safe mode with defaults and
+    // never erased here: full pages or a newer firmware's format would lose Wi-Fi and
+    // everything chosen before anyone asked to. The partition is kept as it is; recovery starts safe mode with defaults and
     // only a factory reset (journaled, asked for) erases it.
     snprintf(failWhy, sizeof failWhy, "%s", e == ESP_ERR_NVS_NO_FREE_PAGES ? "The settings are full and can't be read"
              : e == ESP_ERR_NVS_NEW_VERSION_FOUND ? "The settings are from a newer firmware" : "The settings can't be read");

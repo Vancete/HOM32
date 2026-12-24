@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
-<!-- figOS files (flat, every panel): a folder with a sheet standing in it; the disc flat and drawn by the OS -->
-<circle id="disc" cx="96" cy="96" r="96" fill="#3F5BB5"/>
-    <path fill="#ffcd55" d="M 40 66 Q 40 54 52 54 L 76 54 Q 82 54 86 58 L 94 66 L 140 66 Q 152 66 152 78 L 152 128 Q 152 140 140 140 L 52 140 Q 40 140 40 128 Z"/>
-    <path fill="#f8fafd" d="M 58 80 Q 58 74 64 74 L 128 74 Q 134 74 134 80 L 134 112 L 58 112 Z"/>
-    <path fill="#ffb930" d="M 40 98 Q 40 90 48 90 L 144 90 Q 152 90 152 98 L 152 128 Q 152 140 140 140 L 52 140 Q 40 140 40 128 Z"/>
-</svg>

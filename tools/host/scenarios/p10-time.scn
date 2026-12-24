@@ -1,4 +1,4 @@
-# The time without Wi-Fi (design/os/time-setting.md): no RTC, so after a power loss the faces and TimeText say
+# The time without Wi-Fi (design/os/time-setting.md): no clock chip that kept it, so after a power loss the faces and TimeText say
 # "Time not set"; a tap on the face opens Settings › Date & time; the pickers (the twin wheels, the third column as the
 # top bar's capsule, Next while the other half isn't known either, then Set); the zone from the table built in; 12/24 h;
 # where the time came from (Wi-Fi, by hand, kept through a restart) on the card.
@@ -116,17 +116,11 @@ shot 26-modular-24h
 # Settings' row
 button bottom press
 wait 1.2
-tap 363 112
+touch Settings
 wait 1.0
 expect screen settings
-drag 233 420 233 60 0.3
-wait 1.0
-drag 233 420 233 60 0.3
-wait 1.0
-drag 233 420 233 60 0.3
-wait 1.0
-drag 233 420 233 60 0.3
-wait 1.5
+find Date & time
+wait 1
 shot 27-settings-row
 # not set again: from the face's tap, the time first (Next), then the date
 console time unset

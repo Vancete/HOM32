@@ -1,6 +1,6 @@
-# The system: quick settings pulled down from the face (sheet 24), volume (26), brightness (27), battery (28), the app
-# list pulled up (40), the stopwatch app, Settings (25), Wi-Fi (29), About (30); TimeText scrolling away with Settings
-# and back at its top.
+# The system: quick settings pulled down from the face (sheet 24), volume (26), brightness (27), battery (28), the devices
+# pulled up with nothing in them yet, Settings (25) and every page of it on this board; TimeText scrolling away with
+# Settings and back at its top.
 wait 1.0
 drag 233 60 233 360 0.3
 frames 1
@@ -9,6 +9,7 @@ wait 0.8
 shot 24-qs
 tap 233 172
 wait 0.8
+expect screen volume
 shot 26-volume
 tap 233 100
 wait 0.4
@@ -17,6 +18,7 @@ drag 100 233 380 233 0.25
 wait 0.6
 tap 361 172
 wait 0.8
+expect screen brightness
 shot 27-brightness
 tap 82 233
 wait 0.4
@@ -25,46 +27,67 @@ drag 100 233 380 233 0.25
 wait 0.6
 tap 233 82
 wait 1.2
+expect screen battery
 shot 28-battery
 drag 100 233 380 233 0.25
 wait 0.6
 drag 233 400 233 100 0.3
 wait 0.8
+expect screen face
 shot qs-closed
 drag 233 400 233 100 0.3
 frames 2
-shot apps-rise
+shot devices-rise
 wait 0.8
-shot 40-apps
-tap 103 112
+expect screen home
+shot devices-none
+touch Settings
 wait 1.0
-shot stopwatch
-tap 233 420
-wait 2.5
-shot stopwatch-running
-button bottom press
-wait 1.2
-tap 363 112
-wait 1.0
+expect screen settings
 shot 25-settings
-tap 233 210
+touch Wi-Fi
 wait 1.0
+expect screen wi-fi
 shot 29-wifi
 drag 100 233 380 233 0.25
 wait 0.6
-drag 233 420 233 40 0.3
-wait 1.2
-drag 233 300 233 140 0.3
-wait 1.2
-shot settings-scrolled
-tap 233 395
+touch Display
 wait 1.0
+expect screen display
+shot display
+swipe back
+wait 0.8
+touch Gestures
+wait 1.5
+expect text Swipe up for devices
+tap 233 420
+wait 1.0
+tap 304 356
+wait 1.0
+expect screen face
+swipe up
+wait 1.0
+touch Settings
+wait 1.0
+touch About
+wait 1.0
+expect screen about
 shot 30-about
 # back in Settings, scrolled down: a little way back up brings TimeText back, scaled and risen; at the top, whole
 drag 100 233 380 233 0.25
 wait 0.8
+touch System
+wait 1.0
+expect screen system
+shot system
+swipe back
+wait 0.8
+find Date & time
+shot settings-end
 drag 233 100 233 300 0.3
 wait 1.0
-drag 233 200 233 400 0.3
+drag 233 100 233 400 0.2
+wait 0.8
+drag 233 100 233 400 0.2
 wait 1.2
 shot settings-back-top

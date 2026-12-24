@@ -1,5 +1,5 @@
 // The log ring: every log line, redacted, in a 64 KB ring in PSRAM, readable from the console
-// (`logs`) and over figOS Link (a paired host's `sys/logs` request: link/SPEC.md §5.7); the last 1.5 KB also in RTC
+// (`logs`); the last 1.5 KB also in RTC
 // memory, so the lines before a panic or a watchdog reset are there at the next boot. Redaction happens as a line is
 // taken: a value after pass, password, psk, token, secret, key, auth or bearer (a quoted one whole, to its closing
 // quote), and any run of 24 or more base64/hex characters, become "[redacted]"; a line that can't be redacted (no
@@ -21,7 +21,7 @@ void logring_init(void);
 void logring_add(const char *line, size_t n);
 /// A secret's value (the Wi-Fi password, a hub token: the settings console_secret names), redacted wherever it
 /// appears; kept in PSRAM (the last 16, of 6–95 bytes). settings_init registers the console_secret settings' values
-/// (before Wi-Fi, Link or an app can log), settings_set a new value of one before it's written, console_secret the
+/// (before Wi-Fi or an app can log), settings_set a new value of one before it's written, console_secret the
 /// value a key has when it's named.
 void logring_secret_value(const char *v);
 void logring_secret_setting(const char *key, const char *value);

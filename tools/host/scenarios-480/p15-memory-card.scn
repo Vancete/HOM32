@@ -1,21 +1,15 @@
-# The ESP32-C6 2.16's own: Settings › Memory card, with none in the slot, then with one (Files' sample card).
+# The ESP32-C6 2.16's own: Settings › Memory card, with none in the slot, then with one.
 card out
 wait 1
-swipe down
+push settings
 wait 1
-tap 233 272
-wait 1
-drag 233 380 233 80 0.4
-wait 1.2
-drag 233 380 233 80 0.4
-wait 1.2
-tap 233 395
+touch Memory card
 wait 1.5
 expect screen memory card
 expect text No card
 shot card-none
-card ../../../apps/files/scenarios/card
-tap 233 330
+card card
+touch Look again
 wait 2
 expect no-text No card
 shot card-in

@@ -2,7 +2,7 @@
 // settings (core/net_saved.c, the board's code).
 //   console wifi sim up | joining | wrong-password | not-found | lost   the saved network's state
 //   console wifi sim no-scan                                            the next search for networks fails
-// A tried network joins 1.5 s later, unless its name has "wrong" in it (wrong password) or is "Nowhere" (not found). A
+// A tried network joins 1.5 s later, unless the password has "wrong" in it (refused) or its name is "Nowhere" (not found). A
 // search takes a second.
 #include <stdio.h>
 #include <stdlib.h>
@@ -119,7 +119,7 @@ void net_frame(void)
     double t = host_now();
     if (N.state == NET_WAITING && t >= N.retry_at) N.state = NET_JOINING;
     if (N.try_state == NET_TRY_RUNNING && t >= N.try_at) {
-        if (strstr(N.try_ssid, "wrong")) { N.try_state = NET_TRY_FAILED; N.try_why = NET_WHY_PASSWORD; }
+        if (strstr(N.try_pass, "wrong")) { N.try_state = NET_TRY_FAILED; N.try_why = NET_WHY_PASSWORD; }
         else if (!strcmp(N.try_ssid, "Nowhere")) { N.try_state = NET_TRY_FAILED; N.try_why = NET_WHY_NOT_FOUND; }
         else { N.try_state = NET_TRY_SAVING; N.try_why = NET_WHY_NONE; }
     }

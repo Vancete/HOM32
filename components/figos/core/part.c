@@ -78,6 +78,9 @@ static void *erase_ctx(const char *label, uint32_t *size)
 static const struct { const char *label; uint32_t size; } SIZES[] = {   // partitions.csv's (layout 2)
     { "sysrec", 0x2000 }, { "updmeta", 0x2000 }, { "coredump", 0x40000 }, { "storage", 0x9a0000 },
     { "assets_0", 0x400000 }, { "assets_1", 0x400000 }, { "nvs_keys", 0x1000 }, { "nvs", 0x6000 }, { "figstore", 0x200000 },
+#if FIG_BOARD_WS_C6_216
+    { "zb_storage", 0x20000 },                                          // (partitions-c6-16mb.csv)
+#endif
 };
 typedef struct { char label[16]; uint8_t *img; uint32_t size; FILE *file; } hpart_t;
 static hpart_t *parts_;                   // (heap: the harness's, kept off the static RAM count)

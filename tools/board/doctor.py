@@ -100,18 +100,6 @@ def check_python(add):
         fix('brew install python', 'sudo apt install python3', 'winget install -e --id Python.Python.3.13'))
 
 
-def check_node(add):
-    want = json.load(open(os.path.join(FIGOS, 'link/js/package.json')))['engines']['node'].lstrip('>=')
-    fix_ = fix('brew install node', 'https://nodejs.org: install the current release', 'winget install -e --id OpenJS.NodeJS')
-    v = run('node', '--version')
-    if not v: add('Node.js', WARN, f'not found; figOS Link hosts need {want} or newer', fix_); return
-    if version_tuple(v) < version_tuple(want): add('Node.js', WARN, f'{v}; figOS Link hosts need {want} or newer', fix_); return
-    add('Node.js', OK, v)
-    if not os.path.isdir(os.path.join(FIGOS, 'link/js/node_modules/@noble')):
-        add('Link libraries', WARN, 'link/js has no dependencies installed', f'cd {FIGOS}/link/js && npm ci')
-    else: add('Link libraries', OK, 'link/js/node_modules')
-
-
 def check_tools(add):
     add('git', OK if shutil.which('git') else FAIL, shutil.which('git') or 'not found', None if shutil.which('git') else
         fix('xcode-select --install', 'sudo apt install git', 'winget install -e --id Git.Git'))
@@ -204,8 +192,7 @@ def check_board(add, explicit, probe, listing=None):
 
 
 SECTIONS = (('simulator', 'Simulator', 'the simulator and the tests (bin/figos sim, check)'),
-            ('board', 'Board', 'building for a board and flashing it (ESP-IDF)'),
-            ('link', 'figOS Link hosts', 'optional: host apps on this computer'))
+            ('board', 'Board', 'building for a board and flashing it (ESP-IDF)'))
 
 
 def main(argv):
@@ -216,7 +203,6 @@ def main(argv):
         res.append({'section': section[0], 'name': name, 'state': state, 'detail': detail, 'fix': fix})
     check_python(add); check_tools(add)
     section[0] = 'board'; check_idf(add); check_board(add, explicit, probe)
-    section[0] = 'link'; check_node(add)
     failed = lambda sec: [r for r in res if r['section'] == sec and r['state'] == FAIL]
     sim_bad, board_bad = failed('simulator'), failed('board')
     bad = sim_bad + (board_bad if board else [])

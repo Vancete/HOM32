@@ -37,7 +37,7 @@ static esp_lcd_panel_io_handle_t io;
 static bool ownIo;                         // io is qspi_io.c's (not ESP-IDF's: setting "pio" "idf")
 static esp_lcd_touch_handle_t tp;
 static i2c_master_dev_handle_t imu, pmu;
-static esp_codec_dev_handle_t spk, mic;
+static esp_codec_dev_handle_t spk;
 
 static esp_err_t reg_write(i2c_master_dev_handle_t d, uint8_t reg, uint8_t v)
 {
@@ -366,8 +366,7 @@ void board_init(void)
     perf_register();
 
     spk = bsp_audio_codec_speaker_init();
-    mic = bsp_audio_codec_microphone_init();
-    if (!spk || !mic) ESP_LOGE(TAG, "audio codecs missing");
+    if (!spk) ESP_LOGE(TAG, "the speaker's codec is missing");
 }
 
 static void pmu_longpress_on(void) { board_pmu_longpress(true); }
@@ -402,7 +401,6 @@ uint32_t board_caps(void)
     uint32_t c = BOARD_CAP_TOUCH | BOARD_CAP_TOP | BOARD_CAP_BOTTOM | BOARD_CAP_TE | BOARD_CAP_EMISSIVE;
     if (imu) c |= BOARD_CAP_IMU;
     if (spk) c |= BOARD_CAP_SPEAKER;
-    if (mic) c |= BOARD_CAP_MIC;
     if (pmu) c |= BOARD_CAP_BATTERY | BOARD_CAP_POWER_OFF;
     return c;
 }
@@ -631,4 +629,3 @@ int board_battery_mv(void)
 }
 
 esp_codec_dev_handle_t board_speaker(void) { return spk; }
-esp_codec_dev_handle_t board_mic(void) { return mic; }

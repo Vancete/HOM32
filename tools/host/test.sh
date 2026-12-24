@@ -3,7 +3,9 @@
 # scenario fully re-rendered every frame (--fresh), frame by frame.
 #   test.sh [BUILD_DIR] [--update | --no-goldens]   (--no-goldens: a size with no goldens yet; the checks only)
 #   SCENARIOS, GOLDEN: the folders of .scn files and of goldens (default: tools/host/scenarios, tools/host/golden)
-#   MORE: scenario files run as well (a board's own: scenarios-480/); SKIP: names of scenarios left out (of what a board hasn't)
+#   MORE: scenario files run as well (a board's own: scenarios-480/); SKIP: names of scenarios left out (of what a board hasn't);
+#   JOBS: how many scenarios run at once;
+#   RUN: words for every run (a board's --profile)
 # The OS's motion (screen transitions, dialogs, blinds, the system's screens): with SCN/../os-motion.txt (figOS's:
 # tools/host/os-motion.txt), each run is judged against its scenario's line there (host.c, budgets: "OS motion");
 # --os-baseline writes that file again from this build's runs (make os-baseline), after an intended change.
@@ -20,20 +22,25 @@ GOLD=${GOLDEN:-golden}
 OUT=$B/out
 TOL=${TOL:-8}
 MAX=${MAX:-0.001}
-rm -rf "$OUT" && mkdir -p "$OUT/diff" "$GOLD"
 fail=0; n=0
 say() { printf '%s\n' "$*"; }
 
-say "== scenarios (with the damage check)"
+# Each scenario is on its own, so JOBS of them run at once (default: half the processors; 1 for exact timings, which
+# FIGOS_HOST_TIMING=strict and --os-baseline ask for); each one's words are printed whole, in the scenarios' order.
+CPUS=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
+[ "$FIGOS_HOST_TIMING" = strict ] && JOBS=1
+[ -n "$OSREC" ] && JOBS=1
+JOBS=${JOBS:-$(( (CPUS + 1) / 2 ))}
 OSB=$SCN/../os-motion.txt
 if [ -n "$OSREC" ]; then : > "$OSB.new"; fi
-for scn in "$SCN"/*.scn $MORE; do
-  name=$(basename "$scn" .scn)
-  case " $SKIP " in *" $name "*) say "skip $name: this board hasn't what it plays"; continue;; esac
+
+# one scenario with the damage check, its shots against their goldens; then damage-limited against its full render
+one() {
+  scn=$1; name=$(basename "$scn" .scn); fail=0; n=0
   allow=; [ -f "$SCN/../allow.txt" ] && allow="--allow $SCN/../allow.txt"     # (figOS's: tools/host/allow.txt)
   os=; [ -f "$OSB" ] && [ -z "$NOGOLD" ] && os="--os-budget --os-baseline $OSB"
   [ -n "$OSREC" ] && os="--os-budget --os-record $OSB.new"
-  $H run "$scn" --out "$OUT/$name" --check --hashes "$OUT/$name.limited.txt" $allow $os || fail=1
+  $H run "$scn" $RUN --out "$OUT/$name" --check --hashes "$OUT/$name.limited.txt" $allow $os || fail=1
   for png in "$OUT/$name"/*.png; do
     case "$png" in *.rgb.png|*.glass.png|*.leds.png|*/stale-*|*/panel-mismatch-*|*/layout-*|*/colour-*|*/expect-fail-*) continue;; esac
     g=$GOLD/${name}__$(basename "$png")
@@ -44,26 +51,38 @@ for scn in "$SCN"/*.scn $MORE; do
     else $H compare "$png" "$g" "$OUT/diff/${name}__$(basename "$png")" --tol "$TOL" --max "$MAX" || fail=1
     fi
   done
-done
-
-say "== damage-limited frames against full renders"
-for scn in "$SCN"/*.scn $MORE; do
-  name=$(basename "$scn" .scn)
-  case " $SKIP " in *" $name "*) continue;; esac
-  $H run "$scn" --out "$OUT/$name.fresh" --fresh --hashes "$OUT/$name.fresh.txt" > /dev/null || fail=1
+  $H run "$scn" $RUN --out "$OUT/$name.fresh" --fresh --hashes "$OUT/$name.fresh.txt" > /dev/null || fail=1
   frames=$(wc -l < "$OUT/$name.limited.txt" | tr -d ' ')
   # (tr: Windows writes the hashes with CRLF, and MSYS2's awk drops a record's last \r but not the one paste leaves inside)
   first=$(paste -d'|' "$OUT/$name.limited.txt" "$OUT/$name.fresh.txt" | tr -d '\r' | awk -F'|' '$1 != $2 { split($1, a, " "); print a[1]; exit }')
   if [ -z "$first" ]; then say "ok   $name: $frames frames, the panel equals the full render every frame"
   else
     bad=$(paste -d'|' "$OUT/$name.limited.txt" "$OUT/$name.fresh.txt" | tr -d '\r' | awk -F'|' '$1 != $2' | wc -l | tr -d ' ')
-    $H run "$scn" --out "$OUT/damage-$name/limited" --dump-frame "$first" > /dev/null
-    $H run "$scn" --out "$OUT/damage-$name/fresh" --fresh --dump-frame "$first" > /dev/null
+    $H run "$scn" $RUN --out "$OUT/damage-$name/limited" --dump-frame "$first" > /dev/null
+    $H run "$scn" $RUN --out "$OUT/damage-$name/fresh" --fresh --dump-frame "$first" > /dev/null
     f=$(printf 'frame%04d' "$first")
     $H compare "$OUT/damage-$name/limited/$f.png" "$OUT/damage-$name/fresh/$f.png" "$OUT/diff/damage-$name-$f.png" --tol 0 --max 0 > /dev/null
     say "FAIL $name: $bad of $frames frames differ from the full render, first frame $first ($OUT/damage-$name/, diff $OUT/diff/damage-$name-$f.png)"
     fail=1
   fi
+  echo "$fail $n" > "$OUT/$name.result"
+}
+if [ -n "$ONE" ]; then one "$ONE" > "$OUT/$(basename "$ONE" .scn).words" 2>&1; exit 0; fi
+
+rm -rf "$OUT" && mkdir -p "$OUT/diff" "$GOLD"
+say "== scenarios (with the damage check, against their goldens and full renders; $JOBS at once)"
+for scn in "$SCN"/*.scn $MORE; do
+  name=$(basename "$scn" .scn)
+  case " $SKIP " in *" $name "*) say "skip $name: this board hasn't what it plays";; *) printf '%s\n' "$scn";; esac
+done > "$OUT/list"
+grep '^skip ' "$OUT/list"
+grep -v '^skip ' "$OUT/list" | xargs -P "$JOBS" -I{} env ONE={} sh ./test.sh "$B" $2
+for scn in $(grep -v '^skip ' "$OUT/list"); do
+  name=$(basename "$scn" .scn)
+  cat "$OUT/$name.words"
+  read -r f k < "$OUT/$name.result" || { say "FAIL $name: it stopped before its end"; f=1; k=0; }
+  [ "$f" = 0 ] || fail=1
+  n=$((n + k))
 done
 
 # mistakes/*.scn: each plants one mistake the harness must catch; the run must fail with the exit code and the words
@@ -78,7 +97,7 @@ if [ -d mistakes ] && [ -z "$UPDATE" ]; then
       say "skip $name: task stacks are not checked on Windows (tools/host/src/rtos.c); macOS and Linux run it"; continue
     fi
     want=$(sed -n 's/^# expect-exit //p' "$scn"); text=$(sed -n 's/^# expect-text //p' "$scn")
-    $H run "$scn" --out "$OUT/mistake-$name" --check > "$OUT/mistake-$name.log" 2>&1; got=$?
+    $H run "$scn" $RUN --out "$OUT/mistake-$name" --check > "$OUT/mistake-$name.log" 2>&1; got=$?
     if [ "$got" = "$want" ] && grep -qF "$text" "$OUT/mistake-$name.log"; then say "ok   $name: caught (exit $got: $text)"
     else say "FAIL $name: wanted exit $want and \"$text\", got exit $got ($OUT/mistake-$name.log)"; fail=1
     fi

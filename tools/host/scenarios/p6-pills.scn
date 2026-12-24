@@ -124,8 +124,9 @@ wait 1.2
 drag 233 400 233 120 0.3
 wait 1.0
 shot settings-scrolled
-tap 233 300
+touch Display
 wait 1.2
+expect screen display
 shot display
 drag 100 262 300 262 0.3
 wait 1.0

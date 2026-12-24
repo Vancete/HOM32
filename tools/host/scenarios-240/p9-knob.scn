@@ -1,16 +1,14 @@
-# The knob (fig_hw.h; design/os/multi-size.md 3.5) on every toolkit control, in Sample UI's pages: each one turned
-# with no code in the app. Run on the CrowPanel's profile (240 px, a knob): it lives outside scenarios/ because make
-# test's fixture main has no Sample UI and the 466 board has no knob.
-#   build-240/figos-host run scenarios-240/p9-knob.scn --out OUT --profile ../figos/profiles/crowpanel-1.28.json
-# One detent, from the grid point nearest the value (the one it shows): pill one stop or 1/20, rim 1/20, carousel one item, dot dial one dot (.steps), wheels one value on the
-# wheel touched last, mode dial one mode, thermo one .inc, ring 1 %, slices the touched slice by a tenth.
-wait 0.5
-open playground
-wait 1.5
+# The knob (fig_hw.h; design/os/multi-size.md 3.5) on every toolkit control, on the test firmware's own screens
+# (tools/host/src/fixture_circular.c, fixture_pills.c): each one turned with no code in its screen. The CrowPanel's
+# (240 px, a knob), so it lives outside scenarios/: `make test SIZE=240` runs it.
+# A fast turn accelerates, so three detents in a row are more than three steps on a long range.
+wait 1
 
 # ----- the circular controls -----
-# dot dial: 150° (25 min), steps 6: +3 → 28, −2 → 26
-console playground dot
+# dot dial: 150° (25 min), steps 6
+home
+wait 1
+console circular dot
 wait 1.2
 shot c01-dot
 knob +3
@@ -21,7 +19,9 @@ wait 1
 shot c03-dot-minus2
 
 # carousel: Pasta (2): +3 → Nap (5), −2 → Pizza (3); +9 stops at Custom (7, the end)
-console playground carousel
+home
+wait 1
+console circular carousel
 wait 1.2
 shot c04-carousel
 knob +3
@@ -35,7 +35,9 @@ wait 1
 shot c07-carousel-end
 
 # twin wheels: 09:50; the hour wheel first: +3 → 12:50; a touch on the minutes, then −2 → 12:48
-console playground wheels
+home
+wait 1
+console circular wheels
 wait 1.2
 shot c08-wheels
 knob +3
@@ -48,7 +50,9 @@ wait 1
 shot c10-wheels-min-minus2
 
 # mode dial: Dinner (2): +3 → Away (5), −2 → Music (3)
-console playground mode
+home
+wait 1
+console circular mode
 wait 1.2
 shot c11-mode
 knob +3
@@ -59,7 +63,9 @@ wait 1
 shot c13-mode-minus2
 
 # thermostat: 21.0 (inc 0.5): +3 → 22.5, −2 → 21.5
-console playground thermo
+home
+wait 1
+console circular thermo
 wait 1.2
 shot c14-thermo
 knob +3
@@ -69,8 +75,10 @@ knob -2
 wait 1
 shot c16-thermo-minus2
 
-# ring: Brightness 62 %: +3 → 65 %, −2 → 63 %
-console playground ring
+# ring: Brightness 62 %
+home
+wait 1
+console circular ring
 wait 1.2
 shot c17-ring
 knob +3
@@ -81,7 +89,9 @@ wait 1
 shot c19-ring-minus2
 
 # slices: Sleep (the first, 8) first: −2 → 6; a tap on Move at r 138 (→ 5), then +2 → 7
-console playground slices
+home
+wait 1
+console circular slices
 wait 1.2
 shot c20-slices
 knob -2
@@ -95,8 +105,10 @@ wait 1
 shot c23-slices-move-plus2
 
 # ----- the sliders -----
-# the disc: 62 (no stops: 1/20): +3 → 75, −2 → 65
-console playground disc
+# the disc: 62 (no stops: 1/20)
+home
+wait 1
+console pills disc
 wait 1.2
 shot s01-disc
 knob +3
@@ -107,7 +119,9 @@ wait 1
 shot s03-disc-minus2
 
 # the halves: the left one first, 42: +3 → 55; a tap on the right one (76: one 1/16 toward the finger, 82), then −2 → 70
-console playground halves
+home
+wait 1
+console pills halves
 wait 1.2
 shot s04-halves
 knob +3
@@ -122,7 +136,9 @@ wait 1
 shot s06-halves-right-minus2
 
 # a row with 8 stops: 6 of 8: +1 → 7, −3 → 4; +9 stops at 8
-console playground row
+home
+wait 1
+console pills row
 wait 1.2
 shot s07-row
 knob +1
@@ -136,7 +152,9 @@ wait 1
 shot s10-row-end
 
 # the rim slider: 0.36: +3 → 0.50, −2 → 0.40
-console playground rim
+home
+wait 1
+console pills split
 wait 1.2
 shot s11-rim
 knob +3

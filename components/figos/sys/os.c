@@ -313,7 +313,7 @@ static bool top_hold_to_app(int ev)
 // the screen locks as two bottom presses do (the low-power state; it wakes on the face). For its last 3 s it dims to
 // 40 % of the brightness (Wear and Android do); a touch or press puts it back. An app keeps it on with
 // fig_screen_keep_on while one of its screens is on top, for at most 10 minutes after the last touch or press. Not
-// while a finger is down, a button held, the mic recording or the gesture tour showing. -----
+// while a finger is down, a button held or the gesture tour showing. -----
 
 #define DIM_S 3.0
 #define KEEP_ON_CAP_S 600.0

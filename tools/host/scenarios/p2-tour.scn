@@ -5,29 +5,25 @@ drag 233 60 233 360 0.3
 wait 1.0
 tap 233 270
 wait 1.0
+expect screen settings
 shot settings-from-qs
-drag 233 420 233 40 0.3
-wait 1.2
-tap 233 405
+touch Gestures
 wait 1.5
+expect text Swipe up for devices
 shot tour-1-swipe-up
 swipe up
 wait 1.5
-shot tour-2-tap-app
-tap 233 135
-wait 1.5
-shot tour-3-swipe-back
+expect text Swipe right to go back
+shot tour-2-swipe-back
 swipe back
+wait 1.5
+shot tour-3-bottom-once
+button bottom press
 wait 1.5
 shot tour-4-top-face
 press top
 wait 1.5
-shot tour-5-bottom-once
-button bottom press
-wait 1.5
-shot tour-6-top-again
-press top
-wait 1.5
+expect text Swipe down from the top
 shot tour-5-quick-settings
 drag 233 10 233 330 0.3
 wait 1.5
@@ -60,10 +56,10 @@ expect text End the tour?
 shot tour-skip-ask
 tap 168 356
 wait 1.0
-expect text Swipe up for apps
+expect text Swipe up for devices
 tap 233 420
 wait 1.0
 tap 304 356
 wait 1.0
-expect no-text Swipe up for apps
+expect no-text Swipe up for devices
 shot tour-skipped

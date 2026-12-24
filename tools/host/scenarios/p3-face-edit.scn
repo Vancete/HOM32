@@ -1,6 +1,7 @@
 # Choosing a face and its slots (face-model.md §5.2): a long press on the face shows the picker (faces at 0.6, side by
 # side; Edit is the screen's EdgeButton, the bowl); a swipe pages the faces; Edit opens the editor (the face at 0.86,
 # its slots outlined); a slot opens its provider list (the current one checked, Nothing last); a choice is kept.
+set fc.md.r timer.left
 battery 82
 console timer 600 272 run
 wait 1
@@ -25,7 +26,7 @@ shot providers-right
 tap 233 205
 wait 1
 shot editor-right-battery
-tap 233 350
+tap 233 296
 wait 1
 shot providers-bottom
 drag 233 380 233 120 0.3

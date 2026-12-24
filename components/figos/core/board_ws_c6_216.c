@@ -1,6 +1,6 @@
 // The Waveshare ESP32-C6-Touch-AMOLED-2.16 (FIGOS_BOARD=waveshare-c6-amoled-2.16): an ESP32-C6 (one RISC-V core at
 // 160 MHz, no FPU, 512 KB of RAM and no PSRAM), 16 MB of flash, a square 480 × 480 CO5300 AMOLED on QSPI, a CST9217
-// touch controller, an ES8311 speaker codec and an ES7210 for the two mics, a QMI8658 motion sensor, a PCF85063 clock,
+// touch controller, an ES8311 speaker codec (and an ES7210 for two mics, which nothing here uses), a QMI8658 motion sensor, a PCF85063 clock,
 // an AXP2101 battery chip, a microSD slot and three buttons. design/os/esp32-c6.md has the whole story.
 //
 // Pins (Waveshare's schematic, checked on the board 2026-12-24):
@@ -69,7 +69,7 @@ int board_pclk_mhz;
 static i2c_master_bus_handle_t bus;
 static i2c_master_dev_handle_t pmu, tp, imu, rtc;
 static spi_device_handle_t lcd;
-static esp_codec_dev_handle_t spk, mic;
+static esp_codec_dev_handle_t spk;
 
 static esp_err_t reg_write(i2c_master_dev_handle_t d, uint8_t reg, uint8_t v)
 {
@@ -398,7 +398,7 @@ bool board_touch(int *x, int *y)
 }
 
 // ----- the buttons, all three on the top edge: PWR is the top button (home, an app's own), BOOT the bottom one (the
-// launcher; held, the power menu), and the third the side button (board_side) -----
+// devices; held, the power menu), and the third the side button (board_side) -----
 
 static void buttons_init(void)
 {
@@ -496,7 +496,7 @@ bool board_rtc_set(int64_t epoch)
     return ok;
 }
 
-// ----- sound: the ES8311 (out) and the ES7210 (two mics) on one I2S port, 16 kHz stereo -----
+// ----- sound: the ES8311 on an I2S port, 16 kHz stereo. The mics' ES7210 is left as it wakes: the hub records nothing -----
 
 // the amplifier's switch is a rail of the PMU's: the codec driver's "PA pin", through a GPIO interface of our own
 #define PA_PIN 100
@@ -507,37 +507,32 @@ static const audio_codec_gpio_if_t PA_IF = { .setup = pa_setup, .set = pa_set, .
 
 static void audio_new(void)
 {
-    i2s_chan_handle_t tx = NULL, rx = NULL;
-    // 4 × 160 frames each way: 40 ms, 2.5 KB (ESP-IDF's own 6 × 240 would be 5.8 KB; there is no PSRAM here)
+    i2s_chan_handle_t tx = NULL;
+    // 4 × 160 frames: 40 ms, 2.5 KB (ESP-IDF's own 6 × 240 would be 5.8 KB; there is no PSRAM here)
     i2s_chan_config_t cc = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
     cc.dma_desc_num = 4; cc.dma_frame_num = 160; cc.auto_clear = true;
-    if (i2s_new_channel(&cc, &tx, &rx) != ESP_OK) { ESP_LOGE(TAG, "no I2S channels"); return; }
+    if (i2s_new_channel(&cc, &tx, NULL) != ESP_OK) { ESP_LOGE(TAG, "no I2S channel"); return; }
     const i2s_std_config_t sc = {
         .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(16000),
         .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
-        .gpio_cfg = { .mclk = PIN_MCLK, .bclk = PIN_BCLK, .ws = PIN_LRCK, .dout = PIN_DOUT, .din = PIN_DIN } };
-    if (i2s_channel_init_std_mode(tx, &sc) != ESP_OK || i2s_channel_init_std_mode(rx, &sc) != ESP_OK) { ESP_LOGE(TAG, "I2S set-up failed"); return; }
+        .gpio_cfg = { .mclk = PIN_MCLK, .bclk = PIN_BCLK, .ws = PIN_LRCK, .dout = PIN_DOUT, .din = I2S_GPIO_UNUSED } };
+    if (i2s_channel_init_std_mode(tx, &sc) != ESP_OK) { ESP_LOGE(TAG, "I2S set-up failed"); return; }
     // (the codecs' driver stops a channel before it sets it up, also one that isn't running, and ESP-IDF logs that as an
     // error at each open; what really fails is said by who opens them, core/audio.c)
     esp_log_level_set("i2s_common", ESP_LOG_NONE);
-    const audio_codec_i2s_cfg_t ic = { .port = I2S_NUM_0, .rx_handle = rx, .tx_handle = tx };
+    const audio_codec_i2s_cfg_t ic = { .port = I2S_NUM_0, .tx_handle = tx };
     const audio_codec_data_if_t *data = audio_codec_new_i2s_data(&ic);
     // (the codec library's I2C addresses are 8-bit)
     const audio_codec_i2c_cfg_t oc = { .port = I2C_NUM_0, .addr = 0x18 << 1, .bus_handle = bus };
-    const audio_codec_i2c_cfg_t nc = { .port = I2C_NUM_0, .addr = 0x40 << 1, .bus_handle = bus };
-    const audio_codec_ctrl_if_t *octl = audio_codec_new_i2c_ctrl(&oc), *nctl = audio_codec_new_i2c_ctrl(&nc);
-    if (!data || !octl || !nctl) { ESP_LOGE(TAG, "audio codecs: no memory"); return; }
+    const audio_codec_ctrl_if_t *octl = audio_codec_new_i2c_ctrl(&oc);
+    if (!data || !octl) { ESP_LOGE(TAG, "audio codec: no memory"); return; }
     es8311_codec_cfg_t es = { .codec_mode = ESP_CODEC_DEV_WORK_MODE_DAC, .ctrl_if = octl, .gpio_if = &PA_IF, .pa_pin = PA_PIN,
                               .use_mclk = true, .hw_gain = { .pa_voltage = 5.0f, .codec_dac_voltage = 3.3f } };
-    es7210_codec_cfg_t en = { .ctrl_if = nctl, .mic_selected = ES7210_SEL_MIC1 | ES7210_SEL_MIC2 };
     esp_codec_dev_cfg_t od = { .dev_type = ESP_CODEC_DEV_TYPE_OUT, .codec_if = es8311_codec_new(&es), .data_if = data };
-    esp_codec_dev_cfg_t id = { .dev_type = ESP_CODEC_DEV_TYPE_IN, .codec_if = es7210_codec_new(&en), .data_if = data };
     if (od.codec_if) spk = esp_codec_dev_new(&od);
-    if (id.codec_if) mic = esp_codec_dev_new(&id);
-    if (!spk || !mic) ESP_LOGE(TAG, "audio codecs missing (speaker %s, mics %s)", spk ? "ok" : "no", mic ? "ok" : "no");
+    if (!spk) ESP_LOGE(TAG, "the speaker's codec is missing");
 }
 esp_codec_dev_handle_t board_speaker(void) { return spk; }
-esp_codec_dev_handle_t board_mic(void) { return mic; }
 
 // ----- what isn't on this board -----
 
@@ -553,7 +548,6 @@ uint32_t board_caps(void)
     if (tp) c |= BOARD_CAP_TOUCH;
     if (imu) c |= BOARD_CAP_IMU;
     if (spk) c |= BOARD_CAP_SPEAKER;
-    if (mic) c |= BOARD_CAP_MIC;
     if (pmu) c |= BOARD_CAP_BATTERY | BOARD_CAP_POWER_OFF;
     return c;
 }

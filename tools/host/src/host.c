@@ -298,6 +298,51 @@ const char *host_rest_of(const char *line, int skip) { return rest_of(line, skip
 int host_line_no(void) { return lineNo; }
 int host_frame_no(void) { return frame; }
 
+// ----- `find WORDS`, `touch WORDS`: a text on the screen, wherever the list has it -----
+/// The text's middle; false: it isn't on the screen (or it's fading at an edge).
+static bool text_at(const char *words, float *x, float *y)
+{
+    for (int i = 0; i < host_sem_count(); i++) {
+        const sem_node_t *n = host_sem_at(i);
+        if (n->kind != SEM_TEXT || n->a < 0.3f || !strstr(n->label, words)) continue;
+        *x = (n->x0 + n->x1) / 2; *y = (n->y0 + n->y1) / 2;
+        return true;
+    }
+    return false;
+}
+static uint32_t texts_now(void)
+{
+    uint32_t h = 2166136261u;
+    for (int i = 0; i < host_sem_count(); i++) {
+        const sem_node_t *n = host_sem_at(i);
+        if (n->kind == SEM_TEXT && n->inlist) { for (const char *c = n->label; *c; c++) h = (h ^ (uint8_t)*c) * 16777619u; h = (h ^ (uint32_t)(int)n->y0) * 16777619u; }
+    }
+    return h;
+}
+static void slide(float y0, float y1)
+{
+    host_in.down = true; host_in.x0 = host_in.x1 = 233; host_in.y0 = y0; host_in.y1 = y1;
+    host_in.t0 = host_now(); host_in.t1 = host_in.t0 + 0.25;
+    wait_s(0.4);                                 // (it rests at the end: no fling)
+    host_in.down = false;
+    wait_s(0.7);
+}
+/// Scrolls the list until WORDS are in its middle part (or as near as it goes): down first, then up.
+static bool find_text(const char *words, float *x, float *y)
+{
+    for (int up = 0; up < 2; up++) {
+        for (int k = 0; k < 40; k++) {
+            const bool there = text_at(words, x, y);
+            if (there && *y > 110 && *y < 370) return true;
+            const uint32_t was = texts_now();
+            const bool down = there ? *y >= 370 : !up;
+            if (down) slide(330, 210); else slide(210, 330);
+            if (texts_now() == was) { if (there) return text_at(words, x, y); break; }     // (the list's end)
+        }
+    }
+    return false;
+}
+
 static void run_line(char *line)
 {
     char *nl = strpbrk(line, "\r\n");
@@ -389,6 +434,15 @@ static void run_line(char *line)
             host_in.down = false;
             wait_s(0.07);
             if (n) { c += n; turns = 0; }
+        }
+    }
+    else if (!strcmp(cmd, "find") || !strcmp(cmd, "touch")) {    // find WORDS: the list scrolled until they show; touch WORDS: and tapped
+        if (!args[0]) bad(line);
+        if (!find_text(args, &f[0], &f[1])) { fprintf(stderr, "%s isn't on this screen\n", args); bad(line); }
+        if (cmd[0] == 't') {
+            host_in.down = true; host_in.x0 = host_in.x1 = f[0]; host_in.y0 = host_in.y1 = f[1]; host_in.t0 = host_in.t1 = host_now();
+            wait_s(0.1);
+            host_in.down = false;
         }
     }
     else if (!strcmp(cmd, "drag")) {
@@ -799,7 +853,7 @@ static bool profile_load(const char *path)
             static const struct { const char *w; uint32_t bit; } CAPS[] = {
                 { "\"touch\"", BOARD_CAP_TOUCH }, { "\"top\"", BOARD_CAP_TOP }, { "\"bottom\"", BOARD_CAP_BOTTOM },
                 { "\"knob\"", BOARD_CAP_KNOB }, { "\"imu\"", BOARD_CAP_IMU }, { "\"speaker\"", BOARD_CAP_SPEAKER },
-                { "\"mic\"", BOARD_CAP_MIC }, { "\"battery\"", BOARD_CAP_BATTERY }, { "\"power_off\"", BOARD_CAP_POWER_OFF },
+                { "\"battery\"", BOARD_CAP_BATTERY }, { "\"power_off\"", BOARD_CAP_POWER_OFF },
                 { "\"leds\"", BOARD_CAP_LEDS }, { "\"te\"", BOARD_CAP_TE }, { "\"emissive\"", BOARD_CAP_EMISSIVE },
                 { "\"side\"", BOARD_CAP_SIDE }, { "\"card\"", BOARD_CAP_CARD }, { "\"radio\"", BOARD_CAP_RADIO } };
             host_caps = 0;

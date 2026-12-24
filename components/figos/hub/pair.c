@@ -16,7 +16,7 @@ enum { T_ADD = 1, T_RADIO, T_RESET, T_NEW };
 static hub_rows_t *Pr, *Nt, *Rd;
 static uint32_t ver;
 static int shownLeft = -1, readyWas;
-static int left(void) { const zb_net_t *n = zb_net(); return n->open_until > 0 ? (int)ceil(n->open_until - fig_now()) : 0; }
+static int left(void) { const zb_net_t *n = zb_net(); return n->open_until > 0 ? (int)ceilf((float)(n->open_until - fig_now())) : 0; }
 static bool opening(void) { const zb_state_t s = zb_net()->state; return s == ZB_LISTENING || s == ZB_STARTING; }
 static const char *failed(void) { return zb_net()->error == FIG_ERR_NO_MEM ? "Not enough memory. Restart figOS and try again." : "The radio didn\xE2\x80\x99t start. Try again."; }
 

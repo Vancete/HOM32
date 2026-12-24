@@ -64,7 +64,7 @@ def merge(stores):
 def main():
     if len(sys.argv) != 3: raise SystemExit(__doc__)
     exe, out = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
-    scns = sorted(glob.glob(os.path.join(HOSTDIR, 'scenarios', '*.scn')) + glob.glob(os.path.join(FIGOS, 'apps', '*', 'scenarios', '*.scn')))
+    scns = sorted(glob.glob(os.path.join(HOSTDIR, 'scenarios', '*.scn')) + glob.glob(os.path.join(HOSTDIR, 'scenarios-480', '*.scn')))
     with tempfile.TemporaryDirectory() as tmp:
         letters = os.path.join(tmp, 'letters.scn')
         open(letters, 'w').write('wait 0.5\nglyphs\nwait 0.2\n')

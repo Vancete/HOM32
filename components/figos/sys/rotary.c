@@ -36,7 +36,6 @@ bool fig_has(uint32_t hw)
     if (c & BOARD_CAP_KNOB) have |= FIG_HW_KNOB | FIG_HW_TOP_BUTTON;   // its press is the top button
     if (c & BOARD_CAP_IMU) have |= FIG_HW_IMU;
     if (c & BOARD_CAP_SPEAKER) have |= FIG_HW_SPEAKER;
-    if (c & BOARD_CAP_MIC) have |= FIG_HW_MIC;
     if (c & BOARD_CAP_BATTERY) have |= FIG_HW_BATTERY;
     if (c & BOARD_CAP_POWER_OFF) have |= FIG_HW_POWER_OFF;
     if (c & BOARD_CAP_LEDS) have |= FIG_HW_LEDS;

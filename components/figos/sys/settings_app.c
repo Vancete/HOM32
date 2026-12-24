@@ -425,7 +425,7 @@ static void about_enter(void)
 {
     if (!abp) abp = fig_list_alloc();
     if (!abp) return;
-    snprintf(systemLine, sizeof systemLine, "figOS " FIG_OS_VERSION ", %s", fig_os_commit());
+    snprintf(systemLine, sizeof systemLine, FIG_OS_VERSION ", %s", fig_os_commit());
     snprintf(nameLine, sizeof nameLine, "%s", fig__device_name());
     snprintf(screenLine, sizeof screenLine, "%d \xC3\x97 %d px %s", FIG_W, FIG_H,
              board_caps() & BOARD_CAP_EMISSIVE ? "AMOLED, CO5300" : "IPS LCD, GC9A01");
@@ -435,7 +435,7 @@ static void about_enter(void)
         const fig_text_layer_t *t = fig_text_layer(&FIG_TYPE_BODY_LARGE, about_value(i), 358, 4, FIG_TEXT_LEFT);
         ab.h[i] = (int16_t)(24 + 36 + 4 + (t ? t->box_h : 36) + 24); ab.w[i] = FIG_ROW_W; ab.r0[i] = FIG_RADIUS_L;
     }
-    fig_list_reset(&ab, FIG_LIST_PAD_TOP, FIG_LIST_PAD_BOTTOM, false);
+    fig_list_reset(&ab, FIG_LIST_PAD_TOP, FIG_LIST_PAD_BOTTOM + FIG_SPACE_XL + FIG_SPACE_S, false);      // (a tall card at the end: clear of the round glass)
 }
 static void about_step(float dt) { fig_list_step(&ab, dt); }
 static void about_draw(const fig_xf_t *f, float a) { fig_list_draw(&ab, f, a); }

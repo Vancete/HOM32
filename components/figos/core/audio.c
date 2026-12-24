@@ -40,10 +40,9 @@ static const note_t FIG_SFX_NOTES[][3] = {
     [FIG_SFX_ALARM] = { { 1046, 0.08f }, { 1319, 0.08f }, { 1568, 0.16f } },
 };
 
-// ----- the codecs' power (pm.h): the speaker's (ES8311, and the amplifier) is opened by the first sound and closed
-// 1.5 s after the last; the microphones' (ES7210) is open while recording. Closed, a codec is suspended, the amplifier
-// off and the I2S channel stopped (an I2S channel running holds the APB clock: no light sleep). With "pm" "off" both
-// stay open, as before. -----
+// ----- the codec's power (pm.h): the speaker's (ES8311, and the amplifier) is opened by the first sound and closed
+// 1.5 s after the last. Closed, it is suspended, the amplifier off and the I2S channel stopped (an I2S channel running
+// holds the APB clock: no light sleep). With "pm" "off" it stays open. -----
 #define SPK_IDLE_US 1500000
 static const esp_codec_dev_sample_info_t FS = { .sample_rate = AUDIO_RATE, .channel = 2, .bits_per_sample = 16 };
 static bool spkOpen;

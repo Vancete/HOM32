@@ -1,7 +1,7 @@
-// A test fixture, not an app (2026-10-17: the Stopwatch app became the Timer app's second page). The OS's own scenarios
-// and goldens (make test: the device list, the buttons, the EdgeButton through a push, an app as the face) were written
-// against this small one-screen app with an EdgeButton, so os_test_main.c keeps it, unchanged, under its old id.
-// Start and stop with the EdgeButton or the top button, reset with the small one.
+// A test fixture, not an app: a small one-screen app with an EdgeButton, for what the hub has no use of its own for and the
+// scenarios try (the top button, quick settings over an app, a count-up and a countdown on the watch face, an ongoing
+// activity, a tile, an app as the face, the screen kept on). Start and stop with the EdgeButton or the top button, reset
+// with the small one. Its timer has no screen: the console's word sets it, the tile starts it.
 #include "fig_os.h"
 extern const fig_app_t STOPWATCH_APP;
 
@@ -78,8 +78,54 @@ static bool comp_get(fig_comp_type_t type, fig_comp_data_t *d)
 }
 static const fig_comp_provider_t SW_TIME = { .id = "stopwatch.time", .name = "Stopwatch",
     .types = FIG_COMP_T(FIG_COMP_SHORT_TEXT), .get = comp_get };
-static const fig_comp_provider_t *const SW_COMPS[] = { &SW_TIME, NULL };
-// the console (a developer's aid, and the scenarios'): stopwatch run | stop | off | SECONDS [run]
+// ----- a timer: a ranged value that counts down, an ongoing activity, a tile, the screen kept on for its last 10 s -----
+static float total = 300, left_ = 300;
+static double endsAt;
+static bool timing, armed;
+static float remaining(void) { const float r = timing ? (float)(endsAt - fig_now()) : left_; return r > 0 ? r : 0; }
+static bool timer_get(fig_comp_type_t type, fig_comp_data_t *d)
+{
+    const float r = remaining();
+    (void)type;
+    if (!armed) { d->type = FIG_COMP_EMPTY; return true; }
+    d->icon = FIG_ICON_HOURGLASS;
+    d->min = 0; d->max = total; d->value = r;
+    if (timing) d->count_to = endsAt; else fig_comp_time(d->text, (int)(r + 0.999f));
+    snprintf(d->desc, sizeof d->desc, "Timer%s", timing ? ", running" : r <= 0 ? ", done" : ", paused");
+    return true;
+}
+static const fig_comp_provider_t TIMER_LEFT = { .id = "timer.left", .name = "Timer",
+    .types = FIG_COMP_T(FIG_COMP_RANGED_VALUE) | FIG_COMP_T(FIG_COMP_SHORT_TEXT), .get = timer_get };
+static const fig_comp_provider_t *const SW_COMPS[] = { &TIMER_LEFT, &SW_TIME, NULL };
+static void timer_frame(void)
+{
+    static bool wasTiming, wasArmed; static float wasLeft = -1, wasTotal = -1; static double wasEnds; static int ongoing = -1;
+    if (timing != wasTiming || armed != wasArmed || total != wasTotal || (timing ? endsAt != wasEnds : left_ != wasLeft)) {
+        wasTiming = timing; wasArmed = armed; wasLeft = left_; wasTotal = total; wasEnds = endsAt;
+        fig_comp_changed("timer.left");
+        if (ongoing >= 0) { fig_ongoing_end(ongoing); ongoing = -1; }
+        if (timing) ongoing = fig_ongoing_start(&STOPWATCH_APP, &(fig_ongoing_t){ .icon = FIG_ICON_HOURGLASS, .progress = remaining() / total,
+                                                .status = "Timer %T", .count_to = endsAt });
+    } else if (timing && ongoing >= 0) fig_ongoing_update(ongoing, remaining() / total, NULL);
+    if (timing && remaining() <= 0) { timing = false; left_ = 0; fig_sfx(FIG_SFX_SUCCESS); fig_notify(&STOPWATCH_APP, "Timer", "Time's up", NULL, NULL); }
+    fig_screen_keep_on(&STOPWATCH_APP, timing && remaining() <= 10);
+}
+static void timer_toggle(void)
+{
+    if (timing) { left_ = remaining(); timing = false; return; }
+    if (left_ <= 0) left_ = total;
+    armed = true; endsAt = fig_now() + left_; timing = true;
+}
+static void tile_draw(const fig_xf_t *f, float a)
+{
+    char b[8];
+    fig_comp_time(b, (int)(remaining() + 0.999f));
+    fig_text_mid(&FIG_TYPE_NUMERAL_LARGE, b, f, C, 225, fig_theme()->onSurface, a);
+}
+static const char *tile_button(int *icon) { *icon = -1; return timing ? "Pause" : "Start"; }
+static const fig_tile_t TIMER_TILE = { .title = "Timer", .draw = tile_draw, .button = tile_button, .on_button = timer_toggle };
+
+// the console: stopwatch run | stop | off | SECONDS [run]; timer SECONDS [run], timer TOTAL LEFT [run], timer off
 static void cmd_sw(const char *a, const char *b)
 {
     if (!a) return;
@@ -92,7 +138,20 @@ static void cmd_sw(const char *a, const char *b)
     running = false; elapsed = s;                          // (stopped first: the frame loop never sees a half-set one)
     if (strstr(buf, "run")) start_stop();
 }
-static void sw_start(void) { (void)cmd_sw; }   // (the console word "stopwatch" is the Timer app's now)
+static void cmd_timer(const char *a, const char *b)
+{
+    if (!a) return;
+    char buf[48], w[8] = "";
+    snprintf(buf, sizeof buf, "%s %s", a, b ? b : "");
+    if (!strncmp(buf, "off", 3)) { timing = false; left_ = total; armed = false; return; }
+    int t = 0, l = -1;
+    if (sscanf(buf, "%d %d %7s", &t, &l, w) < 2) l = t;
+    if (t <= 0) return;
+    timing = false;
+    total = (float)t; left_ = (float)l; armed = true;
+    if (strstr(buf, "run")) { endsAt = fig_now() + left_; timing = true; }
+}
+static void sw_start(void) { fig_console_add("stopwatch", cmd_sw); fig_console_add("timer", cmd_timer); }
 static void sw_frame(float dt)
 {
     if (fixture_push) { const fig_screen_t *s = fixture_push; fixture_push = NULL; fig_nav_push(s, FIG_ENTER_PUSH); }
@@ -102,11 +161,12 @@ static void sw_frame(float dt)
     (void)dt;
     if (running != was || (running ? startedAt - elapsed != wasStart : shown() != wasT)) {
         was = running; wasT = shown(); wasStart = startedAt - elapsed;
-        (void)SW_COMPS;                                      // (stopwatch.time is the Timer app's now)
+        fig_comp_changed("stopwatch.time");
     }
+    timer_frame();
 }
 
 const fig_app_t STOPWATCH_APP = { .id = "stopwatch", .name = "Stopwatch", .icon = FIG_ICON_STOPWATCH, .seed = 0x9BC2E5, .on_open = sw_open,
-                                  .progress = sw_progress, .on_frame = sw_frame, .on_start = sw_start, 
-                                  .face_screen = &SW,     // it can be the watch face (Settings › Apps › Stopwatch)
+                                  .progress = sw_progress, .on_frame = sw_frame, .on_start = sw_start, .tile = &TIMER_TILE, .complications = SW_COMPS,
+                                  .face_screen = &SW,     // it can be the watch face (the picker; Settings hasn't a page for it)
                                   .quick_settings = true };   // it opts into quick settings (no blind): the OS's tests of them over an app

@@ -89,6 +89,7 @@ endif
 # from any shell with no DLLs to find; the sockets are Winsock's; MinGW's localtime_r and gmtime_r, and a few POSIX
 # names (src/win_compat.h)
 ifneq ($(WIN),)
+HOST_SRCS += src/win_tz.c
 ifneq ($(SDL_LIBS),)
 SDL_CFLAGS += -DSDL_MAIN_HANDLED
 SDL_LIBS := $(filter-out -mwindows -lSDL2main,$(shell sdl2-config --static-libs 2>/dev/null))
@@ -125,7 +126,7 @@ endif
 # parses with it, and apps read its trees
 NET_OBJS += $(B)/cJSON.o
 
-HDRS = $(wildcard $(OS)/*/*.h)
+HDRS = $(wildcard $(OS)/*/*.h) src/win_compat.h
 
 OBJS = $(addprefix $(B)/os/,$(notdir $(OS_SRCS:.c=.o))) $(MAIN_OBJS) \
        $(addprefix $(B)/,$(notdir $(HOST_SRCS:.c=.o))) $(B)/embed.o $(NET_OBJS)
@@ -192,15 +193,20 @@ FORCE:
 # 12.2 KB on 2026-10-25 with recovery, the store and the log ring (their buffers in PSRAM, their RTC records not counted
 # on the board): the budget 13 KB, the board measured after (design/os/foundation.md)
 # (Windows's objects, clang's COFF, count 0.4 KB more than the Mac's for the same sources)
-OS_STATIC_KB ?= $(if $(WIN),14.3,13.8)
+# 16.0 KB on 2026-12-24 with the hub: 2.1 KB of its own, less than the apps it replaces had outside this count
+OS_STATIC_KB ?= 16.0
 # The timing budgets (smooth, no stalls) depend on this computer's speed and load, so `make test` prints them as
 # warnings. FIGOS_HOST_TIMING=strict fails on them and on the OS's motion.
 FIGOS_HOST_TIMING ?= warn
 export FIGOS_HOST_TIMING
 ifneq ($(SIZE),466)
-# (the C6 board: its own scenarios too; it has no copy of what the panel was sent)
+# (the C6 board: its own scenarios too; it has no copy of what the panel was sent, and its tour has a step more: p15)
 ifeq ($(BOARD),waveshare-c6-amoled-2.16)
-BOARD_TEST = MORE="$(wildcard scenarios-480/*.scn)" SKIP="p7-capture"
+BOARD_TEST = MORE="$(wildcard scenarios-480/*.scn)" SKIP="p7-capture p2-tour"
+endif
+# (the CrowPanel's: the knob on every control; no volume and no battery in its quick settings, a tour of its own)
+ifeq ($(SIZE),240)
+BOARD_TEST = MORE="$(wildcard scenarios-240/*.scn)" SKIP="p2-system p2-tour" RUN="--profile ../figos/profiles/crowpanel-1.28.json"
 endif
 # another size: every scenario with the damage checks (no ESP_LOGE, nothing drawn outside what is sent, the panel equal
 # to a full render every frame); no goldens yet (phase 7 of design/os/multi-size.md)

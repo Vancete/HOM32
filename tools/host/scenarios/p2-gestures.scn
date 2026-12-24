@@ -72,7 +72,7 @@ up
 wait 0.8
 shot qs-fling-back-cancels
 # the screen locks mid-pull (past half way; `console lock`: the bottom button's first press would switch to the
-# launcher, a cancel of its own): the cancel puts the sheet back; it never opens
+# devices, a cancel of its own): the cancel puts the sheet back; it never opens
 down 233 20
 frames 1
 move 233 200
@@ -99,12 +99,10 @@ frames 1
 up
 wait 0.8
 shot qs-caught-closed
-# the EdgeButton through the push into the stopwatch (from the launcher) and pressed: the bowl at every frame
+# the EdgeButton through the push into the stopwatch and pressed: the bowl at every frame
 home
 wait 0.8
-swipe up
-wait 1.0
-tap 120 112
+open stopwatch
 film edge-open 10
 wait 0.8
 down 233 420

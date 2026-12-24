@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The board's sensor setup in the firmware matches its device profile (tools/figos/profiles): the IMU's axis mapping
-(core/imu.c), the time (no RTC, SNTP, the tz default), the PMU's address and low-battery level, the mics' and speaker's
+(core/imu.c), the time (no RTC, SNTP, the tz default), the PMU's address and low-battery level, the speaker's
 format and defaults, and the touch mapping and locked polling. Run by `make test`. A new board: bring each part up by
 hand (AGENTS.md, "Sensors"), record it in its profile, and set the firmware to match. Values that live in ESP-IDF's
 managed components (codec and touch addresses, the PA pin) are checked when `managed_components/` exists (after a
@@ -59,20 +59,14 @@ same('AXP2101 address (board.c)', find('components/figos/core/board.c', r'i2c_ma
 low = find('components/figos/sys/face.c', r'b <= (\d+) && !charging \? FIG_TINT_ERROR', 'low battery')
 same('low battery % (face.c)', low and int(low), pmu['low_pct'])
 
-# Audio: one I2S stream for both codecs (audio.c), the mic's gain, high-pass and length, the speaker's defaults
+# Audio: the speaker's stream (audio.c) and its defaults. The mics aren't used: nothing here records
 mic, spk = prof['mic'], prof['speaker']
 rate = find('components/figos/core/audio.h', r'#define AUDIO_RATE (\d+)', 'AUDIO_RATE')
 fs = re.search(r'\.sample_rate = AUDIO_RATE, \.channel = (\d+), \.bits_per_sample = (\d+)', src('components/figos/core/audio.c'))
 if not fs: bad.append('audio format: audio.c opens the codecs with no .channel/.bits_per_sample')
-for name, p in (('mic', mic), ('speaker', spk)):
+for name, p in (('speaker', spk),):
     same(f'{name} rate (audio.h)', rate and int(rate), p['rate_hz'])
     if fs: same(f'{name} channels, bits (audio.c)', (int(fs.group(1)), int(fs.group(2))), (p['channels'], p['bits']))
-g = find('components/figos/core/audio.c', r'esp_codec_dev_set_in_gain\(board_mic\(\), ([\d.]+)f\)', 'mic gain')
-same('mic gain dB (audio.c)', g and float(g), float(mic['gain_db']))
-hp = find('components/figos/core/audio.c', r'2 \* 3\.14159f \* (\d+) / AUDIO_RATE', 'mic high-pass')
-same('mic high-pass Hz (audio.c)', hp and int(hp), mic['highpass_hz'])
-ms = find('components/figos/core/audio.c', r'#define MAX_SECONDS (\d+)', 'MAX_SECONDS')
-same('mic max seconds (audio.c)', ms and int(ms), mic['max_seconds'])
 dv = find('components/figos/sys/settings_app.c', r'static int volume = (\d+)', 'default volume')
 same('speaker default volume (settings_app.c)', dv and int(dv), spk['volume_default'])
 
@@ -107,16 +101,15 @@ end = max(int(p[3], 0) + int(p[4], 0) for p in parts)
 if end > flash * 1024 * 1024: bad.append(f'partitions-c6-16mb.csv ends at {end:#x}, past {flash} MB')
 same('C6 IMU axes (imu.c)', axes_c6, c6['imu']['axes'])
 for what, pat, part in (('PMU', r'pmu = i2c_dev\((0x\w+)\)', 'pmu'), ('touch', r'tp = i2c_dev\((0x\w+)\)', 'touch'), ('RTC', r'rtc = i2c_dev\((0x\w+)\)', 'rtc'),
-                        ('speaker', r'oc = \{[^}]*\.addr = (0x\w+) << 1', 'speaker'), ('mic', r'nc = \{[^}]*\.addr = (0x\w+) << 1', 'mic')):
+                        ('speaker', r'oc = \{[^}]*\.addr = (0x\w+) << 1', 'speaker')):
     got = find(F, pat, f'C6 {what} address')
     same(f'C6 {what} address', got and int(got, 16), int(c6[part]['i2c_addr'], 16))
 for pin, want in c6['display']['pins'].items():
     if isinstance(want, int): same(f'C6 panel {pin}', int(find(F, rf'#define PIN_LCD_{dict(sclk="CLK").get(pin, pin.upper())} GPIO_NUM_(\d+)', f'C6 panel {pin}') or -1), want)
-for k in ('rate_hz', 'channels', 'bits', 'highpass_hz', 'max_seconds'): same(f'C6 mic {k}', c6['mic'][k], mic[k])       # (audio.c is every board's)
 same('C6 low battery %', c6['pmu']['low_pct'], pmu['low_pct'])
 same('C6 speaker default volume', c6['speaker']['volume_default'], spk['volume_default'])
 
 if bad: sys.exit('check-sensors:\n  ' + '\n  '.join(bad))
 print(f'sensors: IMU {axes}, RTC unused (SNTP, by hand, tz {rtc["tz_default"]}), PMU {pmu["i2c_addr"]} low {pmu["low_pct"]} %, '
-      f'audio {rate} Hz x{mic["channels"]} {mic["bits"]}-bit, touch {t["i2c_addr"]} mirror x+y'
+      f'audio {rate} Hz x{spk["channels"]} {spk["bits"]}-bit, touch {t["i2c_addr"]} mirror x+y'
       + (f' ({len(skipped)} managed-component checks skipped: no managed_components/)' if skipped else ''))

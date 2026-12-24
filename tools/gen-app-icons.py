@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """App icon artwork for figOS (ui/app_icon.h, the flat form of API 1.7): an SVG → the disc's colour and two coverage
-masks (A8) in C, at five disc sizes (128 px: the launcher grid, up to 125 px on the sphere; 92: the launcher list's 80;
-66 and 48: the sphere's rims, a notification's 48; 36: the notification list, a tile's title, the ongoing chip,
+masks (A8) in C, at five disc sizes (128 and 92 px:
+large ones; 66 and 48: a notification's 48; 36: the notification list, a tile's title, the ongoing chip,
 complications). The OS draws the disc itself (an analytic circle at the exact size) and resamples the masks bilinearly
 from the smallest size at or above the one it draws (never more than 1.4× smaller).
 
@@ -17,7 +17,7 @@ Two forms: NAME.svg is for every panel; NAME.hd.svg beside it, when there is one
 wider. Both go into the one .c file under #if FIG_W >= HD_W, so each board compiles only its own (the flat form reads on
 the CrowPanel's 240 px, the glass one is for the Waveshare's 466 px AMOLED; design/round-shell/icons/README.md).
 
-  tools/gen-app-icons.py                     every figOS icon (the reference apps and Settings), into their folders
+  tools/gen-app-icons.py                     every figOS icon (the hub's and Settings'), into their folders
   tools/gen-app-icons.py NAME --svg S --out C [--symbol SYM]   one icon (a product's app writes its own)
   tools/gen-app-icons.py --check             fail when a generated file is older than its SVG (make test runs it)
 
@@ -34,20 +34,8 @@ RESVG = shutil.which('resvg') or shutil.which('resvg', path=os.path.join(os.envi
 VERSION = 3                                   # bump when the output's format changes (2: the flat form, 3: + colour)
 # figOS's own: NAME → (output, symbol)
 OWN = {
-    'timer': ('apps/timer/timer_icon.c', 'TIMER_ICON'),
-    'pomodoro': ('apps/pomodoro/pomodoro_icon.c', 'POMODORO_ICON'),
-    'tiles': ('apps/tiles/tiles_icon.c', 'TILES_ICON'),
-    'level': ('apps/level/level_icon.c', 'LEVEL_ICON'),
-    'weather': ('apps/weather/weather_icon.c', 'WEATHER_ICON'),
+    'home': ('components/figos/hub/hub_icon.c', 'HUB_ICON'),
     'settings': ('components/figos/sys/settings_icon.c', 'FIG_SETTINGS_ICON'),
-    'files': ('apps/files/files_icon.c', 'FILES_ICON'),
-    'home': ('apps/home/home_icon.c', 'HOME_ICON'),
-    'controller': ('apps/controller/controller_icon.c', 'CONTROLLER_ICON'),
-    'lamp': ('apps/lamp/lamp_icon.c', 'LAMP_ICON'),
-    'notes': ('apps/notes/notes_icon.c', 'NOTES_ICON'),
-    'orbit': ('apps/orbit/orbit_icon.c', 'ORBIT_ICON'),
-    'playground': ('apps/playground/playground_icon.c', 'PLAYGROUND_ICON'),
-    'tiltmaze': ('apps/tiltmaze/tiltmaze_icon.c', 'TILTMAZE_ICON'),
 }
 
 

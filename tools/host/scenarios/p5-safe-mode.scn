@@ -1,5 +1,5 @@
 # Safe mode (design/os/foundation.md): the 4th boot in a row that ended in a crash with no app to blame
-# starts the recovery screen alone (no apps, no Wi-Fi, no Link); its rows, then Factory reset's two confirmations,
+# starts the recovery screen alone (no devices, no Wi-Fi); its rows, then Factory reset's two confirmations,
 # cancelled. The buttons only turn the screen on.
 boot streak 3
 boot crash -

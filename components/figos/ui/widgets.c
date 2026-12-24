@@ -247,7 +247,10 @@ void fig_button_draw(const fig_xf_t *f, float a, const fig_button_t *b, float x,
 
 void fig_list_header(const fig_xf_t *f, float a, const char *s, float cx, float top)
 {
-    fig_text_c(&FIG_TYPE_TITLE_MEDIUM, s, f, cx, top, fig_theme()->onBackground, a);
+    const fig_color_t c = fig_theme()->onBackground;
+    const float most = 324;                      // (the glass's width at a header's height; a longer one ends in an ellipsis)
+    if (fig_text_width(&FIG_TYPE_TITLE_MEDIUM, s) <= most) fig_text_c(&FIG_TYPE_TITLE_MEDIUM, s, f, cx, top, c, a);
+    else fig_layer(fig_text_layer(&FIG_TYPE_TITLE_MEDIUM, s, most, 1, FIG_TEXT_CENTER), f, cx - most / 2, top, c, a);
 }
 void fig_list_subheader(const fig_xf_t *f, float a, const char *s, float x, float top)
 {

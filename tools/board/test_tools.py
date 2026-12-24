@@ -245,8 +245,8 @@ with tempfile.TemporaryDirectory() as t:
         ok(doctor.check_board(add, f, False, []) is None and 'dialout' in res[-1][2], 'no permission: the group')
 ok(doctor.check_board(add, 'COM250', False, []) is None and res[-1][1] == doctor.FAIL, 'a port that is not there')
 # the verdict: the simulator needs no ESP-IDF; --board makes the board's part count too
-saved = (doctor.check_python, doctor.check_tools, doctor.check_node, doctor.check_board)
-doctor.check_python = doctor.check_node = lambda add: None
+saved = (doctor.check_python, doctor.check_tools, doctor.check_board)
+doctor.check_python = lambda add: None
 doctor.check_board = lambda add, *a: None
 with tempfile.TemporaryDirectory() as t, contextlib.redirect_stdout(io.StringIO()) as out:
     os.environ['IDF_PATH'] = t
@@ -257,7 +257,7 @@ with tempfile.TemporaryDirectory() as t, contextlib.redirect_stdout(io.StringIO(
     doctor.check_tools = lambda add: add('clang, make', doctor.FAIL, 'not found', 'xcode-select --install')
     ok(doctor.main([]) == 1 and 'simulator is not ready' in out.getvalue(), 'no compiler: exit 1')
     del os.environ['IDF_PATH']
-doctor.check_python, doctor.check_tools, doctor.check_node, doctor.check_board = saved
+doctor.check_python, doctor.check_tools, doctor.check_board = saved
 
 # ----- the profiles -----
 profs = {}

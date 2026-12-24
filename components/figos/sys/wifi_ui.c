@@ -205,7 +205,7 @@ static void wifi_fill(void)
         i = add(R, R_BUTTON, T_SAVED + k);
         R->b[i].icon = FIG_ICON_WIFI;
         snprintf(R->label[i], sizeof R->label[i], "%s", s);
-        snprintf(R->sub[i], sizeof R->sub[i], "Not in reach");
+        snprintf(R->sub[i], sizeof R->sub[i], "%s", joining || found < 0 ? "Saved" : "Not in reach");
     }
     rows_layout(R);
     wShown = status_hash(&st);
@@ -247,7 +247,7 @@ static const char *join(const char *pass, void *ctx)
 static void ask_password(void)
 {
     fig_keyboard_open(&(fig_keyboard_t){ .title = tried, .hint = "Password", .action = "Connect", .min = 8, .max = 64,
-                                         .too_short = "8 characters or more", .secret = true, .submit = join });
+                                         .too_short = "Use at least 8", .secret = true, .submit = join });
 }
 static void wifi_tap(float x, float y)
 {

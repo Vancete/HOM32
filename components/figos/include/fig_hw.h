@@ -1,6 +1,6 @@
 // What the device has, its knob and its lights (design/os/multi-size.md sections 3.5, 3.6 and D13).
 //
-// figOS runs on boards with different parts: the Waveshare 1.75C has two buttons, a motion sensor, a speaker, two mics
+// figOS runs on boards with different parts: the Waveshare 1.75C has two buttons, a motion sensor, a speaker
 // and a battery; the Elecrow CrowPanel 1.28 has a knob (a rotary encoder that is also its one button) and five LEDs,
 // and none of the others. A missing part is a normal state: ask fig_has, and leave out what can't work.
 #pragma once
@@ -16,7 +16,7 @@ typedef enum {
     FIG_HW_KNOB = 1 << 3,        // a rotary encoder (the CrowPanel's ring); its press is the top button
     FIG_HW_IMU = 1 << 4,         // fig_imu.h
     FIG_HW_SPEAKER = 1 << 5,     // fig_sfx makes a sound
-    FIG_HW_MIC = 1 << 6,         // fig_mic_*, dictation
+    // (1 << 6: free)
     FIG_HW_BATTERY = 1 << 7,
     FIG_HW_POWER_OFF = 1 << 8,
     FIG_HW_LEDS = 1 << 9,        // fig_leds_* below shows
