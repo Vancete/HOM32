@@ -14,7 +14,7 @@ endif()
 # runtime for installed apps (its code and an app's memory don't fit beside the drawing in the C6's 512 KB).
 if(figos_board STREQUAL "waveshare-c6-amoled-2.16")
   set(FIGOS_CHIP_SRCS "sys/wasm_none.c")
-  set(FIGOS_CHIP_REQUIRES esp_driver_i2s)
+  set(FIGOS_CHIP_REQUIRES esp_driver_i2s esp_driver_sdspi sdmmc fatfs ieee802154 esp_coex)
 else()
   set(FIGOS_CHIP_SRCS "core/perf.c" "sys/wasm_apps.c")
   set(FIGOS_CHIP_REQUIRES espressif__esp_lcd_co5300 waveshare__esp32_s3_touch_amoled_1_75c espressif__esp_lcd_gc9a01
@@ -24,7 +24,7 @@ idf_component_register(SRCS ${FIGOS_BOARD_SRCS} ${FIGOS_CHIP_SRCS} "core/gfx.c" 
                             "core/theme.c" "core/audio.c" "core/settings.c" "core/net.c" "core/imu.c" "core/http.c" "core/place.c" "core/console.c" "core/heapwho.c" "core/pm.c" "core/hwinfo.c"
                             "ui/spring.c" "ui/curved_text.c" "ui/scaling_list.c" "ui/icons.c" "ui/list.c" "ui/widgets.c" "ui/glass.c" "ui/pill.c" "ui/circ.c" "ui/carousel.c" "ui/dot_dial.c" "ui/wheels.c" "ui/mode_dial.c" "ui/thermo.c" "ui/ring.c" "ui/slices.c" "ui/pad.c" "ui/dialog.c" "ui/sheet.c" "ui/talkbar.c" "ui/text_edit.c" "ui/textview.c" "ui/link_status.c" "ui/loading.c"
                             "sys/nav.c" "sys/rotary.c" "sys/leds.c" "sys/os.c" "sys/home.c" "sys/qs.c" "sys/settings_app.c" "sys/clock.c" "sys/datetime_ui.c" "sys/notify.c" "sys/power.c" "sys/launcher.c" "sys/tour.c" "sys/face.c" "ui/menu.c" "ui/top_bar.c" "ui/app_icon.c" "sys/settings_icon.c"
-                            "core/secret.c" "sys/link_ui.c" "link/link.c" "link/link_net.c" "link/lk_proto.c" "link/noise.c" "link/lk_crypto.c" "link/lk_mdns.c" "link/lk_store.c" "link/lk_queue.c" "link/lk_flash.c" "sys/perm.c" "sys/recovery.c" "sys/recovery_ui.c" "sys/store_api.c" "sys/fig_err.c" "core/part.c" "core/recstore.c" "core/store.c" "core/logring.c" "core/cdinfo.c"
+                            "core/secret.c" "sys/link_ui.c" "link/link.c" "link/link_net.c" "link/lk_proto.c" "link/noise.c" "link/lk_crypto.c" "link/lk_mdns.c" "link/lk_store.c" "link/lk_queue.c" "link/lk_flash.c" "sys/perm.c" "sys/recovery.c" "sys/recovery_ui.c" "sys/store_api.c" "sys/fig_err.c" "core/part.c" "core/recstore.c" "core/store.c" "core/logring.c" "core/cdinfo.c" "core/files.c" "core/radio.c"
                             "third_party/monocypher/monocypher.c"
                             "core/net_saved.c" "core/improv.c" "core/portal.c" "core/portal_http.c" "sys/wifi_ui.c" "third_party/qrcodegen/qrcodegen.c"
                        INCLUDE_DIRS "include"

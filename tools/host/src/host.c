@@ -390,7 +390,7 @@ static void run_line(char *line)
     }
     else if (!strcmp(cmd, "button")) {
         if (sscanf(args, "%63s %63s", a, b) != 2) bad(line);
-        bool *bt = !strcmp(a, "top") ? &host_in.top : !strcmp(a, "bottom") ? &host_in.bottom : NULL;
+        bool *bt = !strcmp(a, "top") ? &host_in.top : !strcmp(a, "bottom") ? &host_in.bottom : !strcmp(a, "side") ? &host_in.side : NULL;
         if (!bt) bad(line);
         // down|up by hand; press (80 ms), hold (800 ms), double (two presses 120 ms apart), as the board's "in button"
         if (!strcmp(b, "down") || !strcmp(b, "up")) *bt = !strcmp(b, "down");
@@ -398,6 +398,17 @@ static void run_line(char *line)
         else if (!strcmp(b, "hold")) { *bt = true; wait_s(0.8); *bt = false; wait_s(0.02); }
         else if (!strcmp(b, "double")) { *bt = true; wait_s(0.08); *bt = false; wait_s(0.12); *bt = true; wait_s(0.08); *bt = false; wait_s(0.02); }
         else bad(line);
+    }
+    else if (!strcmp(cmd, "radio")) { extern void host_radio(const char *args); host_radio(args); }   // the 802.15.4 air (core/radio.c)
+    else if (!strcmp(cmd, "card")) {             // card FOLDER (relative to the scenario) | card out: the memory card in its slot
+        extern char host_card_dir[512];
+        if (sscanf(args, "%63s", a) != 1) bad(line);
+        if (!strcmp(a, "out")) host_card_dir[0] = 0;
+        else {
+            const char *scn = host_scenario_path(), *sl = scn;               // beside the scenario
+            for (const char *p = scn; p && *p; p++) if (*p == '/' || *p == '\\') sl = p;
+            snprintf(host_card_dir, sizeof host_card_dir, "%.*s%s%s", sl ? (int)(sl - scn) : 0, scn ? scn : "", sl != scn ? "/" : "", a);
+        }
     }
     else if (!strcmp(cmd, "knob")) {           // knob +N|-N [S] (N detents, spread over S seconds: 0.03 s each) | press | hold [S] | down | up
         if (sscanf(args, "%63s %63s", a, b) < 1) bad(line);
@@ -498,8 +509,8 @@ static void run_line(char *line)
         fig_notify(app, rest, bar ? bar : "", NULL, NULL);
     }
     else if (!strcmp(cmd, "press")) {            // press top|bottom: a short click (top: the app's, else home; bottom: lock)
-        if (sscanf(args, "%63s", a) != 1 || (strcmp(a, "top") && strcmp(a, "bottom"))) bad(line);
-        bool *bt = a[0] == 't' ? &host_in.top : &host_in.bottom;
+        if (sscanf(args, "%63s", a) != 1 || (strcmp(a, "top") && strcmp(a, "bottom") && strcmp(a, "side"))) bad(line);
+        bool *bt = a[0] == 't' ? &host_in.top : a[0] == 's' ? &host_in.side : &host_in.bottom;
         *bt = true; wait_s(0.05); *bt = false; wait_s(0.02);
     }
     else if (!strcmp(cmd, "swipe")) {            // swipe up|down|left|right|back: a finger across the middle (back: from the left edge)
@@ -795,7 +806,8 @@ static bool profile_load(const char *path)
                 { "\"touch\"", BOARD_CAP_TOUCH }, { "\"top\"", BOARD_CAP_TOP }, { "\"bottom\"", BOARD_CAP_BOTTOM },
                 { "\"knob\"", BOARD_CAP_KNOB }, { "\"imu\"", BOARD_CAP_IMU }, { "\"speaker\"", BOARD_CAP_SPEAKER },
                 { "\"mic\"", BOARD_CAP_MIC }, { "\"battery\"", BOARD_CAP_BATTERY }, { "\"power_off\"", BOARD_CAP_POWER_OFF },
-                { "\"leds\"", BOARD_CAP_LEDS }, { "\"te\"", BOARD_CAP_TE }, { "\"emissive\"", BOARD_CAP_EMISSIVE } };
+                { "\"leds\"", BOARD_CAP_LEDS }, { "\"te\"", BOARD_CAP_TE }, { "\"emissive\"", BOARD_CAP_EMISSIVE },
+                { "\"side\"", BOARD_CAP_SIDE }, { "\"card\"", BOARD_CAP_CARD }, { "\"radio\"", BOARD_CAP_RADIO } };
             host_caps = 0;
             for (int i = 0; i < (int)(sizeof CAPS / sizeof CAPS[0]); i++) if (strstr(list, CAPS[i].w)) host_caps |= CAPS[i].bit;
         }

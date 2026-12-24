@@ -130,12 +130,29 @@ uint32_t host_caps = BOARD_CAP_TOUCH | BOARD_CAP_KNOB | BOARD_CAP_LEDS | BOARD_C
 int host_led_n = 5;
 #else
 uint32_t host_caps = BOARD_CAP_TOUCH | BOARD_CAP_TOP | BOARD_CAP_BOTTOM | BOARD_CAP_IMU | BOARD_CAP_SPEAKER | BOARD_CAP_MIC |
-                     BOARD_CAP_BATTERY | BOARD_CAP_POWER_OFF | BOARD_CAP_TE | BOARD_CAP_EMISSIVE;
+                     BOARD_CAP_BATTERY | BOARD_CAP_POWER_OFF | BOARD_CAP_TE | BOARD_CAP_EMISSIVE
+#if FIG_BOARD_WS_C6_216
+                     | BOARD_CAP_SIDE | BOARD_CAP_CARD | BOARD_CAP_RADIO
+#endif
+                     ;
 int host_led_n;
 #endif
+// the memory card: a folder of the computer (the scenario's `card FOLDER`, `card out`; FIGOS_SIM_CARD for the window)
+char host_card_dir[512];
+const char *host_card(void)
+{
+    static bool asked;
+    if (!asked) { asked = true; const char *e = getenv("FIGOS_SIM_CARD"); if (e && !host_card_dir[0]) snprintf(host_card_dir, sizeof host_card_dir, "%s", e); }
+    return host_card_dir[0] ? host_card_dir : NULL;
+}
+bool board_side(void) { return host_in.side; }
 uint8_t host_leds[3 * 16];
 uint32_t board_caps(void) { return host_caps; }
+#if FIG_BOARD_WS_C6_216
+const char *board_name(void) { return "Waveshare ESP32-C6 Touch AMOLED 2.16\""; }
+#else
 const char *board_name(void) { return host_caps & BOARD_CAP_KNOB ? "Elecrow CrowPanel 1.28\" Rotary Display" : "Waveshare ESP32-S3 Touch AMOLED 1.75\""; }
+#endif
 int board_knob_take(void) { int n = host_in.knob; host_in.knob = 0; return n; }
 bool board_knob_pressed(void) { return host_in.knob_down; }
 int board_led_count(void) { return host_caps & BOARD_CAP_LEDS ? host_led_n : 0; }

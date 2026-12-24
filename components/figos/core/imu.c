@@ -35,8 +35,15 @@ static bool lastOk;
 // 2026-10-19 (on the board, the Level bubble went 12 -> 3 and 3 -> 6 with the chip's axes taken as the screen's; standing on
 // its 6 o'clock edge, 12 up, the chip reads x +1 g): screen x = -chip y, screen y = +chip x, z = +chip z ("-y+x+z").
 // Setting "imu.axes" (same form) overrides it for another board; tools/figos/profiles records it per device.
+#if FIG_BOARD_WS_C6_216
+// Waveshare ESP32-C6-Touch-AMOLED-2.16: the chip is on the back of the board, so it sees the screen's x and z the other way
+// round. Its z was read lying on the desk (-1 g); x and y are not checked by hand yet (AGENTS.md, Sensors: how to).
+static int axIdx[3] = { 0, 1, 2 };
+static float axSign[3] = { -1, 1, -1 };
+#else
 static int axIdx[3] = { 1, 0, 2 };
 static float axSign[3] = { -1, 1, 1 };
+#endif
 
 // The inverse, from the same tables (the host harness: its scenarios give screen axes, its sensor hands chip axes, so
 // the simulator goes through the board's mapping): chip[axIdx[i]] = screen[i] * axSign[i] (the signs are +-1).

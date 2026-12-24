@@ -162,11 +162,11 @@ static const op_t *op_at(int i) { return (const op_t *)(const void *)(arena + (s
 
 // `gfxprof` on the console: the time each kind of operation takes to draw (its function's address: heapwho.py's
 // addr2line names it), its calls (one a band) and the pixels of its box it was asked for, since the last time.
+static struct { int n, slow; int64_t rec, out, worst; } prof_f;    // the frames sent: recording them, drawing and sending
 #ifndef HOST
 #include "esp_cpu.h"
 static struct { dl_fn fn; uint32_t n; uint64_t cyc, px; } prof[16];
 static uint64_t prof_clear;
-static struct { int n, slow; int64_t rec, out, worst; } prof_f;    // the frames sent: recording them, drawing and sending
 static bool prof_on;
 static void prof_add(dl_fn fn, uint32_t cyc, uint32_t px)
 {

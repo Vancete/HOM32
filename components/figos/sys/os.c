@@ -18,6 +18,7 @@
 #include "fig_dialog.h"
 #include "menu.h"
 #include "esp_heap_caps.h"
+#include "radio.h"
 #include "esp_log.h"
 #include "esp_task_wdt.h"
 #include "esp_timer.h"
@@ -387,8 +388,54 @@ static void screen_timer(double tn, bool input)
     dim(idle >= after - DIM_S);
 }
 
+// ----- the side button (FIG_HW_SIDE_BUTTON), the user's: it opens the app picked for it (Settings › Side button), from
+// anywhere and with the screen off too; pressed in that app, home. With none picked it is Home's, and where that isn't
+// installed, quick settings' (which it opens and closes). -----
+
+static bool sideWas;
+void fig__side_app_set(const char *id) { settings_set("side.app", id); }
+/// The app it opens (NULL: quick settings).
+const fig_app_t *fig__side_app(void)
+{
+    char id[24] = "home";
+    settings_get("side.app", id, sizeof id);
+    for (int i = 0; i < napps; i++) if (!strcmp(apps[i]->id, id) && apps[i]->on_open) return apps[i];
+    return NULL;
+}
+static void side_press(double tn)
+{
+    const bool dark = locked;
+    if (dark) wake(tn);
+    if (fig_nav_moving()) fig_nav_settle();
+    if (fig_power_menu_up()) { fig_power_menu_close(); return; }
+    const fig_app_t *app = fig__side_app();
+    const fig_screen_t *s = fig_nav_top();
+    if (!app) {
+        if (dark) return;                                                   // (it only woke it: quick settings over the face says nothing)
+        fig_sfx(FIG_SFX_CLICK);
+        fig_dialogs_close_now();
+        if (s == &FIG_SCREEN_QS) fig_nav_back(); else fig_nav_push(&FIG_SCREEN_QS, FIG_ENTER_SHEET);
+        return;
+    }
+    if (s->app == app && !dark) { show_face(); return; }
+    if (!dark) fig_sfx(FIG_SFX_CLICK);
+    fig_dialogs_close_now();
+    fig_nav_jump(NULL);
+    fig__home_reset();
+    if (fig_nav_root() == app->face_screen && app->face_screen) return;     // (it is the face)
+    const void *b = fig__blame_push(app); app->on_open(); fig__blame_pop(b);
+}
+
 static void buttons(double tn)
 {
+#ifdef BOARD_BTN_SIDE_DEG
+    const bool sideNow = board_side();
+    if (sideNow && !sideWas) {
+        if (!fig_resetting() && !fig_safe_mode()) side_press(tn);
+        else if (locked) wake(tn);
+    }
+    sideWas = sideNow;
+#endif
     if (fig_resetting()) {                            // a reset runs: a press only turns the screen on
         bool t = board_top(), b = board_bottom();
         if (((t && !top.was) || (b && !bot.was)) && locked) wake(tn);
@@ -682,6 +729,9 @@ static void frame(float dt, double tn)
     if ((on && !was_on_led) || (board_top() && !top.was) || detents) { extern void fig__leds_input(void); fig__leds_input(); }
     { extern void fig__touch_finger(bool on); fig__touch_finger(on && !taken); }   // (a pager's light: rotary.c)
     was_on_led = on;
+#ifdef BOARD_BTN_SIDE_DEG
+    detents |= sideWas;                                          // (held: the user is here)
+#endif
     screen_timer(tn, on || board_top() || board_bottom() || detents);
     dev_requests(tn);
     if (lockReq) { lockReq = false; lock(tn); }
@@ -690,6 +740,8 @@ static void frame(float dt, double tn)
     { extern void fig__clock_step(void); fig__clock_step(); }   // SNTP's word, the last known time (sys/clock.c)
     fig__imu_frame(fig_now());                     // the IMU's readings for the apps that started it (imu.h)
     fig__http_frame();                             // finished HTTPS requests: their callbacks, here on the frame loop (http.h)
+    { extern void fig__files_frame(void), fig__files_console(void); fig__files_console(); fig__files_frame(); }   // the memory card's answers (fig_files.h)
+    fig__radio_frame();                            // the 802.15.4 scan's news (fig_radio.h)
     fig__link_frame();                             // figOS Link: its events, the apps' callbacks, which sessions to hold (fig_link.h)
     { extern void fig__wifi_frame(void); fig__wifi_frame(); }   // Wi-Fi: a joined network saved, the hotspot (sys/wifi_ui.c)
     fig__wasm_frame();                             // installs and removals asked for on the console (sys/wasm_apps.c)
@@ -1038,6 +1090,8 @@ void fig_run(void)
     fig_console_add("heap", cmd_heap);
 #endif
     fig__imu_init();
+    { extern void fig__files_init(void); fig__files_init(); }
+    fig__radio_init();
     esp_task_wdt_reset();
     // the manual recovery window: the boot's presses so far, and (after a fault) 2 s for them before any app runs
     recovery_window(uptime_now, NULL);               // (the boot's poll task counts the presses; it runs until the loop)

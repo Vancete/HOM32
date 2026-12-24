@@ -29,7 +29,7 @@ extern struct host_in {
     bool down;
     float x0, y0, x1, y1;                        // a touch moving from (x0, y0) to (x1, y1) between t0 and t1 (pixels)
     double t0, t1;
-    bool top, bottom;
+    bool top, bottom, side;
     float ax, ay, az;
     bool finger;                                 // `finger on`: a fingertip, not a mouse point (board_host.c board_touch)
     int knob;                                    // detents turned and not yet read (board_knob_take; `knob +3`)

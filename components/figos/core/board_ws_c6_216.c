@@ -18,10 +18,12 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
 #include "driver/i2s_std.h"
+#include "driver/sdspi_host.h"
 #include "driver/spi_master.h"
 #include "esp_codec_dev.h"
 #include "esp_codec_dev_defaults.h"
@@ -30,11 +32,13 @@
 #include "esp_sleep.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "esp_vfs_fat.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "gfx.h"
 #include "hal/gpio_ll.h"
 #include "inject.h"
+#include "sdmmc_cmd.h"
 #include "settings.h"
 #include "soc/gpio_struct.h"
 
@@ -63,7 +67,7 @@ static const char *TAG = "board";
 int board_pclk_mhz;
 
 static i2c_master_bus_handle_t bus;
-static i2c_master_dev_handle_t pmu, tp, imu;
+static i2c_master_dev_handle_t pmu, tp, imu, rtc;
 static spi_device_handle_t lcd;
 static esp_codec_dev_handle_t spk, mic;
 
@@ -226,6 +230,72 @@ void board_lcd_write(int x0, int y0, int x1, int y1, const uint8_t *rgb)
     else ESP_LOGE(TAG, "panel pixels: %s", esp_err_to_name(e));
 }
 
+// ----- the microSD card, on the panel's own wires (the C6 has one SPI port for both): its CS is GPIO6, its clock, MOSI
+// and MISO are the panel's clock, D0 and D1. The SPI driver gives the bus to one of them at a time, a command each. -----
+
+/// A card powers up in its SD mode, where it listens to the clock and command lines, which here carry the panel's
+/// pixels, and could answer over them. CMD0 with its CS low puts it in SPI mode: deaf until its CS goes low again. So this
+/// comes before the first word to the panel.
+static void card_quiet(void)
+{
+    spi_device_handle_t d;
+    const spi_device_interface_config_t c = { .clock_speed_hz = 400000, .spics_io_num = -1, .queue_size = 1 };
+    if (spi_bus_add_device(SPI2_HOST, &c, &d) != ESP_OK) return;
+    gpio_pullup_en(PIN_LCD_D1);                                    // (its answers, with no card in the slot)
+    WORD_ALIGNED_ATTR uint8_t out[16], in[16];
+    memset(out, 0xFF, sizeof out);
+    spi_transaction_t t = { .length = 8 * sizeof out, .tx_buffer = out, .rx_buffer = in };
+    gpio_set_level(PIN_SD_CS, 1);
+    spi_device_polling_transmit(d, &t);                            // 128 clocks with its CS high, as the standard asks (74)
+    bool there = false;
+    for (int i = 0; i < 3 && !there; i++) {
+        const uint8_t CMD0[6] = { 0x40, 0, 0, 0, 0, 0x95 };
+        memset(out, 0xFF, sizeof out);
+        memcpy(out, CMD0, sizeof CMD0);
+        gpio_set_level(PIN_SD_CS, 0);
+        spi_device_polling_transmit(d, &t);
+        gpio_set_level(PIN_SD_CS, 1);
+        for (int k = 7; k < (int)sizeof in; k++) there |= in[k] == 0x01;
+    }
+    spi_bus_remove_device(d);
+    ESP_LOGI(TAG, "microSD: %s", there ? "a card" : "no card");
+}
+
+static sdmmc_card_t *sdCard;
+static void card_cs_rest(void)                                     // (the SD driver lets go of the pin when it's done)
+{
+    const gpio_config_t g = { .pin_bit_mask = BIT64(PIN_SD_CS), .mode = GPIO_MODE_OUTPUT };
+    gpio_set_level(PIN_SD_CS, 1);
+    gpio_config(&g);
+}
+int board_card_mount(const char *at, char name[8], uint64_t *bytes)
+{
+    esp_log_level_set("vfs_fat_sdmmc", ESP_LOG_NONE);              // (an empty slot is no error)
+    esp_log_level_set("sdmmc_sd", ESP_LOG_NONE);
+    sdmmc_host_t host = SDSPI_HOST_DEFAULT();
+    host.slot = SPI2_HOST;
+    sdspi_device_config_t dev = SDSPI_DEVICE_CONFIG_DEFAULT();
+    dev.host_id = SPI2_HOST; dev.gpio_cs = PIN_SD_CS;
+    const esp_vfs_fat_sdmmc_mount_config_t mc = { .max_files = 2, .allocation_unit_size = 16 * 1024 };
+    const esp_err_t e = esp_vfs_fat_sdspi_mount(at, &host, &dev, &mc, &sdCard);
+    if (e != ESP_OK) {
+        sdCard = NULL;
+        card_cs_rest();
+        ESP_LOGI(TAG, "microSD: %s", esp_err_to_name(e));
+        return e == ESP_FAIL ? 1 : -1;                             // (ESP_FAIL: a card that answered, with no FAT on it)
+    }
+    snprintf(name, 8, "%.7s", sdCard->cid.name);
+    *bytes = (uint64_t)sdCard->csd.capacity * sdCard->csd.sector_size;
+    return 0;
+}
+void board_card_unmount(const char *at)
+{
+    if (sdCard) esp_vfs_fat_sdcard_unmount(at, sdCard);
+    sdCard = NULL;
+    card_cs_rest();
+}
+bool board_card_space(const char *at, uint64_t *total, uint64_t *left) { return esp_vfs_fat_info(at, total, left) == ESP_OK; }
+
 static void panel_new(void)
 {
     char v[8] = "";
@@ -235,6 +305,7 @@ static void panel_new(void)
                                   .data2_io_num = PIN_LCD_D2, .data3_io_num = PIN_LCD_D3,
                                   .max_transfer_sz = 32 * 1024, .flags = SPICOMMON_BUSFLAG_QUAD };
     ESP_ERROR_CHECK(spi_bus_initialize(SPI2_HOST, &bc, SPI_DMA_CH_AUTO));
+    card_quiet();
     const spi_device_interface_config_t dc = { .mode = 0, .clock_speed_hz = board_pclk_mhz * 1000 * 1000,
                                                .spics_io_num = PIN_LCD_CS, .queue_size = 1, .flags = SPI_DEVICE_HALFDUPLEX };
     ESP_ERROR_CHECK(spi_bus_add_device(SPI2_HOST, &dc, &lcd));
@@ -386,6 +457,45 @@ void board_imu_power(bool on)
 }
 bool board_imu_present(void) { return imu != NULL; }
 
+// ----- the PCF85063: UTC in its registers, and a mark in its byte of RAM that figOS set it (the chip arrives with some
+// other time in it) -----
+
+#define RTC_MARK 0xF1
+static uint8_t bcd_of(int v) { return (uint8_t)(v / 10 << 4 | v % 10); }
+static int of_bcd(uint8_t v) { return (v >> 4) * 10 + (v & 15); }
+static bool rtc_open(void) { return rtc || (rtc = i2c_dev(0x51)) != NULL; }
+/// Days since 1970 of a date (its year from March, so the leap day ends one).
+static int64_t days_of(int y, int m, int d)
+{
+    if (m <= 2) { y--; m += 12; }
+    return 365LL * y + y / 4 - y / 100 + y / 400 + (153 * (m - 3) + 2) / 5 + d - 719469;
+}
+bool board_rtc_get(int64_t *epoch)
+{
+    uint8_t r[8];                                                  // from 0x03: the RAM byte, seconds … years
+    if (!rtc_open() || reg_read(rtc, 0x03, r, sizeof r) != ESP_OK) return false;
+    if (r[0] != RTC_MARK || r[1] & 0x80) return false;             // (its top bit of the seconds: it stopped)
+    const int y = 2000 + of_bcd(r[7]), m = of_bcd(r[6] & 0x1F), d = of_bcd(r[4] & 0x3F);
+    if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+    *epoch = days_of(y, m, d) * 86400 + of_bcd(r[3] & 0x3F) * 3600 + of_bcd(r[2] & 0x7F) * 60 + of_bcd(r[1] & 0x7F);
+    return true;
+}
+bool board_rtc_set(int64_t epoch)
+{
+    const time_t t = (time_t)epoch;
+    struct tm tm;
+    if (!rtc_open() || !gmtime_r(&t, &tm) || tm.tm_year < 100) return false;
+    const uint8_t b[9] = { 0x03, RTC_MARK, bcd_of(tm.tm_sec), bcd_of(tm.tm_min), bcd_of(tm.tm_hour), bcd_of(tm.tm_mday),
+                           (uint8_t)tm.tm_wday, bcd_of(tm.tm_mon + 1), bcd_of(tm.tm_year % 100) };
+    // stopped while it's written, so it starts on the second; 24-hour, the 12.5 pF its crystal wants left as it was
+    uint8_t c = 0;
+    reg_read(rtc, 0x00, &c, 1);
+    reg_write(rtc, 0x00, (c & ~0x02) | 0x20);
+    const bool ok = i2c_master_transmit(rtc, b, sizeof b, 50) == ESP_OK;
+    reg_write(rtc, 0x00, c & ~0x22);
+    return ok;
+}
+
 // ----- sound: the ES8311 (out) and the ES7210 (two mics) on one I2S port, 16 kHz stereo -----
 
 // the amplifier's switch is a rail of the PMU's: the codec driver's "PA pin", through a GPIO interface of our own
@@ -436,7 +546,7 @@ void board_leds(const uint8_t *rgb, int n) { (void)rgb; (void)n; }
 const char *board_name(void) { return "Waveshare ESP32-C6 Touch AMOLED 2.16\""; }
 uint32_t board_caps(void)
 {
-    uint32_t c = BOARD_CAP_TOP | BOARD_CAP_BOTTOM | BOARD_CAP_SIDE | BOARD_CAP_EMISSIVE;
+    uint32_t c = BOARD_CAP_TOP | BOARD_CAP_BOTTOM | BOARD_CAP_SIDE | BOARD_CAP_EMISSIVE | BOARD_CAP_CARD | BOARD_CAP_RADIO;
     if (tp) c |= BOARD_CAP_TOUCH;
     if (imu) c |= BOARD_CAP_IMU;
     if (spk) c |= BOARD_CAP_SPEAKER;

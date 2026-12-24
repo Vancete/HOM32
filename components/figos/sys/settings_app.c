@@ -125,7 +125,7 @@ extern int link_host_count(void);
 
 // The rows this board shows (fig_hw.h): Volume is Lights on a board with LEDs and no speaker; Battery only with one.
 // sRow[k] is the row shown k-th (1…), sN how many with the header.
-static int sRow[12], sN;
+static int sRow[14], sN;
 static bool lightsRow(void) { return !fig_has(FIG_HW_SPEAKER) && fig_has(FIG_HW_LEDS); }
 static void settings_rows(void)
 {
@@ -134,9 +134,14 @@ static void settings_rows(void)
         if (i == 3 && !fig_has(FIG_HW_SPEAKER) && !fig_has(FIG_HW_LEDS)) continue;
         if (i == 5 && !fig_has(FIG_HW_BATTERY)) continue;
         sRow[sN++] = i;
+        if (i == 6 && fig_has(FIG_HW_SIDE_BUTTON)) sRow[sN++] = 12;
+        if (i == 6 && fig_has(FIG_HW_CARD)) sRow[sN++] = 13;
     }
     sRow[sN++] = 11;                                     // Date & time, last (sys/datetime_ui.c)
 }
+extern const fig_app_t *fig__side_app(void);
+static const char *side_name(void) { const fig_app_t *a = fig__side_app(); return a ? a->name : "quick settings"; }
+static void card_line(char *out, size_t n);
 static const char *const LIGHTS_NAME[4] = { "Off", "Low", "Medium", "High" };
 extern int fig__leds_strength(void);
 extern void fig__leds_strength_set(int s);
@@ -161,7 +166,9 @@ static void settings_fill(void)
     const struct { int icon; const char *label; } rows[] = { { 0 }, { FIG_ICON_WIFI, "Wi-Fi" }, { FIG_ICON_DEVICES, "Connected devices" },
         { FIG_ICON_VOLUME, "Volume" }, { FIG_ICON_LIGHT_MODE, "Display" }, { FIG_ICON_BATTERY, "Battery" }, { FIG_ICON_PLAY, "Gestures" },
         { FIG_ICON_INFO, "About" }, { FIG_ICON_WATCH, "Face" }, { FIG_ICON_APPS, "Apps" }, { FIG_ICON_SETTINGS, "System" },
-        { FIG_ICON_SCHEDULE, "Date & time" } };
+        { FIG_ICON_SCHEDULE, "Date & time" }, { FIG_ICON_BOLT, "Side button" }, { FIG_ICON_SD_CARD, "Memory card" } };
+    if (fig_has(FIG_HW_SIDE_BUTTON)) snprintf(S.sub[12], sizeof S.sub[12], "Opens %s", side_name());
+    if (fig_has(FIG_HW_CARD)) card_line(S.sub[13], sizeof S.sub[13]);
     { extern void fig__datetime_row_line(char *out, size_t n); fig__datetime_row_line(S.sub[11], sizeof S.sub[11]); }
     snprintf(S.sub[6], sizeof S.sub[6], "Take the tour");
     snprintf(S.sub[8], sizeof S.sub[8], "%s", fig__face_name());            // Face: the current one (an app's name too)
@@ -190,8 +197,8 @@ static void settings_tap(float x, float y)
 {
     extern const fig_screen_t FIG_SCREEN_SYSTEM;
     extern const fig_screen_t FIG_SCREEN_LIGHTS;
-    extern const fig_screen_t FIG_SCREEN_DATETIME;
-    static const fig_screen_t *to[] = { NULL, &FIG_SCREEN_WIFI, &FIG_SCREEN_LINK, &FIG_SCREEN_VOLUME, &FIG_SCREEN_DISPLAY, &FIG_SCREEN_BATTERY, NULL, &FIG_SCREEN_ABOUT, NULL, &FIG_SCREEN_APPS, &FIG_SCREEN_SYSTEM, &FIG_SCREEN_DATETIME };
+    extern const fig_screen_t FIG_SCREEN_DATETIME, FIG_SCREEN_SIDE, FIG_SCREEN_CARD;
+    static const fig_screen_t *to[] = { NULL, &FIG_SCREEN_WIFI, &FIG_SCREEN_LINK, &FIG_SCREEN_VOLUME, &FIG_SCREEN_DISPLAY, &FIG_SCREEN_BATTERY, NULL, &FIG_SCREEN_ABOUT, NULL, &FIG_SCREEN_APPS, &FIG_SCREEN_SYSTEM, &FIG_SCREEN_DATETIME, &FIG_SCREEN_SIDE, &FIG_SCREEN_CARD };
     int k = fig_list_hit(&S.L, x, y);
     if (k < 1 || k >= sN) return;
     int i = sRow[k];
@@ -519,3 +526,112 @@ static void app_tap(float x, float y)
 static bool app_drag(int p, int axis, float dx, float dy, float v) { return Pp ? fig_list_drag(&Pp->L, p, axis, dy) : false; }
 const fig_screen_t FIG_SCREEN_APP = { .name = "app settings", .time = true, .enter = app_enter, .step = app_step, .draw = app_draw,
                                       .press = app_press, .tap = app_tap, .drag = app_drag };
+
+// ----- Side button (a board with a third one): the app it opens, or quick settings; radio rows -----
+
+extern void fig__side_app_set(const char *id);
+static rows_t *Kp;
+static const fig_app_t *sideRow[MAXROWS];
+static void side_fill(void)
+{
+    memset(Kp->kind, 0, sizeof Kp->kind);
+    Kp->head = "Side button";
+    Kp->kind[1] = 1; Kp->b[1].label = "Opens, also with the screen off";
+    const fig_app_t *now = fig__side_app();
+    int n = 2;
+    for (int i = -1; i < fig_app_count() && n < MAXROWS; i++) {
+        const fig_app_t *a = i < 0 ? NULL : fig_app_at(i);
+        if (a && !a->on_open) continue;
+        sideRow[n] = a;
+        Kp->b[n++] = (fig_button_t){ .icon = a ? -1 : FIG_ICON_SETTINGS, .draw_avatar = a ? app_avatar : NULL, .ctx = (void *)a, .label = a ? a->name : "Quick settings",
+                                     .kind = a == now ? FIG_BTN_TONAL : FIG_BTN_CONTAINER, .trailing = a == now ? FIG_TRAIL_RADIO_ON : FIG_TRAIL_RADIO_OFF };
+    }
+    Kp->L.n = n;
+}
+static void side_enter(void)
+{
+    if (!Kp) Kp = heap_caps_calloc(1, sizeof(rows_t), MALLOC_CAP_SPIRAM);
+    if (!Kp) return;
+    side_fill(); rows_layout(Kp, Kp->L.n);
+}
+static void side_step(float dt) { if (Kp) fig_list_step(&Kp->L, dt); }
+static void side_draw(const fig_xf_t *f, float a) { if (Kp) fig_list_draw(&Kp->L, f, a); }
+static void side_press(float x, float y, bool d) { if (Kp) fig_list_press(&Kp->L, x, y, d); }
+static void side_tap(float x, float y)
+{
+    int i = Kp ? fig_list_hit(&Kp->L, x, y) : -1;
+    if (i < 2 || i >= Kp->L.n) return;
+    fig_sfx(FIG_SFX_CLICK);
+    fig__side_app_set(sideRow[i] ? sideRow[i]->id : "-");
+    side_fill();
+}
+static bool side_drag(int p, int axis, float dx, float dy, float v) { return Kp ? fig_list_drag(&Kp->L, p, axis, dy) : false; }
+const fig_screen_t FIG_SCREEN_SIDE = { .name = "side button", .time = true, .enter = side_enter, .step = side_step, .draw = side_draw,
+                                       .press = side_press, .tap = side_tap, .drag = side_drag };
+
+// ----- Memory card (a board with a microSD slot; fig_files.h): looked at when the page opens, and by a tap -----
+
+static rows_t *Qp;
+static int cardAsk;                       // the look that's running (its id), or 0
+static uint32_t cardSaw;
+static void gb_text(char *out, size_t n, uint64_t b)
+{
+    const unsigned mb = (unsigned)(b / 1000000);
+    if (mb < 10000) snprintf(out, n, mb < 1000 ? "%u MB" : "%u.%u GB", mb < 1000 ? mb : mb / 1000, mb % 1000 / 100);
+    else snprintf(out, n, "%u GB", mb / 1000);
+}
+static void card_line(char *out, size_t n)
+{
+    fig_card_t c;
+    char all[16], left[16];
+    fig_card(&c);
+    gb_text(all, sizeof all, c.total ? c.total : c.bytes); gb_text(left, sizeof left, c.free);
+    if (c.state == FIG_CARD_READY && c.total) snprintf(out, n, "%s free of %s", left, all);
+    else if (c.state == FIG_CARD_READY) snprintf(out, n, "%s", all);
+    else snprintf(out, n, "%s", c.state == FIG_CARD_UNREADABLE ? "Can\xE2\x80\x99t be read" : c.state == FIG_CARD_NONE ? "No card" : "microSD");
+}
+static void card_fill(void)
+{
+    fig_card_t c;
+    fig_card(&c);
+    memset(Qp->kind, 0, sizeof Qp->kind);
+    Qp->head = "Memory card";
+    if (cardAsk) snprintf(Qp->sub[1], sizeof Qp->sub[1], "Looking at the card");
+    else card_line(Qp->sub[1], sizeof Qp->sub[1]);
+    Qp->b[1] = (fig_button_t){ .icon = FIG_ICON_SD_CARD, .label = c.state == FIG_CARD_READY && c.name[0] ? c.name : "microSD", .sub = Qp->sub[1] };
+    Qp->b[2] = (fig_button_t){ .icon = FIG_ICON_REFRESH, .label = "Look again" };
+    Qp->kind[3] = 2;
+    Qp->b[3].label = c.state == FIG_CARD_UNREADABLE ? "figOS reads FAT32 cards. A computer can format this one, which erases it."
+                     : c.state == FIG_CARD_READY ? "Take it out any time but the 20 seconds after an app used it." : "Put a microSD card in the slot. figOS reads FAT32.";
+}
+static void card_got(const fig_files_result_t *r, void *ctx) { (void)r; (void)ctx; cardAsk = 0; if (Qp) card_fill(); }
+static void card_ask(void)
+{
+    if (cardAsk) return;
+    const int id = fig_card_look(card_got, NULL);
+    cardAsk = id > 0 ? id : 0;
+    card_fill();
+}
+static void card_enter(void)
+{
+    if (!Qp) Qp = heap_caps_calloc(1, sizeof(rows_t), MALLOC_CAP_SPIRAM);
+    if (!Qp) return;
+    card_ask(); rows_layout(Qp, 4);
+}
+static void card_step(float dt)
+{
+    if (!Qp) return;
+    if (cardSaw != fig_card_version()) { cardSaw = fig_card_version(); card_fill(); }
+    fig_list_step(&Qp->L, dt);
+}
+static void card_draw(const fig_xf_t *f, float a) { if (Qp) fig_list_draw(&Qp->L, f, a); }
+static void card_press(float x, float y, bool d) { if (Qp) fig_list_press(&Qp->L, x, y, d); }
+static void card_tap(float x, float y)
+{
+    if (!Qp || fig_list_hit(&Qp->L, x, y) != 2) return;
+    fig_sfx(FIG_SFX_CLICK);
+    card_ask();
+}
+static bool card_drag(int p, int axis, float dx, float dy, float v) { return Qp ? fig_list_drag(&Qp->L, p, axis, dy) : false; }
+const fig_screen_t FIG_SCREEN_CARD = { .name = "memory card", .time = true, .enter = card_enter, .step = card_step, .draw = card_draw,
+                                       .press = card_press, .tap = card_tap, .drag = card_drag };

@@ -20,6 +20,8 @@ enum {
     BOARD_CAP_POWER_OFF = 1 << 8, BOARD_CAP_LEDS = 1 << 9, BOARD_CAP_TE = 1 << 10,
     BOARD_CAP_EMISSIVE = 1 << 11,   // black pixels are off (AMOLED); an LCD's backlight lights black too
     BOARD_CAP_SIDE = 1 << 12,       // a third button (board_side)
+    BOARD_CAP_CARD = 1 << 13,       // a microSD slot (board_card_*)
+    BOARD_CAP_RADIO = 1 << 14,      // an IEEE 802.15.4 radio: Zigbee's and Thread's (core/radio.c)
 };
 uint32_t board_caps(void);
 /// Where the side buttons sit round the glass, degrees clockwise from 12 o'clock (the 1.75C, measured on the board):
@@ -31,6 +33,12 @@ uint32_t board_caps(void);
 #else
 #define BOARD_BTN_TOP_DEG 48.0f
 #define BOARD_BTN_BOTTOM_DEG 128.0f
+#endif
+#if FIG_BOARD_WS_C6_216
+#define BOARD_HAS_RTC 1                 // a clock chip that counts on with everything else off, while its supply lasts
+/// Its time (UTC seconds), only when figOS set it and it hasn't stopped since; and setting it.
+bool board_rtc_get(int64_t *epoch);
+bool board_rtc_set(int64_t epoch);
 #endif
 /// The board's name, as Settings › About shows it.
 const char *board_name(void);
@@ -82,6 +90,11 @@ bool board_top(void);
 bool board_bottom(void);
 /// A third button, on a board with BOARD_CAP_SIDE (the Waveshare C6 2.16).
 bool board_side(void);
+/// The microSD slot (BOARD_CAP_CARD; core/files.c calls these from its task): the card mounted at a path, its name and
+/// size: 0, 1 (a card with no FAT file system), or -1 (no card). And its space, which reads its whole table.
+int board_card_mount(const char *at, char name[8], uint64_t *bytes);
+void board_card_unmount(const char *at);
+bool board_card_space(const char *at, uint64_t *total, uint64_t *left);
 
 /// Acceleration in g, gravity included (the chip's axes; on only while the IMU service runs: imu.h).
 bool board_accel(float *ax, float *ay, float *az);

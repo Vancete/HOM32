@@ -2,7 +2,8 @@
 // from 1970 until SNTP (Wi-Fi), a computer on USB (`clock`, from figos-board serial) or the user (Settings › Date & time)
 // sets it. ESP-IDF's system time keeps counting through a software reset (CONFIG_LIBC_TIME_SYSCALL_USE_RTC_HRT: the RTC
 // timer and the boot time are in the RTC domain), so a restart keeps the time; what set it is kept beside it in RTC
-// memory, so the OS can still say where it came from.
+// memory, so the OS can still say where it came from. A board with a clock chip (BOARD_HAS_RTC) keeps the time there too,
+// and starts from it after a power loss.
 #include "esp_heap_caps.h"
 #include "fig_clock.h"
 
@@ -14,6 +15,7 @@
 #include "fig_os.h"
 #ifndef HOST
 #include "esp_attr.h"
+#include "esp_log.h"
 #include "esp_sntp.h"
 #include "esp_timer.h"
 #else
@@ -120,6 +122,12 @@ static uint32_t ver;
 static char *zoneOther;                               // a zone a computer gave that isn't in the table (PSRAM, 48 bytes)
 static volatile bool synced;                          // SNTP's callback (lwIP's task) → the frame loop
 
+#if defined BOARD_HAS_RTC && !defined HOST
+static void chip_write(void) { if (fig__clock_known()) board_rtc_set(time(NULL)); }    // the board's clock chip follows
+#else
+static void chip_write(void) { }
+#endif
+
 static uint32_t kept_sum(const kept_t *k) { return (k->magic ^ (uint32_t)k->src ^ (uint32_t)k->at ^ (uint32_t)(k->at >> 32)) * 2654435761u; }
 static void kept_write(void) { rk.magic = KEPT_MAGIC; rk.src = src; rk.at = setAt; rk.sum = kept_sum(&rk); }
 
@@ -157,6 +165,7 @@ void fig__clock_set(time_t t, int source)
     wall_set(t);
     src = source; setAt = t; kept = false; ver++;
     kept_write();
+    chip_write();
     save_last();
 }
 
@@ -214,6 +223,7 @@ void fig__zone_set(int i)
         wall_set(t);
         if (setAt >= FIG_CLOCK_MIN) setAt += d;     // (when it was set: the same wall clock too)
         kept_write();
+        chip_write();
         save_last();
     }
 }
@@ -349,6 +359,13 @@ void fig__clock_init(void)
     h24 = settings_get("clock.24", b, sizeof b) && b[0] == '1';
     if (settings_get("clock.last", b, sizeof b)) lastKnown = (time_t)atoll(b);
     zone_load();
+#if defined BOARD_HAS_RTC && !defined HOST
+    int64_t chip;
+    if (!fig__clock_known() && board_rtc_get(&chip) && chip >= FIG_CLOCK_MIN) {        // off since: the clock chip counted on
+        wall_set((time_t)chip);
+        ESP_LOGI("clock", "the time from the clock chip");
+    }
+#endif
     if (fig__clock_known()) {                           // the clock counts on from before a restart
         kept = true;
         if (rk.magic == KEPT_MAGIC && rk.sum == kept_sum(&rk) && rk.src > FIG_CLOCK_UNSET && rk.src < FIG_CLOCK_UNKNOWN) { src = rk.src; setAt = (time_t)rk.at; }
@@ -370,6 +387,7 @@ void fig__clock_step(void)
         synced = false;
         src = FIG_CLOCK_WIFI; setAt = time(NULL); kept = false; ver++;
         kept_write();
+        chip_write();
         save_last();
     }
     if (fig__clock_known() && fig_now() - lastSave >= 3600) save_last();

@@ -20,6 +20,9 @@ typedef enum {
     FIG_HW_BATTERY = 1 << 7,
     FIG_HW_POWER_OFF = 1 << 8,
     FIG_HW_LEDS = 1 << 9,        // fig_leds_* below shows
+    FIG_HW_SIDE_BUTTON = 1 << 12, // a third button: opens the app the user picked for it (Settings: Side button)
+    FIG_HW_CARD = 1 << 13,       // a memory card slot: fig_files.h
+    FIG_HW_RADIO = 1 << 14,      // an IEEE 802.15.4 radio, which Zigbee and Thread run on: fig_radio.h
 } fig_hw_t;
 
 /// Whether the device has all of the parts in `hw` (FIG_HW_* or'ed).

@@ -37,6 +37,8 @@
 #include "fig_settings.h"
 #include "fig_imu.h"
 #include "fig_http.h"
+#include "fig_files.h"
+#include "fig_radio.h"
 #include "fig_place.h"
 #include "fig_link.h"
 #include "fig_link_status.h"
