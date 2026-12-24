@@ -41,7 +41,7 @@ typedef struct fig_menu {
     /// Its settings as a submenu: the last row, set apart ("Settings", FIG_ICON_SETTINGS), opens it within the blind. The top
     /// bar never pushes a page: in a blind use this, not .settings (a pushed screen, an error there).
     const struct fig_menu *settings_menu;
-    /// A tool blind: the blind holds one live tool instead of rows (Notes' Quick note: the recording). It is still a
+    /// A tool blind: the blind holds one live tool instead of rows. It is still a
     /// blind: it comes down out of its button, keeps its handle at its bottom and goes back up (a swipe up from anywhere
     /// in it, a tap below it, back, the top button). Its rows (count, item) are not used; one tool blind is not a
     /// one-row blind (figos check).
@@ -49,7 +49,7 @@ typedef struct fig_menu {
 } fig_menu_t;
 
 /// A tool blind's tool (fig_menu_t.tool). Every way the blind goes back up calls .closed once (after .opened): what
-/// closing means is the tool's (Notes saves the recording; its × sets "drop it" first, then fig_menu_close()).
+/// closing means is the tool's.
 typedef struct fig_blind_tool {
     float height;                                   // the blind's bottom edge, y px (its handle in the last 44 px)
     void (*opened)(void);                           // it committed to coming down (a tap; a pull past its threshold)

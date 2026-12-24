@@ -1,5 +1,5 @@
 # Wi-Fi on the device alone (design/os/wifi-setup.md): Settings › Wi-Fi with its state, the networks in reach and the saved
-# ones; one picked and its password typed on the screen's keyboard (capitals, digits and signs, shown and hidden, too short,
+# ones; one picked and its password typed on the screen's keyboard (capitals, digits and signs, too short,
 # refused, right); an open one; a network's page (Join now, Disconnect, Forget); the backoff's states.
 set ssid Home-5G
 set pass password123

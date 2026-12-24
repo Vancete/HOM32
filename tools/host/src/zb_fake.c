@@ -1,6 +1,6 @@
 // The Zigbee stack in the simulator (hub/zb_port.h): a coordinator with no radio, and made-up devices that answer it with the
 // frames real ones send, byte for byte, so hub/zigbee.c is the board's. A scenario (and `bin/figos dev`) plays them:
-//   zb add KIND NAME                 a device in pairing mode: it joins as soon as the network is open
+//   zb add KIND [NAME]               a device in pairing mode: it joins as soon as the network is open
 //   zb say NAME WHAT VALUE           it reports: on level mireds pos target temp humidity motion alarm power battery
 //   zb mute NAME | zb unmute NAME    it stops answering (switched off at the wall, out of reach) | it's back, and says so
 //   zb leave NAME                    it leaves on its own (reset by its button)
@@ -9,6 +9,7 @@
 //   expect device NAME WHAT VALUE    the run fails unless the device is so: what it was told arrived as it should
 //   zb quick on|off                  no time between question and answer (a whole home paired in a moment)
 //   zb fail                          the stack's next start fails
+//   zb fuzz N [SEED]                 N pieces of news made of chance: frames that lie about their length, types, clusters
 //   zb restart                       the hub's side starts again, as after a power cut: from what it kept on flash
 // Kinds: bulb white color plug strip blinds trv climate door motion aqara leak smoke odd
 #include <math.h>
@@ -82,8 +83,41 @@ static void join(dev_t_ *d, double in)
     later(in, &(zb_event_t){ .type = ZBE_HERE, .ieee = d->ieee, .nwk = d->nwk });
     later(in + 0.2, &(zb_event_t){ .type = ZBE_JOINED, .ieee = d->ieee, .nwk = d->nwk });
 }
+// `zb fuzz N`: N pieces of news made of chance, half of them near enough to real ones to be read a long way in
+static int fuzzLeft;
+static uint32_t rndx = 0x9E3779B9u;
+static uint32_t rnd(void) { uint32_t x = rndx; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return rndx = x; }
+static void fuzz(zb_event_t *e)
+{
+    static const uint16_t CL[] = { 0, 1, 6, 8, 0x0A, 0x19, 0x20, 0x101, 0x102, 0x201, 0x300, 0x402, 0x405, 0x406, 0x500, 0x702, 0xB04, 0xFCC0, 0xEF00 };
+    static const uint8_t KIND[] = { ZBE_DATA, ZBE_DATA, ZBE_DATA, ZBE_DATA, ZBE_DATA, ZBE_DATA, ZBE_ENDPOINTS, ZBE_CLUSTERS, ZBE_BOUND, ZBE_SENT, ZBE_HERE, ZBE_JOINED, ZBE_LEFT };
+    static const uint8_t TYPE[] = { 0x10, 0x18, 0x19, 0x20, 0x21, 0x22, 0x29, 0x2A, 0x30, 0x31, 0x39, 0x41, 0x42, 0x43, 0x44, 0x48, 0x4C, 0x51, 0xF0, 0xFF };
+    static const uint8_t CMD[] = { 0x00, 0x01, 0x01, 0x04, 0x07, 0x0A, 0x0A, 0x0A, 0x0B };
+    const dev_t_ *d = nv ? &V[rnd() % (unsigned)nv] : NULL;
+    memset(e, 0, sizeof *e);
+    e->type = KIND[rnd() % sizeof KIND];
+    e->nwk = d && rnd() % 8 ? d->nwk : (uint16_t)rnd();
+    e->ieee = d && rnd() % 8 ? d->ieee : rnd() % 4 ? 0 : (uint64_t)rnd() << 32 | rnd();
+    if (!e->ieee && e->type != ZBE_DATA) e->ieee = 0xA4C1380000000000ull | rnd() % 100;
+    e->status = rnd() % 3 ? 0 : (uint8_t)rnd();
+    e->ep = rnd() % 4 ? 1 + rnd() % 3 : (uint8_t)rnd();
+    e->lqi = (uint8_t)rnd(); e->device = (uint16_t)rnd();
+    e->cluster = rnd() % 8 ? CL[rnd() % (sizeof CL / 2)] : (uint16_t)rnd();
+    e->len = rnd() % 3 ? (uint8_t)(rnd() % (ZB_DATA_MAX + 1)) : ZB_DATA_MAX;
+    for (int i = 0; i < e->len; i++) e->data[i] = (uint8_t)rnd();
+    if (e->type == ZBE_CLUSTERS) for (int i = 0; i + 1 < e->len; i += 2) { const uint16_t c = CL[rnd() % (sizeof CL / 2)]; e->data[i] = (uint8_t)c; e->data[i + 1] = c >> 8; }
+    if (e->type != ZBE_DATA || e->len < 3 || !(rnd() % 4)) return;
+    uint8_t *p = e->data, *const end = p + e->len;
+    *p++ = (rnd() % 3 ? 0x08 : 0x09) | (rnd() & 0x10); p++; *p = CMD[rnd() % sizeof CMD];          // a header that is one
+    for (const uint8_t cmd = *p++; end - p > 6 && (cmd == 1 || cmd == 0x0A); p += rnd() % 5) {     // … and values, some whole
+        *p++ = (uint8_t)(rnd() % 40); *p++ = rnd() % 4 ? 0 : 0x05;
+        if (cmd == 1) *p++ = rnd() % 5 ? 0 : 0x86;
+        *p++ = TYPE[rnd() % sizeof TYPE];
+    }
+}
 bool zbp_next(zb_event_t *e)
 {
+    if (started && fuzzLeft > 0 && (fuzzLeft-- % 50)) { fuzz(e); return true; }         // (one in fifty is the queue's own)
     const double t = host_now();
     if (openTill > 0 && t >= openTill) { openTill = 0; later(0, &(zb_event_t){ .type = ZBE_PERMIT }); }
     if (openTill > 0 && t >= joinNext)
@@ -255,13 +289,14 @@ bool host_zb(const char *args, char *why, size_t whyn)
     const int n = sscanf(args, "%15s %23s %23s %f", w, a, b, &v);
     if (!strcmp(w, "quick")) { quick = !strcmp(a, "on"); return true; }
     if (!strcmp(w, "fail")) { failNext = true; return true; }
+    if (!strcmp(w, "fuzz")) { fuzzLeft = atoi(a); if (n > 2) rndx ^= (uint32_t)atoi(b) * 0x01000193u; return fuzzLeft > 0; }
     if (!strcmp(w, "restart")) { extern void zb__restart(void); nq = 0; openTill = 0; started = fig__radio_taken = false; zb__restart(); return true; }
     if (!strcmp(w, "add")) {
         for (int k = 0; k < NKINDS; k++) {
-            if (strcmp(KINDS[k].kind, a) || n < 3 || nv == 64) continue;
+            if (strcmp(KINDS[k].kind, a) || nv == 64) continue;
             dev_t_ *d = &V[nv];
             memset(d, 0, sizeof *d);
-            snprintf(d->name, sizeof d->name, "%s", b);
+            snprintf(d->name, sizeof d->name, "%s", n < 3 ? a : b);         // (no name: its kind's)
             d->k = &KINDS[k]; d->ieee = 0x00158D0001000000ull + 0x10203u * (unsigned)(nv + 1); d->wants = true;
             for (int i = 0; i < NA; i++) d->v[i] = KINDS[k].a[i].v;
             nv++;

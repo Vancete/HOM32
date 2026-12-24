@@ -1,0 +1,53 @@
+# Whatever a radio within reach may send: thousands of frames, answers and arrivals made of chance (`zb fuzz`) while the hub
+# pairs, on its list and on a device's page, then a power cut. Nothing may crash, log an error or draw past its box; `make
+# asan` looks at every byte it reads. Then the hub still does its work.
+seed 7
+set tour.done 1
+radio net 25 zigbee 416b -78
+zb quick on
+zb add white desk
+zb add trv radiator
+zb add door front
+zb add strip wall
+open home
+wait 1
+touch Add device
+wait 14
+expect screen add device
+zb fuzz 3000
+wait 6
+swipe back
+wait 1
+expect screen home
+zb fuzz 3000
+wait 6
+hold 233 330 0.8
+wait 1
+zb fuzz 3000
+wait 6
+swipe back
+wait 1
+swipe back
+wait 1
+home
+open home
+wait 1
+expect screen home
+# what it kept is read again as it was
+shot full-of-chance
+zb restart
+wait 6
+zb fuzz 1000
+wait 3
+expect screen home
+swipe up
+wait 1
+swipe up
+wait 1
+# the places taken by what never answered are given up for a real one
+zb add bulb last
+touch Add device
+wait 6
+expect text Looking for more
+find Light
+shot real-one

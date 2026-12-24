@@ -113,7 +113,7 @@ static fig_color_t calm(uint32_t h)
 }
 static fig_theme_t fallback;
 
-// A warm seed's neutral scheme (red, orange, yellow: Timer's and Sample UI's) has its surfaces,
+// A warm seed's neutral scheme (red, orange, yellow) has its surfaces,
 // outlines and text at chroma 4 of the seed's hue, and its primary container at chroma 12: on black, at those dark
 // tones, that reads as brown and muddy warm grey (an app's Settings in an orange seed's colours: a warm
 // grey, and the checked row going red as it shrank and faded at the top of the list). Those roles are grey

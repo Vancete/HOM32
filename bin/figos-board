@@ -33,8 +33,7 @@ builds for that board, each in its own folder (build, build-crowpanel, build-wav
   figos-board coredump [--raw F]   the last crash's core dump, fetched over the console and decoded with the ELF that
                                    was flashed (kept in FIGOS_BOARD_DIR/elf/ by flash and migrate)
   figos-board migrate [PROJECT]    the one-time move to partition layout 2 (design/os/foundation.md): builds, backs up
-                                   NVS (settings, Wi-Fi, Link identity and grants), otadata and figstore (notes waiting
-                                   for the Mac) to FIGOS_BOARD_DIR/backups/, flashes the new table and firmware, erases
+                                   NVS (settings, Wi-Fi), otadata and figstore to FIGOS_BOARD_DIR/backups/, flashes the new table and firmware, erases
                                    the new partitions, puts NVS and figstore back where layout 2 has them, verifies
                                    them byte for byte and restarts the board. --dry-run: the plan only.
   figos-board restore DIR          writes a backup's NVS and figstore back (where the board's table has them)

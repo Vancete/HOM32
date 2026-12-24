@@ -1,7 +1,6 @@
 // The OS's test fixture for the circular controls (fig_circular.h): each control on a screen of the host only, opened
-// with the console word `circular NAME` (scenarios/p8-circular.scn). No app is registered, so the device list's goldens don't
-// move. The apps that use them (Timer's Alarm page and Custom, Level, Sample UI) are the controls in
-// real use; these are their goldens as OS components.
+// with the console word `circular NAME` (scenarios/p8-circular.scn). These are their
+// goldens as components; Settings › Date & time and a thermostat's page use two of them for real.
 #include <stdio.h>
 #include <string.h>
 #include "figos.h"

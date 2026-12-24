@@ -466,7 +466,7 @@ void fig__leds_step(float dt)
             bool owned = appOn && appOwner && fg == appOwner;
             if (owned) {                                       // an app that sets its lights owns them: nothing of the
                 for (int i = 0; i < N; i++) {                  //  OS's under or over them but its flashes and alarms
-                    if (!appShapes) { o[i] = appC[i]; continue; }   //  (the knob's dot ran over Orbit's paddle, 2026-11-09)
+                    if (!appShapes) { o[i] = appC[i]; continue; }   //  (the knob's dot would run over it)
                     o[i] = (rgbf){ enc(appLight[i].r), enc(appLight[i].g), enc(appLight[i].b) };   // its picture, encoded once
                 }
                 memset(lamp, 0, sizeof lamp);

@@ -76,8 +76,7 @@ static bool battery_get(fig_comp_type_t type, fig_comp_data_t *d)
 {
     bool usb = false, charging = false;
     int b = board_battery(&usb, &charging);
-    if (!(board_caps() & BOARD_CAP_BATTERY)) { d->type = FIG_COMP_EMPTY; return true; }   // no battery: the slot goes
-    if (b < 0) return false;
+    if (b < 0 || !(board_caps() & BOARD_CAP_BATTERY)) { d->type = FIG_COMP_EMPTY; return true; }   // no battery: the slot goes
     if (b > 100) b = 100;
     snprintf(d->text, sizeof d->text, "%d%%", b);
     d->icon = charging ? FIG_ICON_BOLT : FIG_ICON_BATTERY;

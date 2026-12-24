@@ -107,8 +107,10 @@ static void save(const device_t *d)
     const fig_err_t e = fig_store_put(&HUB_APP, k, &d->k, sizeof d->k);
     if (e) ESP_LOGW(TAG, "a device not saved: %s", fig_err_str(e));
 }
+static void drop(device_t *d);
 static device_t *add(uint64_t ieee, uint16_t nwk)
 {
+    for (int i = 0; i < nd && nd == DEVS; i++) if (D[i]->failed && !D[i]->k.n) drop(D[i]);     // (one that came and never answered gives its place up)
     if (nd == DEVS) return NULL;
     device_t *d = heap_caps_calloc(1, sizeof *d, MALLOC_CAP_SPIRAM);
     if (!d) return NULL;

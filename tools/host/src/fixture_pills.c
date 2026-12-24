@@ -1,7 +1,6 @@
 // The OS's test fixture for the pill family (fig_pill.h): every size, the two axes, the rim slider and the split card,
-// on screens of the host only, opened with the console word `pills NAME` (scenarios/p6-pills.scn). No app is registered, so
-// the device list's goldens don't move. The Volume and Brightness pages, the Settings row, Timer and Controller are the
-// component in real use; these are the rest of its range.
+// on screens of the host only, opened with the console word `pills NAME` (scenarios/p6-pills.scn). The Volume and
+// Brightness pages, the Settings row and a light's page are the component in real use; these are the rest of its range.
 #include <stdio.h>
 #include <string.h>
 #include "figos.h"

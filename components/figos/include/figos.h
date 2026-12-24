@@ -69,9 +69,9 @@ typedef struct fig_app {
     /// The top button pressed while one of its screens is on top (and that screen's top_press didn't take it): true
     /// when it takes it; not taken, the OS goes to the watch face.
     bool (*on_top_press)(void);
-    /// The screen locked (the bottom button's second press): stop what shouldn't go on unseen (Notes stops a recording).
+    /// The screen locked (the bottom button's second press): stop what shouldn't go on unseen.
     void (*on_lock)(void);
-    /// The device list's state on its icon: a count badge (0: none; e.g. unread items) and a progress ring
+    /// Its state on its icon, where the OS draws one: a count badge (0: none; e.g. unread items) and a progress ring
     /// (0…1 of something running; < 0: none). NULL: none.
     int (*badge)(void);
     float (*progress)(void);

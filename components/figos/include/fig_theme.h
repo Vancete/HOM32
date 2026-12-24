@@ -15,7 +15,7 @@
 #define FIG_SPACE_L    24.0f      // 12 dp
 #define FIG_SPACE_XL   32.0f      // 16 dp
 #define FIG_SPACE_XXL  48.0f      // 24 dp
-#define FIG_PAD_CHIP    FIG_SPACE_XS   // small containers (a badge, a 2048 tile, a chip): label to edge
+#define FIG_PAD_CHIP    FIG_SPACE_XS   // small containers (a badge, a chip): label to edge
 #define FIG_PAD_BUTTON  FIG_SPACE_M    // buttons and cards
 #define FIG_PAD_SCREEN  FIG_SPACE_L    // content to the screen's safe edge
 
@@ -23,12 +23,12 @@
 // A shape's radius comes from these, never from literals.
 #define FIG_RADIUS_FULL(h) ((h) * 0.5f) // a stadium or a circle: half the shape's height (a 64 px CompactButton: 32)
 #define FIG_RADIUS_S   16.0f          // Small (8 dp): a pressed quick-settings tile
-#define FIG_RADIUS_M   36.0f          // Medium (18 dp): a card, a dialog's square button, a Link card
+#define FIG_RADIUS_M   36.0f          // Medium (18 dp): a card, a dialog's square button
 #define FIG_RADIUS_L   52.0f          // Large (26 dp): a button row (a list item's r0), a slider
 
 // Stroke widths (px) for arcs, rings and lines (fig_gfx_arc, fig_gfx_line). Multiply by f->k when drawing through f.
 #define FIG_STROKE_HAIRLINE   2.0f    // a divider, a guide shown while dragging (fig_divider draws one)
-#define FIG_STROKE_MARK       4.0f    // ticks, the small progress ring round a launcher icon or a complication
+#define FIG_STROKE_MARK       4.0f    // ticks, the small progress ring round an icon or a complication
 #define FIG_STROKE_TRACK      8.0f    // a thin ring at the rim (a complication's range, a countdown round the glass)
 #define FIG_STROKE_INDICATOR 12.0f    // the scroll and level indicators (6 dp)
 #define FIG_STROKE_RING      16.0f    // a progress ring (Wear's small CircularProgressIndicator, 8 dp)
@@ -42,7 +42,7 @@
 
 // State layers: the content colour drawn over a container at this alpha (Material's state layers).
 #define FIG_STATE_PRESSED  0.10f      // a finger down: fig_rrect(…, th->onSurface, a * FIG_STATE_PRESSED) over the container
-#define FIG_STATE_DISABLED 0.38f      // content that can't be used now (the text view's Undo with nothing to undo)
+#define FIG_STATE_DISABLED 0.38f      // content that can't be used now 
 
 /// The smallest touch target (px across, 48 dp): a control's hit area is at least this wide and tall.
 #define FIG_TARGET_MIN 96.0f
@@ -73,8 +73,8 @@ typedef struct {
 } fig_theme_t;
 
 /// A seed with this bit set (`.seed = 0xFA674F | FIG_SEED_VIVID`) gets the seed's vivid scheme: Material's TonalSpot (dark,
-/// watch) instead of the round shell's neutral one, so its containers carry the seed's hue. No
-/// app in apps/ uses it, because its containers read brown. The same shipped seeds; the OS's chrome over its screens (the
+/// watch) instead of the round shell's neutral one, so its containers carry the seed's hue.
+/// The hub doesn't use it: its containers read brown. The same shipped seeds; the OS's chrome over its screens (the
 /// EdgeButton, the top bar, its blind, dialogs) takes it too.
 #define FIG_SEED_VIVID 0x1000000u
 

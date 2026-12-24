@@ -17,8 +17,9 @@ static hub_rows_t *Pr, *Nt, *Rd;
 static uint32_t ver;
 static int shownLeft = -1, readyWas;
 static int left(void) { const zb_net_t *n = zb_net(); return n->open_until > 0 ? (int)ceilf((float)(n->open_until - fig_now())) : 0; }
+_Static_assert(FIG_THINGS_MAX == 40, "the words below say how many");
 static bool opening(void) { const zb_state_t s = zb_net()->state; return s == ZB_LISTENING || s == ZB_STARTING; }
-static const char *failed(void) { return zb_net()->error == FIG_ERR_NO_MEM ? "Not enough memory. Restart figOS and try again." : "The radio didn\xE2\x80\x99t start. Try again."; }
+static const char *failed(void) { return zb_net()->error == FIG_ERR_NO_MEM ? "Not enough memory. Restart the hub." : "The radio didn\xE2\x80\x99t start."; }
 
 static void pair_build(bool keep)
 {
@@ -31,6 +32,7 @@ static void pair_build(bool keep)
     if (n->state == ZB_NONE) hub_row(Pr, HUB_CARD, -1, -1, "No radio", "This board has no Zigbee radio.");
     else if (n->state == ZB_FAILED) { const int c = hub_row(Pr, HUB_CARD, -1, -1, "Something went wrong", failed()); Pr->r[c].b.sub_role = 2; }
     else if (opening()) hub_row(Pr, HUB_CARD, -1, -1, "Making the network", n->state == ZB_LISTENING ? "Looking for the quietest channel." : "Starting it. This happens once.");
+    else if (fig_things_count() >= FIG_THINGS_MAX) hub_row(Pr, HUB_CARD, -1, -1, "The hub is full", "It has 40 devices. Remove one first.");
     else if (s > 0) {
         snprintf(b, sizeof b, k ? "%d:%02d left" : "%d:%02d left. Put the device in pairing mode, close to the hub.", s / 60, s % 60);
         hub_row(Pr, HUB_CARD, -1, -1, k ? "Looking for more" : "Looking for devices", b);
@@ -46,7 +48,7 @@ static void pair_build(bool keep)
         if (d.failed) Pr->r[r].b.sub_role = 2;
         if (d.ready) Pr->r[r].b.kind = FIG_BTN_TONAL;
     }
-    if (n->state != ZB_NONE) fig_list_footer(&Pr->L, -1, s > 0 || opening() ? "Stop" : "Look again", s > 0 || opening());
+    if (n->state != ZB_NONE) fig_list_footer(&Pr->L, -1, s > 0 || opening() ? "Stop" : n->state == ZB_FAILED ? "Try again" : "Look again", s > 0 || opening());
     hub_rows_end(Pr, keep);
 }
 static int ready_count(void) { int n = 0; zb_new_t d; for (int i = 0; zb_new_at(i, &d); i++) n += d.ready; return n; }

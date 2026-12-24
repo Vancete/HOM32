@@ -48,6 +48,19 @@ hub_rows_t *hub_rows_new(int max)
     if (R) R->max = max;
     return R;
 }
+bool hub_rows_grow(hub_rows_t **R, int max)
+{
+    hub_rows_t *const was = *R, *N = was && was->max >= (max < FIG_LIST_MAX ? max : FIG_LIST_MAX) ? was : hub_rows_new(max);
+    if (!N) return was;                                    // (no memory for a longer one: the one there is, as full as it gets)
+    if (N == was) return true;
+    if (was) {
+        N->L = was->L; N->n = was->n;
+        N->L.sl.ctx = &N->L; N->L.ctx = N;                 // (the list points into itself: not at the one freed now)
+        heap_caps_free(was);
+    }
+    *R = N;
+    return true;
+}
 void hub_rows_begin(hub_rows_t *R, const char *head)
 {
     R->n = 0; R->footer = false;

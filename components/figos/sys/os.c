@@ -126,7 +126,7 @@ static void heartbeat(void *arg)
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(asleep ? 4000 : 1000));
         if (asleep) { still = 0; seen = loops; continue; }
-        // before the first frame the loop hasn't started: a boot step (the store's open, Link's keys) taking a few
+        // before the first frame the loop hasn't started: a boot step (the store's open) taking a few
         // seconds is slow, not stuck, so it is a warning and only from 5 s; once the loop runs, 2 s still is an error
         if (loops == seen) {
             ++still;
@@ -1069,7 +1069,7 @@ void fig_run(void)
         fig__store();                                // the apps' store opened now, before the apps run
         BOOT_RAM("the store");
         esp_task_wdt_reset();
-        // apps that need a part this board hasn't (fig_app_t.needs: Level and Tilt Maze need the motion sensor) are
+        // apps that need a part this board hasn't (fig_app_t.needs) are
         // left out here, before anything of theirs runs
         for (int i = 0; i < napps;) {
             if (!apps[i]->needs || fig_has(apps[i]->needs)) { i++; continue; }

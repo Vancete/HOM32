@@ -237,7 +237,7 @@ static volatile int injKnob;
 // The edges a detent, learnt from where the knob comes to rest: a detented encoder always rests at the same place in
 // its 4-edge cycle when a click is 4 edges, and at two places half a cycle apart, about as often each, when it's 2.
 // After 12 rests it knows, says so in the log and keeps it (setting "knob.cpd"), so another batch of the part needs no
-// setting. A finger can hold a 4-edge knob between two clicks (a slow turn in Orbit): one such rest in four once made
+// setting. A finger can hold a 4-edge knob between two clicks (a slow turn): one such rest in four once made
 // it decide 2 and every click two steps (2026-11-08), so 2 needs the two places a third of the rests each at least.
 static void knob_learn(int c)
 {

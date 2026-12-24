@@ -59,12 +59,7 @@ static void build(bool keep)
     const char *r[ROOMS];
     const int nr = rooms(r), most = fig_things_count() + ROOMS + 5;
     if (room[0]) { bool there = false; for (int i = 0; i < nr; i++) there |= !strcmp(r[i], room); if (!there) room[0] = 0; }      // (its last device moved out)
-    if (!M || (M->max < most && M->max < FIG_LIST_MAX)) {      // (as big as the home; a longer one is made anew, scrolled as it was)
-        hub_rows_t *N = hub_rows_new(most);
-        if (N && M) { N->L = M->L; N->n = M->n; }
-        if (N) { heap_caps_free(M); M = N; }
-    }
-    if (!M) return;
+    if (!hub_rows_grow(&M, most)) return;                    // (as big as the home)
     listVer = fig_things_version();
     const int things = fig_things_count(), on = lights_on(false);
     char words[40], b[32];

@@ -2,7 +2,7 @@
 // transactions that survive a power cut at any moment, on the `storage` partition. The app API over it is
 // sys/fig_store.h (fig_store_*); this is the engine, on any flash (part_t), so the tests can cut the power anywhere.
 //
-//   - A log of CRC'd records on a ring of 4 KB sectors, as figOS Link's store (lk_store.h): nothing is rewritten in
+//   - A log of CRC'd records on a ring of 4 KB sectors, of variable length: nothing is rewritten in
 //     place; garbage is collected oldest sector first, by copying what's live to the head and erasing the sector, with
 //     an ERASE record written first so a half-erased sector is erased again at the next open, never read.
 //   - A transaction's records carry its number and become real only with its COMMIT record, written last: after a cut

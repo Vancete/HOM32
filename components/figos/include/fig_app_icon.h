@@ -14,7 +14,7 @@
 // disc's antialiased edge stays the OS's.
 // The RGBA form (1.6): premultiplied RGBA bitmaps (size[], n > 0), still drawn for icons made by the 1.6 tool.
 //
-//   tools/gen-app-icons.py NAME [--svg design/round-shell/icons/NAME.svg] [--out apps/NAME/NAME_icon.c]
+//   tools/gen-app-icons.py NAME [--svg design/round-shell/icons/NAME.svg] [--out FOLDER/NAME_icon.c]
 //   → const fig_app_icon_t NAME_ICON;      in the app: .icon_image = &NAME_ICON  (keep .icon as the fallback glyph)
 #pragma once
 #include <stdbool.h>

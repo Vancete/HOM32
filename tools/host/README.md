@@ -1,22 +1,23 @@
-# Host harness: the firmware on the Mac (or a Windows PC)
+# Host harness: the firmware on a computer (macOS or Windows)
 
-`tools/host` builds the firmware (the OS in `components/figos`, the apps, and a project's `main/`) with clang on
-macOS, against stand-ins for the ESP-IDF APIs they call, and writes PNGs of the panel. Nothing is flashed and nothing
-in the firmware is changed: the harness compiles the sources from wherever `ROOT` points.
+`tools/host` builds the firmware (figOS in `components/figos` with the hub in it, and `main/`) with clang, against stand-ins
+for the ESP-IDF APIs it calls, and writes PNGs of the panel. Nothing is flashed and nothing in the firmware is changed.
+`bin/figos` runs all of this for you; the commands below are what it runs.
 
 ```bash
 cd tools/host
-make                 # build/figos-host
-make test            # goldens, the damage check, damage-limited vs full renders, the OS's motion (os-motion.txt)
-make update-goldens  # after an intended visual change
-make os-baseline     # after an intended change to the OS's motion: os-motion.txt written again (look at it first)
-make ROOT=/path/to/project test       # another ESP-IDF project that uses figOS (its main/ and apps/)
+make BOARD=waveshare-c6-amoled-2.16 B=build-c6        # the hub's board: build-c6/figos-host
+make BOARD=waveshare-c6-amoled-2.16 test              # its scenarios, the hub's among them, with the checks
+make test                                             # the 466 px build: the goldens, the unit tests, the fuzzer, every check
+make SIZE=240 test                                    # the CrowPanel's
+make update-goldens                                   # after an intended visual change
+make os-baseline                                      # after an intended change to the OS's motion (look at it first)
+make BOARD=waveshare-c6-amoled-2.16 asan              # every scenario under AddressSanitizer (about 40 s)
 ```
 
-What's compiled: the OS's drawing (`core/gfx.c shapes.c text.c text_fonts.c theme.c`), its toolkit (`ui/`) and system
-UI (`sys/`, with `os.c`'s frame loop calling the harness's `gfx_begin`/`gfx_end` wrappers), every app in `APP_DIRS`
-(by default `ROOT/apps/*` and figOS's `apps/*`), and `ROOT/main/main.c` (its `app_main` runs as the "main" task).
-`src/board_host.c` plays the board, audio, network, settings (in memory, ssid "Home-5G") and the console (apps'
+What's compiled: the OS's drawing (`core/gfx.c shapes.c text.c text_fonts.c theme.c`), its toolkit (`ui/`) and system UI (`sys/`, with `os.c`'s frame loop calling the harness's `gfx_begin`/`gfx_end` wrappers), the hub (`hub/`, but for
+`zb_port.c`: `src/zb_fake.c` is in its place), and `main/main.c` (its `app_main` runs as the "main" task).
+`src/board_host.c` plays the board, audio, network, settings (in memory, ssid "Home-5G") and the console (its
 commands are callable). The firmware's wall clock is fixed (`-Dtime=host_time`: 2026-10-17 15:37 UTC plus the fake
 clock), so TimeText and the face read 3:37 every run. The run starts on the watch face.
 
@@ -24,40 +25,24 @@ clock), so TimeText and the face read 3:37 every run. The run starts on the watc
 
 | Piece | On the host |
 | --- | --- |
-| the OS (`core/` drawing, `ui/`, `sys/`), the apps, `main.c` | compiled unchanged |
+| the OS (`core/` drawing, `ui/`, `sys/`), the hub (`hub/`), `main.c` | compiled unchanged |
+| Zigbee (`hub/zb_port.h`) | `src/zb_fake.c`: made-up devices that join, answer and report with the bytes real ones send |
 | `sys/os.c` | compiled unchanged, with `-Dgfx_begin=host_gfx_begin -Dgfx_end=host_gfx_end` so the harness can check each frame around the real calls |
 | FreeRTOS tasks, semaphores, queues (`src/rtos.c`) | Each task is a pthread, but only one runs at a time. A task gives up the CPU only when it blocks, delays, ends, or makes a higher-priority task ready (FreeRTOS preemption). gfx's sender (priority 6) sends each frame inside `gfx_end`. Every run is identical frame for frame. |
 | Task stacks | Each task gets the stack size it asked for on the board times `FIGOS_HOST_STACK_SCALE` (default 2), rounded up to whole pages (16 KB at least), with an unmapped guard page under it. Running into the guard stops the run: `host: stack overflow in task "NAME"` (exit 7). The stack is filled with a pattern; `--check` fails a run in which a task used more than its size × the scale, and `-v` prints every task's use. `uxTaskGetStackHighWaterMark` is measured. The main task (the frame loop) asks for 16 KB, the board's `CONFIG_ESP_MAIN_TASK_STACK_SIZE`. macOS and Linux only: on Windows (winpthreads takes a stack size, not a stack the harness made) a task gets its size × the scale (64 KB at least) with no guard page and no pattern, so an overflow isn't caught or named, nothing is measured, `--check` says "task stacks not checked on Windows", and `make test` skips `mistakes/stack-overflow.scn`. |
 | The task watchdog (`esp_task_wdt_*`) | A watched task (the frame loop) not fed for 3 s of the fake clock (it blocked) or for 5 s of the Mac's time while it runs (an endless loop) stops the run with where the frame loop was: `host: watchdog: task "main" not fed for …; the frame loop was in: apps, app ID, screen NAME` (exit 6). On the board both are a task-watchdog reset. |
 | The console (`console CMD ARGS`) | Runs on a task of its own named "console" (6 KB, priority 3), as on the board; the scenario waits until the command returns. |
-| Screens changed from the wrong task | `fig_nav_push`, `_back`, `_home`, `_launcher`, `_jump`, `_open_from` and the dialogs (`fig_alert_open`, `_close`, `_put_away`, `fig_confirm_show`, `_close`, `fig_dialogs_close_now`) called from any task other than the frame loop stop the run: `host: fig_nav_push() called from task "console"` (exit 5). On the board the same call logs an error and is done at the start of the next frame, on the frame loop (`sys/nav.c`). The scenario driver may call them: it runs only between frames. |
+| Screens changed from the wrong task | `fig_nav_push`, `_back`, `_home`, `_hub`, `_jump`, `_open_from` and the dialogs (`fig_alert_open`, `_close`, `_put_away`, `fig_confirm_show`, `_close`, `fig_dialogs_close_now`) called from any task other than the frame loop stop the run: `host: fig_nav_push() called from task "console"` (exit 5). On the board the same call logs an error and is done at the start of the next frame, on the frame loop (`sys/nav.c`). The scenario driver may call them: it runs only between frames. |
 | `esp_timer_get_time` | A fake clock. It moves only when every task waits, and jumps to the earliest wake-up. Drawing takes no time, so the frame loop runs at exactly 33 ms per frame. |
 | `esp_random` | xorshift, seeded with `--seed` (default 1) or `seed N` in a scenario |
-| `heap_caps_*` | `malloc`, counted per pool, and finite from the first frame: what was live then plus the board's free memory at the end of boot with the apps registered and Wi-Fi up (the profile's `internal_free_kb` 30, `psram_free_kb` 4,270, `dma_largest_kb` 28). Past it an allocation returns NULL, as on the board, and the budget "no failed allocations" fails naming the first (its size, pool, task). `heap_caps_get_free_size`, `_minimum_free_size` and `_largest_free_block` say what's left (the OS's 5 s line and its 30 KB floor warning read them). A task's stack comes out of internal RAM (or PSRAM `…WithCaps`). App code's plain `malloc`/`calloc`/`realloc`/`free` are counted too (`src/probe.h`): 32 bytes or less internal RAM, more PSRAM, as `CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL` places them. `alloc fail internal\|psram\|any N` in a scenario makes the next N allocations from that pool fail |
+| `heap_caps_*` | `malloc`, counted per pool, and finite from the first frame: what was live then plus the board's free memory at the end of boot with the hub registered and Wi-Fi up (the profile's `internal_free_kb`: 157 for the C6, which has one pool; 30 for the 1.75C, `psram_free_kb` 4,270, `dma_largest_kb` 28). Past it an allocation returns NULL, as on the board, and the budget "no failed allocations" fails naming the first (its size, pool, task). `heap_caps_get_free_size`, `_minimum_free_size` and `_largest_free_block` say what's left (the OS's 5 s line and its 30 KB floor warning read them). A task's stack comes out of internal RAM (or PSRAM `…WithCaps`). App code's plain `malloc`/`calloc`/`realloc`/`free` are counted too (`src/probe.h`): 32 bytes or less internal RAM, more PSRAM, as `CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL` places them. `alloc fail internal\|psram\|any N` in a scenario makes the next N allocations from that pool fail |
 | `esp_lcd_panel_draw_bitmap` | copies gfx's RGB565 bands, after the dither and byte swap, into `host_panel` (466 × 466). The panel PNG is this buffer. |
-| `board_*`, `audio_*`, `net_*`, `settings_*`, `console_*` (`src/board_host.c`) | touch, buttons and accelerometer come from the scenario; recording is a flag; nothing plays |
-| `EMBED_FILES` | `embed.sh` turns every font the OS embeds (and the files apps add, below) into `build/embed.c` with the same `_binary_…_start` symbols |
-
-## Apps with their own host part (`host.mk`, `src/host_ext.h`)
-
-An app compiled as it is needs nothing: every `.c` in its folder is built. An app that needs more (its own network
-client played by the scenario, its own scenario words, a contact sheet, embedded files) has a `host.mk` in its folder.
-The Makefile includes it with `APP` (the app's folder) and `APP_B` (its build folder) set; it adds to:
-
-- `APP_OBJS`: its objects, with their rules (compile with `$(CFLAGS) $(FW_FLAGS) $(APP_PROBE)`);
-- `EXT_OBJS`: its extension, a C file that registers a `host_ext_t` (`HOST_EXT(...)`, `src/host_ext.h`): scenario
-  words the harness doesn't know, a tag on each frame's hash, a report after a run, the simulator's scroll wheel, and
-  `figos-host sheet`;
-- `EMBED`: files to embed;
-- `NET_OBJS` when `NET` is `real`: its real network client (the simulator's network build).
-
-Copy `APP` and `APP_B` into names of your own at the top (`MYAPP := $(APP)`): recipes run after every app's `host.mk`
-has been read. A product built on figOS as a submodule keeps it beside its app, for example `firmware/apps/PRODUCT/host.mk`
-with its extension in `firmware/apps/PRODUCT/host/PRODUCT_host.c`.
+| `board_*`, `audio_*`, `net_*`, `settings_*`, `console_*` (`src/board_host.c`) | touch, buttons and accelerometer come from the scenario; nothing plays |
+| `EMBED_FILES` | `embed.sh` turns every font the OS embeds into `build/embed.c` with the same `_binary_…_start` symbols |
 
 ## Scenarios
 
-`scenarios/*.scn`: one command per line, `#` for comments. Coordinates are panel pixels (0–465). Times are seconds of
+`scenarios/*.scn`, `scenarios-480/*.scn` (the C6's), `scenarios-240/*.scn` (the CrowPanel's): one command per line, `#` for comments. Coordinates are the 466 reference space's on every board. Times are seconds of
 the fake clock.
 
 | Command | What it does |
@@ -65,16 +50,21 @@ the fake clock.
 | `wait S` | let the frame loop run for S seconds |
 | `frames N` | wait until N more frames have been drawn |
 | `shot NAME` | write `NAME.png` (the panel, after dither) and `NAME.rgb.png` (the RGB888 frame handed to `gfx_end`) |
-| `open ID`, `home` | jump into an app's first screen (from the face) / back to the face |
+| `open home`, `home` | jump into the devices (from the face) / back to the face |
+| `push NAME` | a system screen on top: `settings`, `battery` … |
+| `touch WORDS`, `find WORDS` | scroll the list on screen until a target with those words shows and tap it / only scroll |
+| `type TEXT` | type on the keyboard on screen, key by key |
+| `zb …`, `expect device NAME WHAT V` | the made-up Zigbee devices (`src/zb_fake.c`; AGENTS.md, "Scenarios and commands") |
+| `radio net …`, `radio noise …` | what the 802.15.4 radio's scan finds |
+| `card FOLDER`, `card out` | the memory card: a folder of this computer |
 | `tap X Y [S]` | a finger down for S seconds (0.1 by default), then up |
 | `hold X Y [S]` | the same, 1 s by default |
 | `drag X0 Y0 X1 Y1 S` | a finger moving from one point to the other over S seconds, resting one frame at the end, then up |
 | `down X Y`, `move X Y`, `up` | a finger by hand |
 | `swipe up\|down\|left\|right\|back` | a finger across the middle (back: from the left edge) |
-| `press top\|bottom` | a short click |
+| `press top\|bottom\|side` | a short click |
 | `button top\|bottom down\|up\|press\|hold\|double` | the buttons by hand, or press 80 ms, hold 800 ms, two presses 120 ms apart |
 | `battery N` | `board_battery` |
-| `voice L` | `audio_level()` (0–1; −1 none) |
 | `finger on\|off` | a fingertip instead of a mouse point: the touch reports a contact's centroid, which can't come within 16 px of the glass's edge, with ±1.5 px of jitter; a drag lifts while still moving (its release velocity, no 50 ms rest); `swipe back` starts 22 px in, where a fingertip first reports at the edge. Touch is read once a frame: with `--pace` at the board's 59.4, 29.7 or 19.8 Hz, else 30 Hz |
 | `tilt G`, `accel AX AY AZ`, `shake` | the accelerometer, in g |
 | `invalidate` | `gfx_invalidate()` |
@@ -82,7 +72,7 @@ the fake clock.
 | `seed N`, `log TEXT` | reseed `esp_random`; print a line with the time and frame number |
 | `film NAME N [EVERY]` | the next N frames (every EVERYth) on one strip: `NAME.film.png` |
 | `record DIR`, `record stop` | every frame as `DIR/f00001.png` … |
-| `expect screen NAME`, `expect app ID` | the screen on top (its `.name`) / the app in front (`system` for the OS's own) must be that now |
+| `expect screen NAME`, `expect app ID` | the screen on top (its `.name`) / the app in front (`home`, or `system` for the OS's own) must be that now |
 | `expect text WORDS`, `expect no-text WORDS` | text containing WORDS is (is not) on the screen in the last frame drawn: any text the toolkit drew (`fig_text`, a layer, curved text such as TimeText or the top bar's labels) |
 | `expect dialog`, `expect no-dialog`, `expect still` | a dialog is up / none is / no screen transition is running |
 | `expect setting KEY VALUE` | a system setting (`bright`, `vol`, …) has that value now |
@@ -93,11 +83,9 @@ the fake clock.
 | `frame-ms N` | the frame loop waits N ms between frames instead of 33 (a loop as slow as the board's; `frame-ms 0`: back to 33) |
 
 A failed `expect` fails the run (exit 1): the line and what was there instead are printed (`FAIL tour.scn:155: expect
-screen notes settings: the screen is "notes"`), and `expect-fail-L155.png` shows the screen at that moment, titled
+screen device: the screen is "home"`), and `expect-fail-L155.png` shows the screen at that moment, titled
 with the reason (it goes on the contact sheet too). In the simulator (`figos dev expect …`) the reply is `err …`. Put one
 after each tap that should open something: a tap that misses then fails the run instead of shooting other screens.
-
-Any other word goes to the apps' extensions (`host_ext.h`): a product built on figOS documents its own words.
 
 Run one by hand:
 
@@ -115,17 +103,20 @@ whole buffer and resends the whole frame every frame. `-v` prints the firmware's
 
 1. Every scenario in `SCENARIOS` (default `scenarios/`) runs with `--check`. Each `shot` is compared with
    `GOLDEN/<scenario>__<shot>.png` (default `golden/`).
-2. When an extension makes a contact sheet (`figos-host sheet`), it is compared with `GOLDEN/sheet.png`.
-3. Damage tracking: every scenario runs twice, damage-limited and `--fresh`, and the panel's CRC must be the same
+2. Damage tracking: every scenario runs twice, damage-limited and `--fresh`, and the panel's CRC must be the same
    after every frame. A panel built only from the bands gfx sends must equal a full render, in both buffers. When a
    frame differs, the first one is written from both runs (`build/out/damage-<scenario>/`) with a diff.
 
-4. Mistakes the harness must catch (`mistakes/*.scn`): each plants one mistake through the fixture's `console mistake
+3. Mistakes the harness must catch (`mistakes/*.scn`): each plants one mistake through the fixture's `console mistake
    WHAT` and must fail with the exit code and the words its `# expect-exit N` and `# expect-text WORDS` lines give.
    `push` (a screen changed from the console's task: exit 5), `spin` (a frame callback that never returns: exit 6),
    `block` (one that blocks for 4 s: exit 6), `stack` (a task that runs past the 2 KB it asked for: exit 7; skipped on
    Windows, which doesn't check task stacks: `# needs stack-check`), and
    `alloc-fail.scn` (the next internal allocation fails: a task's stack finds no room, an error).
+
+**`make asan`** (`asan.sh`) runs the same scenarios in a build with AddressSanitizer, in `B-asan`: it stops at the first read of
+memory that was given back or past its end, and names the line. Such a read usually goes unseen in the other runs, or ends
+one in fifty. Run it after a change to who owns a buffer, and to what reads frames from the radio.
 
 Tolerance: a pixel differs when one channel is off by more than `TOL` (8). A picture fails when more than `MAX`
 (0.001, i.e. 0.1 %) of its pixels differ: `TOL=0 MAX=0 make test` for exact. Diffs are written to `build/out/diff/`:
@@ -134,10 +125,13 @@ the picture in dim grey, red where a pixel is over the tolerance, amber where it
 The goldens show the firmware as it was when they were made. After an intended change to how something looks, run
 `make test`, look at the diffs, then `make update-goldens`.
 
-figOS's own scenarios (`scenarios/`) run a fixture main, `src/os_test_main.c` (Stopwatch and Timer only, built in
-`build/os-test`), not `main/main.c`, so a reference app added to `main/` doesn't move the OS's goldens (`TEST_MAIN`
-picks it; it is empty for another project). A project with more apps keeps its own scenarios and goldens and passes
-`ROOT`, `SCENARIOS`, `GOLDEN` and `B`; its `make test` runs its own main.
+Scenarios run side by side, `JOBS` at once (half the processors by default; one at a time with `FIGOS_HOST_TIMING=strict` and
+`os-baseline`, whose timings need the computer to themselves), and print in order. `SKIP` names scenarios to leave out, `MORE`
+files to add, `RUN` words for every run (a `--profile`). The Makefile sets them for each board. Only the 466 px build has
+goldens; the other two run every other check.
+
+`make test` runs a fixture main, `src/os_test_main.c` (built in `B/os-test`): the hub, a stopwatch that plays an app of the
+OS's, and screens of the sliders and the circular controls. `bin/figos sim` and `check` run `main/main.c`.
 
 ## The semantics tree and the layout checks (`src/sem.c`, `src/host_sem.h`, `components/figos/ui/sem.h`)
 
@@ -165,11 +159,11 @@ meets in amber, titled with the problem.
 | `outside-box` | drawing more than 2 px past the box the OS gave the callback (a list row, a hero, a tile's main slot): a hero's level drawing spilling across the face editor |
 
 What a check finds that is a design call, not a mistake, goes in an allow list (`--allow FILE`): `tools/host/allow.txt`
-(figOS's own: test.sh and bin/figos pass it) and an app's `apps/NAME/allow.txt` (bin/figos). A line `check | screen |
+(test.sh and bin/figos pass it). A line `check | screen |
 label  # why`; `check@SIZE` matches only at that panel size. The screen and the label match as substrings, or `*`
 for any. The budgets are stricter: a `smooth`, `no stalls` or `idle` line must name the check and one screen exactly
 (the screen's `.name`), it excuses only that screen's frames, and the run prints how many frames each line excused. A
-budget line with `*` for the screen excuses nothing, and `figos check` fails an app whose allow.txt has one.
+budget line with `*` for the screen excuses nothing.
 
 ## Colour (`src/colour.c`)
 
@@ -211,12 +205,12 @@ An unmatched request gets status 0 and a warning. The run's report lists the req
 
 ## What doesn't port
 
-- The two cores: work an app splits across cores runs one part after another on the host, so races between cores are
+- The S3's two cores: work split across them runs one part after another on the host, so races between cores are
   not exercised. What the host does check is which task calls navigation and the dialogs (above).
 - Timing: drawing takes no time on the fake clock, so the fps and send numbers the OS logs mean nothing here. Measure
   performance on the board (the budgets below estimate it).
-- `core/board.c`, `audio.c`, `net.c`, `console.c`, `settings.c` are not compiled: their headers' functions are played by
-  `src/board_host.c`.
+- `core/board*.c`, `audio.c`, `net.c`, `console.c`, `settings.c` and `hub/zb_port.c` are not compiled: their headers' functions are played by
+  `src/board_host.c`, `net_host.c` and `zb_fake.c`.
 - The panel's gamma and the look of the AMOLED: the PNG holds the RGB565 values that are sent, nothing more. The glass
   view (`--glass`) is a transform for it, uncalibrated until measured (Colour, above).
 
@@ -234,12 +228,11 @@ uint16_t gfx_host_565(const uint8_t *rgb, int x, int y);
 #endif
 ```
 
-## The simulator, budgets and one-app builds (bin/figos uses these)
+## The simulator and the budgets (bin/figos uses these)
 
 ```bash
 build/figos-host run SCN --out DIR --budget --report r.json --contact sheet.png --record frames/ --profile P.json
 build/figos-host sim [BOOT.scn] --out DIR --profile P.json --settings nvs.txt [--sim-opt headless] [--sim-opt socket=PATH] [--sim-opt zoom=2]
-make B=build/app-NAME APP_DIR=../../apps/NAME APP_SYM=NAME_APP APP_ID=NAME build/app-NAME/figos-host
 ```
 
 - `sim`: the firmware in real time on the Mac's clock and time zone, in an SDL2 window (when `sdl2-config` is found
@@ -248,8 +241,7 @@ make B=build/app-NAME APP_DIR=../../apps/NAME APP_SYM=NAME_APP APP_ID=NAME build
   `{"ppi": N}`; else the profile's `sim_display_ppi`, 254 for a 14-inch MacBook Pro): `glass_mm` (44.5 for the 1.75C, 31.4
   for the CrowPanel) at that density, times `zoom`; without a ppi, one panel pixel is one screen pixel. A click on the
   bezel (outside the glass) isn't a touch. On a board with a knob (caps `"knob"`, the CrowPanel) the scroll wheel turns it
-  (a notch toward you a detent clockwise), as do `]` and `[`, and `\` or Enter presses it (held while held); otherwise
-  the wheel goes to the apps' extensions. On a board with LEDs (caps `"leds"`) the window has a margin round the glass: each LED glows
+  (a notch toward you a detent clockwise), as do `]` and `[`, and `\` or Enter presses it (held while held). On a board with LEDs (caps `"leds"`) the window has a margin round the glass: each LED glows
   just outside the glass at its own angle round the rim, as on the device (off: faint dots). `--sim-opt finger`: the mouse as a fingertip; `glass`: the glass view;
   `pace`: the board's cadence; a Unix socket takes one command a line (the
   scenario language plus `info`, `log N`, `budgets`, `quit`), each reply ending in a line `.`. Settings live in the
@@ -278,14 +270,14 @@ make B=build/app-NAME APP_DIR=../../apps/NAME APP_SYM=NAME_APP APP_ID=NAME build
   `idle_px_per_s` (360,000 at 466: a change goes out in two whole frames, one per buffer, so a time in seconds is about
   two frames a second; 96,000 at 240). The report lists each screen's rate (`"idle"`). `FIGOS_HOST_IDLE_LOG=1` prints
   each frame sent at rest. `--allow FILE` (up to 4): a line `check | screen | label  # why` accepts what a check finds
-  as a design call (printed as allowed, with the why); `bin/figos` passes `apps/NAME/allow.txt`. A budget line names
+  as a design call (printed as allowed, with the why); `bin/figos` passes `allow.txt`. A budget line names
   one screen (above) and prints `allowed smooth: screen S, N frames drawn, M of them slow (why)`.
   `FIGOS_HOST_TIMING=warn` prints smooth, stalls and OS motion as warnings instead of failures: draw_scale is a factor
   for the reference Mac (a 14-inch MacBook Pro), so on a machine of another speed (a slower or busy computer) those say little.
   figOS's `make test` sets `FIGOS_HOST_TIMING=warn` unless you set it; `FIGOS_HOST_TIMING=strict` fails on all of them.
 - **Whose frame it is.** Each frame is the OS's while a screen transition runs (push, pop, open, close, sheet, rise,
-  home), a dialog or the top bar's blind is up, a notification card shows, or a system screen (the face, the launcher,
-  quick settings) is on top; otherwise it is the app's. The app's smooth and no-stalls budgets count only the app's
+  home), a dialog or the top bar's blind is up, a notification card shows, or a system screen (the face, Settings,
+  quick settings) is on top; otherwise it is the app's: the hub's. The app's smooth and no-stalls budgets count only the app's
   frames, and its slowest motion is a run of its own frames. The OS's frames are printed as one more line, `OS motion`
   (`os` when they miss the rules, never `FAIL` in an app's run): how many by kind and how many slow, the slowest OS
   motion, the worst frame. The report has `"os_motion"`, and each of `"slow_frames"` has `"os"`, the kind or "".
@@ -307,15 +299,12 @@ make B=build/app-NAME APP_DIR=../../apps/NAME APP_SYM=NAME_APP APP_ID=NAME build
   frame over `stall_ms` (100). The harness's own work (the semantics tree, a glyph's rasterising) is taken out of the
   Mac's time.
 - `--pace`: the frame loop waits for each frame's modelled refresh edge (the fake clock moves as the board's would); a
-  recording then has one picture per refresh (`fps.txt`: 59.4) so a GIF plays at the board's cadence. `figos sim APP
-  SCN` makes its films, GIF and MP4 from a second, paced run; shots, goldens and budgets come from the unpaced one.
+  recording then has one picture per refresh (`fps.txt`: 59.4) so a GIF plays at the board's cadence. `figos sim SCN`
+  makes its films, GIF and MP4 from a second, paced run; shots, goldens and budgets come from the unpaced one.
   `--sim-opt pace`: the window at the board's cadence.
 - `--frames FILE`: each frame's `frame t mac_draw_us px moving screen`; `figos-host model FILE --profile P.json` runs
   the cost model and the budgets on such a file (another build's run): how draw_scale was fitted and checked.
-- One-app builds: `APP_DIR` alone, its sources compiled with `src/probe.h` forced in (counts what app code paints),
-  and a generated main registers `APP_SYM` alone.
-- `make NET=real`: esp_http_client over libcurl (`src/http_curl.c`, headers in `stubs-net/`), plus whatever the apps'
-  `host.mk` add for it. Requests run on their own pthreads while the task waits in `vTaskDelay`.
+- `make NET=real`: esp_http_client over libcurl (`src/http_curl.c`, headers in `stubs-net/`). Requests run on their own pthreads while the task waits in `vTaskDelay`.
 - `rtos.c`: `host_realtime` (the simulator's clock), live/peak heap per pool, the log ring. `board_host.c`: the
   settings file, `qspi_us_*` (gfx.c's frame log counters).
 
@@ -323,53 +312,62 @@ make B=build/app-NAME APP_DIR=../../apps/NAME APP_SYM=NAME_APP APP_ID=NAME build
 
 ```
 tools/host/
-  Makefile, test.sh, embed.sh, README.md
+  Makefile, test.sh, asan.sh, embed.sh, README.md
   allow.txt          figOS's own allow list (design calls the checks would otherwise fail)
   os-motion.txt      the OS's motion per scenario (make os-baseline writes it)
   src/host.c         the driver: run / sheet / compare, the scenario reader, the per-frame checks, the cost model
-  src/host_ext.h, .c apps' extensions: the interface and the registry
+  src/host_ext.h, .c words a project adds to the scenarios: the interface and the registry
   src/rtos.c         FreeRTOS, the clock, heap_caps, esp_random, logs
   src/board_host.c   the panel buffer, board/audio/net/settings/console stand-ins
   src/http_host.c    the HTTPS client played by the scenario
   src/net_host.c     the network service's stand-in
+  src/zb_fake.c      the made-up Zigbee devices, in zb_port.c's place
+  src/win_tz.c       the time zone on Windows, whose C library reads POSIX rules wrong
   src/sem.c          the semantics tree and the layout checks
   src/colour.c       the colour checks
   src/leds_view.c    the board's LEDs drawn round the glass
   src/png.c          PNG write/read (zlib)
   src/sim.c          the simulator: window (SDL2), control socket
-  src/probe.h, .c    counters for app code (forced into one-app builds)
+  src/probe.h, .c    counters of what the hub's own code paints (forced into its files)
   src/http_curl.c    esp_http_client over libcurl (NET=real)
   src/os_test_main.c the fixture main of figOS's own scenarios, with fixture_stopwatch.c, fixture_pills.c and
                      fixture_circular.c
-  src/sys_test.c, textview_test.c, wasm_test.c, link_test.c, fuzz.c   unit tests run by make test
+  src/sys_test.c, fuzz.c   unit tests run by make test
   stubs/, stubs-net/ ESP-IDF headers
-  scenarios/         figOS's 24 scenarios (below)
+  scenarios/         the system's 20 scenarios (below), on every board
   scenarios-240/     p9-knob, run on the CrowPanel's profile
-  scenarios-480/     p15-side-button and p15-memory-card, run by make test BOARD=waveshare-c6-amoled-2.16
+  scenarios-480/     the hub's four, p15-side-button and p15-memory-card: BOARD=waveshare-c6-amoled-2.16
   mistakes/          the mistakes the harness must catch
   golden/            reference PNGs
 ```
 
-## figOS's scenarios
+## The scenarios
 
-`scenarios/` holds 24 scenarios. Each file's first lines say what it covers.
+Each file's first lines say what it covers. The hub's own, in `scenarios-480/`:
+
+| Scenario | What it covers |
+| --- | --- |
+| `h1-devices` | nothing yet, the first pairing, a device named and placed, the rooms, a light's page, a whole home, the water alarm, the tile |
+| `h2-network` | one that stops answering, one that leaves, a power cut, the thermostat, the blinds, frames that make no sense |
+| `h3-forget` | the radio that doesn't start, the network's page, Remove, one that comes back, Start over |
+| `h4-chance` | ten thousand frames and arrivals made of chance (`zb fuzz`) while the hub pairs and shows its devices; a real one still joins after them |
+| `p15-side-button`, `p15-memory-card` | the C6's third button and what it opens; Settings › Memory card |
+
+The system's, in `scenarios/`:
 
 | Scenario | What it covers |
 | --- | --- |
 | `p2-face` | the face with its complications, the push into the battery screen, the top button, the swipe back from the left edge |
-| `p2-buttons` | the bottom button (launcher, lock on a double press), wake, the power menu, the top button as an app's |
+| `p2-buttons` | the bottom button (the devices, lock on a double press), wake, the power menu, the top button as a screen's |
 | `p2-gestures` | the gesture recogniser: quick settings over an app, closing them, curved strokes, reversals, a fling, a cancel |
 | `p2-home` | the home pager: notifications left of the face, tiles right of it, the page indicator, Clear all, the empty state |
-| `p2-launcher` | the grid raised from the face, its rubber band, the list view, an app grown out of its icon, the pull down that puts it away |
-| `p2-system` | quick settings, volume, brightness, battery, the app list, the stopwatch, Settings, Wi-Fi, About, TimeText scrolling away |
+| `p2-system` | quick settings, volume, brightness, battery, the devices, the stopwatch, Settings, Wi-Fi, About, TimeText scrolling away |
 | `p2-tour` | the gesture tour started from Settings › Gestures, each step, Skip |
-| `p3-app-face` | an app as the face (`face_screen`), turned on and off |
 | `p3-face-edit` | the face picker, the editor, a slot's provider list |
 | `p3-face-escape` | the way back to the picker when an app is the face: the power menu's Change face and Settings › Face |
 | `p3-faces` | the four faces with every data set, the digit roll on the minute |
-| `p3-link` | figOS Link's system UI: pairing, a host app's request, Allow, a device's page, Forget |
 | `p4-open-then-slide` | a page opened from a quick settings tile takes a finger at once |
-| `p4-quick-settings` | who owns the pull down from the top: the system's screens, an app that opts in, an app that doesn't |
+| `p4-quick-settings` | who owns the pull down from the top: the system's screens, a screen that opts in, one that doesn't |
 | `p4-screen-off` | the screen-off timer: the dim, the lock, a touch that resets it, an app that keeps the screen on |
 | `p5-quarantine` | an app quarantined after two crashes, and Settings › System turning it back on |
 | `p5-resetting` | a factory reset under way at boot: the progress screen |
@@ -378,7 +376,6 @@ tools/host/
 | `p7-capture` | the device capture's shadow of what reached the panel |
 | `p8-circular` | the eight circular controls on fixture screens |
 | `p10-time` | the time without Wi-Fi: "Time not set", Settings › Date & time, the pickers, the zone, 12/24 h |
-| `p11-wifi` | Settings › Wi-Fi, a network's page, the backoff's states, setup from a phone |
-| `p12-installed-apps` | two WebAssembly apps installed from files: Tally runs and keeps its count, Crash's three faults close only Crash |
+| `p11-wifi` | Settings › Wi-Fi: the networks in reach, the keyboard, a wrong password, an open network, a network's page, the backoff's states |
 
-A run prints the sounds asked for (`fig_sfx`, dropped while recording as on the board).
+A run prints the sounds asked for (`fig_sfx`).

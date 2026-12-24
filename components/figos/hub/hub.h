@@ -52,6 +52,8 @@ typedef struct {
 } hub_rows_t;
 
 hub_rows_t *hub_rows_new(int max);
+/// One that holds max rows from now on, scrolled as it was: made, or made anew when it was shorter. False: there is none.
+bool hub_rows_grow(hub_rows_t **R, int max);
 /// Emptied, with its header.
 void hub_rows_begin(hub_rows_t *R, const char *head);
 /// One more row; its index (the last one again when full). icon: FIG_ICON_* or -1; sub NULL: none.

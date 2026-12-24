@@ -6,11 +6,11 @@
 //   - The streak (in the system record, flash: it survives a power-off too) counts boots that ended in a panic or a
 //     watchdog; 60 s of healthy uptime clears it. A streak of 4 boots safe mode (so it's there within 5 boots).
 //   - Apps' fault history (also in the record) is separate from the streak: each fault blamed on an app counts for it,
-//     and an hour of uptime clears every app's count. An app blamed twice is quarantined (not started, not in the
-//     launcher, not the face: Settings › System turns it back on), so one that crashes after a minute every boot is
+//     and an hour of uptime clears every app's count. An app blamed twice is quarantined (not started, its
+//     screens can't be opened: Settings › System turns it back on), so one that crashes after a minute every boot is
 //     turned off too. A panic is blamed only on the core dump's word (cdinfo.h): a whole dump of this firmware, new since
 //     the last one read, whose crashed task is the frame loop's; anything else is the system's (unknown).
-//   - Safe mode: no app, no Wi-Fi, no Link, no store: the recovery screen only (sys/recovery_ui.c), drawn with the
+//   - Safe mode: no app, no Wi-Fi, no Zigbee, no store: the recovery screen only (sys/recovery_ui.c), drawn with the
 //     fonts in the firmware image. By hand: the bottom button pressed 5 times within 3 s in the first 10 s after boot
 //     (counted from the start of the boot, before any app starts: a press seen then holds the apps back until the 3 s
 //     are up, and after a boot that ended in a fault they wait 2 s for one), Settings › System › Restart in safe mode,
@@ -69,7 +69,7 @@ bool fig_resetting(void);
 /// The frame loop: one step of a running reset (a flash block), then a restart when it's done; the healthy uptime
 /// clears the streak. Returns the reset's progress 0…1 (−1: none).
 float recovery_frame(double uptime);
-/// The last boot's reset in words ("a crash in Notes", "the watchdog", "power on"), for About and the safe screen.
+/// The last boot's reset in words ("a crash in Home", "the watchdog", "power on"), for About and the safe screen.
 const char *recovery_last_boot(void);
 
 // ----- attribution -----

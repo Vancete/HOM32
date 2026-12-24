@@ -77,7 +77,7 @@ void fig_button_draw(const fig_xf_t *f, float a, const fig_button_t *b, float x,
 // ----- ListHeader (titleMedium, centred) and ListSubHeader (titleSmall, left) -----
 /// Fades what's already drawn to black toward a screen edge: black from the edge to y_black, clear at y_clear
 /// (y_clear > y_black: the top edge; y_clear < y_black: the bottom edge). For something floating over content that
-/// scrolls under it (the top bar has one of its own; apps/notes' toast).
+/// scrolls under it (the top bar has one of its own).
 void fig_scrim(const fig_xf_t *f, float a, float y_black, float y_clear);
 
 void fig_list_header(const fig_xf_t *f, float a, const char *s, float cx, float top);

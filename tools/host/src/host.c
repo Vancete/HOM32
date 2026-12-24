@@ -406,7 +406,6 @@ static void run_line(char *line)
         if (sscanf(args, "%63s", a) != 1) bad(line);
         host_console(a, rest_of(args, 1));
     }
-    else if (!strcmp(cmd, "voice")) host_level = (float)atof(args);
     else if (!strcmp(cmd, "finger")) host_in.finger = !strcmp(args, "on");   // finger on|off: a fingertip, not a mouse point
     else if (!strcmp(cmd, "seed")) host_seed(strtoull(args, NULL, 10));
     else if (!strcmp(cmd, "invalidate")) gfx_invalidate();

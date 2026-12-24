@@ -28,8 +28,7 @@ typedef struct { const fig_mask_t *m; const uint8_t *px, *ext; float ox, oy, k; 
 typedef struct { int16_t sx[256]; uint8_t wx[256]; int a, b; } cols_t;
 
 // The drawing's working buffers, in PSRAM (allocated at the first draw): as statics they were 4.6 KB of .bss, which on
-// the board is internal RAM, the network's. Read through the data cache they draw as fast (launcher scroll frames:
-// 24.6 ms against 24.4 with them internal, within the run-to-run spread): a few KB, hot, read in order (the columns,
+// the board is internal RAM, the network's. Read through the data cache they draw as fast (measured on the 1.75C): a few KB, hot, read in order (the columns,
 // the coverage rows) or 1 KB (the dimmed palette).
 typedef struct { const uint8_t *px; uint8_t *ext; } ext_t;   // a mask's row extents (mask_ext)
 typedef struct {

@@ -36,7 +36,7 @@
   figos mcp                    the same as an MCP server on stdio (tools: sim_start, sim_stop, command, screenshot,
                                film, run_scenario, check, lint)
 """
-import base64, glob, hashlib, importlib.util, json, os, re, shutil, socket, subprocess, sys, tempfile, time
+import base64, concurrent.futures, glob, hashlib, importlib.util, json, os, re, shutil, socket, subprocess, sys, tempfile, time
 
 FIGOS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # this repository
 ROOT = FIGOS                                                            # paths are printed relative to it
@@ -711,23 +711,29 @@ def lint(quiet=False):
     return errors, warns
 
 
-def damage_compare(scn, out, profile, panel):
+def damage_compare(scn, out, profile, panel, say=print):
     """The scenario damage-limited (frames skipped, retained frames that redraw only a moving part) against the same
     scenario fully re-rendered every frame (--fresh): the panel must be the same every frame (as make test does for the
     OS's own scenarios)."""
     exe = os.path.join(panel.root, 'figos-host' + EXE)
     sp = scenario_path(scn)
     hl, hf = os.path.join(out, 'damage.limited.txt'), os.path.join(out, 'damage.fresh.txt')
-    for extra, h, o in (([], hl, 'damage-limited'), (['--fresh'], hf, 'damage-fresh')):
-        subprocess.run([exe, 'run', sp, '--out', os.path.join(out, o), '--hashes', h, '--profile', profile_path(profile)] + extra, capture_output=True, text=True, encoding='utf-8', errors='replace',
-                       cwd=HOST, timeout=600)
+    ways = (([], hl, 'damage-limited'), (['--fresh'], hf, 'damage-fresh'))
+    runs = [subprocess.Popen([exe, 'run', sp, '--out', os.path.join(out, o), '--hashes', h, '--profile', profile_path(profile)] + extra,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=HOST) for extra, h, o in ways]
+    codes = [r.wait(timeout=600) for r in runs]
+    if any(codes):                                 # (a crash in one of them isn't a wrong picture: it ends early)
+        for (extra, h, o), c in zip(ways, codes):
+            if c: say(f'  FAIL {os.path.basename(scn)}: the {o} run ended with {c:#x} after {len(open(h).read().splitlines()) if os.path.exists(h) else 0} frames '
+                      f'(a crash? make -C tools/host BOARD={profile} asan says where)')
+        return False
     a = open(hl).read().splitlines() if os.path.exists(hl) else []
     b = open(hf).read().splitlines() if os.path.exists(hf) else []
     bad = [x.split()[0] for x, y in zip(a, b) if x != y]
     if a and len(a) == len(b) and not bad:
-        print(f'  ok   {os.path.basename(scn)}: {len(a)} frames, the panel equals the full render every frame')
+        say(f'  ok   {os.path.basename(scn)}: {len(a)} frames, the panel equals the full render every frame')
         return True
-    print(f'  FAIL {os.path.basename(scn)}: {len(bad)} of {len(a)} frames differ from the full render (first: frame '
+    say(f'  FAIL {os.path.basename(scn)}: {len(bad)} of {len(a)} frames differ from the full render (first: frame '
           f'{bad[0] if bad else "?"}; {hl} vs {hf})')
     return False
 
@@ -746,13 +752,21 @@ def check(args):
         panel = Panel(DEFAULT_PROFILE)
         scns = sorted(glob.glob(os.path.join(HOST, 'scenarios-480', 'h*.scn')))
         print(f'== the hub: {len(scns)} scenario(s) against the checks and the budgets')
-        for s in scns:
+        build(panel=panel)
+        def one(s):
+            said = []
             rc, out, log = run_scenario(s, DEFAULT_PROFILE, os.path.join(panel.root, 'check', os.path.splitext(os.path.basename(s))[0]), videos=False, quiet=True)
             for l in log.splitlines():
-                if l.startswith(('  ok', '  FAIL', '  warn', '  os  ', '  allowed', 'layout', 'colour', 'FAIL', 'expect:', 'host:')) or 'check:' in l or "can't read" in l or 'the screen then:' in l: print(l)
-            print(f'  {"ok  " if rc == 0 else "FAIL"} {os.path.basename(s)}: {out}')
-            fail |= rc != 0
-            fail |= not damage_compare(s, out, DEFAULT_PROFILE, panel)
+                if l.startswith(('  ok', '  FAIL', '  warn', '  os  ', '  allowed', 'layout', 'colour', 'FAIL', 'expect:', 'host:')) or 'check:' in l or "can't read" in l or 'the screen then:' in l: said.append(l)
+            said.append(f'  {"ok  " if rc == 0 else "FAIL"} {os.path.basename(s)}: {out}')
+            same = damage_compare(s, out, DEFAULT_PROFILE, panel, said.append)
+            return rc == 0 and same, said
+        # side by side, unless their timings count (strict: the computer to themselves)
+        n = 1 if os.environ['FIGOS_HOST_TIMING'] == 'strict' else max(1, min(len(scns), (os.cpu_count() or 4) // 3))
+        with concurrent.futures.ThreadPoolExecutor(n) as pool:
+            for ok, said in pool.map(one, scns):
+                print('\n'.join(said), flush=True)
+                fail |= not ok
     if not quick:
         pids = [profile] if profile else [json.load(open(p, encoding='utf-8'))['id'] for p in sorted(glob.glob(os.path.join(PROFILES, '*.json')))
                                           if json.load(open(p, encoding='utf-8')).get('supported')]

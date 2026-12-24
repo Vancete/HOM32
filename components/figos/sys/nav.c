@@ -94,7 +94,7 @@ static void touch_drop(void);         // (gestures, below) a finger's gesture en
 // ----- screens change only on the frame loop -----
 //
 // Navigation (push, back, home, hub, jump, open_from) and the dialogs run on the frame loop's task: they change
-// state the frame being drawn reads, and on the board the frame loop runs on one core while the console, Link and the
+// state the frame being drawn reads, and on the board the frame loop runs on one core while the console's and the
 // HTTPS client's tasks run on the other. A call from any other task (an app's console command, a task of its own) is
 // a bug: on the board it is logged (ESP_LOGE) and done at the start of the next frame, on the frame loop; on the host
 // (tools/host) the run stops with the call and the task named, so `figos check` and `make test` fail on it.

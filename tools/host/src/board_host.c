@@ -206,13 +206,12 @@ int64_t pm_log_due(void) { return INT64_MAX; }
 esp_codec_dev_handle_t board_speaker(void) { return NULL; }
 void pm_radio(bool on) { (void)on; }
 
-float host_level = -1;
 // ----- audio.h: nothing plays; what would is counted -----
 void audio_init(void) {}
 void audio_volume(int pct) { (void)pct; }
 void audio_play(const int16_t *s, size_t n) { (void)s; (void)n; }
 void audio_play_end(void) {}
-float audio_level(void) { return host_level; }
+float audio_level(void) { return -1; }
 bool audio_speaking(void) { return false; }
 void audio_tone(void) {}
 int host_sfx_total;

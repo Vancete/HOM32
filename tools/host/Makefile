@@ -245,4 +245,13 @@ os-baseline: $(TB)/figos-host
 clean:
 	rm -rf $(B)
 
-.PHONY: all test fuzz update-goldens os-baseline clean FORCE
+# every scenario under AddressSanitizer: memory read after it was given back, or past its end. It found what the other
+# checks can't see (a list's rows made anew while something still pointed at the old ones). BOARD=… as for test
+AB = $(B)-asan
+ASAN_MAKE = $(MAKE) -s B=$(AB) "CC=clang -fsanitize=address -fno-omit-frame-pointer" SDL_LIBS= SDL_CFLAGS= $(if $(WIN),WIN_LIBS=-lws2_32) \
+            MAIN_SRC=$(TEST_MAIN) TEST_MAIN= $(AB)/figos-host$(EXE)
+asan:
+	@$(ASAN_MAKE)
+	$(BOARD_TEST) ./asan.sh $(AB)
+
+.PHONY: all test fuzz asan update-goldens os-baseline clean FORCE

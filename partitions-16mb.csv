@@ -1,6 +1,6 @@
 # Name,   Type, SubType,  Offset,    Size
 # figOS layout 2-16 for 16 MiB flash (the Elecrow CrowPanel 1.28: design/os/multi-size.md section 3.7): layout 2's names
-# and subtypes, so the store, Link's store and the recovery record need no new code; no asset banks (unused today).
+# and subtypes, so the store and the recovery record need no new code; no asset banks (unused today).
 nvs,      data, nvs,      0x9000,    0x6000
 otadata,  data, ota,      0xf000,    0x2000
 phy_init, data, phy,      0x11000,   0x1000

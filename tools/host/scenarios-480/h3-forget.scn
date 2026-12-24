@@ -1,0 +1,110 @@
+# What goes wrong and what goes away: a radio that doesn't start, the network's page and its channels, a device removed (and
+# asked first), one removed while it can't hear, one that comes back, and starting over. (The C6; see h1-devices.scn.)
+seed 7
+set tour.done 1
+radio net 20 zigbee 1e07 -35 - join
+radio net 25 zigbee 416b -78
+wait 1
+# no network yet
+push settings
+wait 1
+touch Zigbee
+wait 1
+expect screen zigbee
+shot none-yet
+home
+wait 1
+# the radio doesn't start: it says so, and a tap tries again
+zb quick on
+zb fail
+open home
+wait 1
+touch Add device
+wait 5
+expect screen add device
+shot no-start
+expect text Something went wrong
+touch Try again
+wait 3
+expect no-text Something went wrong
+zb add bulb lamp
+zb add plug kettle
+zb add door front
+zb add climate attic
+wait 4
+shot paired
+swipe back
+wait 1
+expect screen home
+shot home
+# the network's page
+push settings
+wait 1
+touch Zigbee
+wait 1
+shot network
+find Start over
+shot network-end
+home
+wait 1
+open home
+wait 1
+# removed: asked first
+hold 233 230 0.8
+wait 1
+expect screen device
+touch Remove
+wait 1
+expect dialog
+shot remove
+tap 161 357
+wait 1
+expect no-dialog
+expect screen device
+touch Remove
+wait 1
+tap 305 357
+wait 1.2
+shot removed
+wait 4
+expect no-dialog
+expect screen home
+shot home-after
+# removed while it can't hear: gone from here all the same
+zb mute kettle
+hold 233 230 0.8
+wait 1
+expect text Plug
+touch Remove
+wait 1
+tap 305 357
+wait 6
+expect screen home
+expect no-text Plug
+shot home-two
+# one reset by its own button wants to come back: the same device again, with its name and room
+zb again front
+touch Add device
+wait 5
+expect text Door
+shot again
+swipe back
+wait 1
+# starting over: nothing left
+push settings
+wait 1
+touch Zigbee
+wait 1
+touch Start over
+wait 1
+expect dialog
+shot start-over
+tap 305 357
+wait 5
+shot started-over
+home
+wait 1
+open home
+wait 1
+expect text No devices yet
+shot nothing

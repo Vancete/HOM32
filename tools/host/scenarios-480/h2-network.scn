@@ -1,5 +1,5 @@
-# The network over time: a power cut, a lamp switched off at the wall, a sensor reset by its button, one removed, the
-# values that arrive, a stack that doesn't start, the network's page, and starting over. (The C6; see h1-devices.scn.)
+# The network over time: a power cut, a lamp switched off at the wall, a light's own button, what the sensors say, one that
+# leaves on its own. (The C6; see h1-devices.scn.)
 seed 7
 set tour.done 1
 zb quick on
@@ -97,7 +97,7 @@ zb leave front
 wait 1
 expect text Not answering
 shot left
-# and removed: its page, a question, gone
-tap 233 230
+touch Not answering
 wait 1
+expect screen device
 shot left-page

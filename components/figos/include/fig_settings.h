@@ -1,5 +1,5 @@
 // An app's small preferences: strings by key, kept in flash, its own. No other app sees them, and an app can't reach the
-// system's settings (the Wi-Fi network and password, Link's keys). For data, use the store (fig_store.h).
+// system's settings (the Wi-Fi network and password). For data, use the store (fig_store.h).
 //
 //   char u[4];
 //   if (fig_settings_get(&APP, "unit", u, sizeof u)) { … }

@@ -55,8 +55,8 @@ typedef struct fig_comp_data {
 } fig_comp_data_t;
 
 typedef struct fig_comp_provider {
-    const char *id;          // "timer.left" (the app's id, '.', a name): what the settings keep
-    const char *name;        // "Time left" (the provider list; its app's name under it)
+    const char *id;          // "home.on" (the app's id, '.', a name): what the settings keep
+    const char *name;        // "Lights on" (the provider list; its app's name under it)
     uint32_t types;          // FIG_COMP_T(...) | ...: what it can give
     /// Fill out for that type (out arrives zeroed, icon −1); false: NO_DATA.
     bool (*get)(fig_comp_type_t type, fig_comp_data_t *out);

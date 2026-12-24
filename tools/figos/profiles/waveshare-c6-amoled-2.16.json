@@ -2,7 +2,7 @@
   "id": "waveshare-c6-amoled-2.16",
   "name": "Waveshare ESP32-C6-Touch-AMOLED-2.16",
   "supported": true,
-  "status": "runs figOS (FIGOS_BOARD=waveshare-c6-amoled-2.16, design/os/esp32-c6.md): the board layer core/board_ws_c6_216.c, a renderer for a chip with no PSRAM (core/gfx_bands.c), the rounded square glass, the microSD slot, the clock chip, the 802.15.4 radio. No installed apps (their runtime isn't in this build)",
+  "status": "runs figOS (FIGOS_BOARD=waveshare-c6-amoled-2.16, design/os/esp32-c6.md): the board layer core/board_ws_c6_216.c, a renderer for a chip with no PSRAM (core/gfx_bands.c), the rounded square glass, the microSD slot, the clock chip, the 802.15.4 radio. It is the home hub's board (design/os/hub.md)",
   "host": "c6",
   "host_note": "the simulator is built with make BOARD=<id> in build-c6: its size, its renderer and its square glass (tools/host/Makefile)",
   "unverified": {
@@ -39,7 +39,7 @@
                "verified": "2026-12-24, by the board's own mics (a build that still recorded): the console's tone at volume 7 came back in them" },
   "touch": { "chip": "CST9217", "i2c_addr": "0x5A", "int_gpio": 5, "swap_xy": true, "mirror_x": true, "mirror_y": false,
              "poll": "once a frame loop; the INT line wakes the board with the screen off" },
-  "card": { "bus": "SPI, the panel's own (CLK 0, MOSI 1, MISO 2, CS 6)", "note": "the panel waits while the card is read; mounted when an app asks and let go 30 s after (core/files.c)" },
+  "card": { "bus": "SPI, the panel's own (CLK 0, MOSI 1, MISO 2, CS 6)", "note": "the panel waits while the card is read; mounted when a screen asks and let go 30 s after (core/files.c)" },
   "radio_802154": { "note": "the ESP32-C6's own, shared with Wi-Fi's antenna; the hub is a Zigbee coordinator on it (hub/zb_port.c), and a scan picks its channel (fig_radio.h); no Thread or Matter yet",
                     "verified": "2026-12-24: a scan found two Zigbee and two Thread networks; the hub formed its own on channel 16 and had it again after a restart; no device paired yet" },
   "audio": { "speaker": "ES8311", "mics": "ES7210, 2 mics" },
@@ -66,10 +66,10 @@
     "app_psram_heap_kb": 64,
     "app_heap_note": "there is one memory here: an app's buffers and the network's share it",
     "app_static_kb": 8,
-    "internal_free_kb": 170,
+    "internal_free_kb": 157,
     "psram_free_kb": 0,
-    "dma_largest_kb": 135,
-    "memory_note": "measured on the board, 2026-12-24: 179 KB free on the face with Wi-Fi's driver running and no network joined, the lowest 121 KB (a radio scan with Home open), the largest block 135-167 KB. 0 KB of PSRAM: the simulator then counts every allocation in the one pool",
+    "dma_largest_kb": 134,
+    "memory_note": "measured on the board, 2026-12-24: 157 KB free on the face with Wi-Fi's driver running (no network joined) and the Zigbee network up with no devices, the largest block 148 KB; 134 KB on Wi-Fi's list, the lowest 109 KB. 0 KB of PSRAM: the simulator then counts every allocation in the one pool",
     "calibrated": false
   }
 }
