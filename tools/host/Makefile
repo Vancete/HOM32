@@ -22,6 +22,8 @@ export WIN
 EXE := $(if $(WIN),.exe,)
 PYTHON ?= python3
 export PYTHON
+# (the tools print ≥ and ·; Windows' Python would encode them as cp1252 when its output goes to a file, and fail)
+export PYTHONUTF8 = 1
 FIGOS := $(abspath $(CURDIR)/../..)
 ROOT ?= $(FIGOS)
 ROOT := $(abspath $(ROOT))
@@ -271,7 +273,9 @@ endif
 # on the board): the budget 13 KB, the board measured after (design/os/foundation.md)
 # 13.5 KB on 2026-11-09: 32 apps (16 built in and 16 installed: os.c's per-app arrays, 17 bytes an app on the board, +272)
 # and installed apps' glue (sys/wasm_apps.c: its tables in PSRAM); the board's lowest free internal RAM: to measure
-OS_STATIC_KB ?= 13.5
+# (Windows's objects, clang's COFF, count 0.4 KB more than the Mac's for the same sources; and 0.3 KB more with
+# fig_files.h and fig_things.h, 2026-12-24)
+OS_STATIC_KB ?= $(if $(WIN),14.3,13.8)
 # The timing budgets (smooth, no stalls) depend on this computer's speed and load, so `make test` prints them as
 # warnings. FIGOS_HOST_TIMING=strict fails on them and on the OS's motion.
 FIGOS_HOST_TIMING ?= warn

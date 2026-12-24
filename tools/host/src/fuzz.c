@@ -103,6 +103,10 @@ static void fuzz_cdinfo(int iters)
     if (cdinfo_parse(&src, "0123456789abcdef", &o) != CDINFO_OTHER_FW) FAIL("another firmware's dump");
     make_dump(img, SIZE, 0x3fcb1234, true, SHA);
     if (cdinfo_parse(&src, SHA, &o) != CDINFO_OK || !o.isr) FAIL("an interrupt's dump");
+    memcpy(img, base, SIZE); put16(img + 24 + 18, 243); recrc(img, SIZE);           // (the ESP32-C6's: RISC-V)
+    if (cdinfo_parse(&src, SHA, &o) != CDINFO_OK || o.tcb != 0x3fcb1234) FAIL("a RISC-V dump");
+    put16(img + 24 + 18, 40); recrc(img, SIZE);
+    if (cdinfo_parse(&src, SHA, &o) == CDINFO_OK) FAIL("a dump of neither chip read as ours");
     memset(img, 0xff, SIZE);
     if (cdinfo_parse(&src, SHA, &o) != CDINFO_NONE) FAIL("an erased partition is no dump");
     // a torn dump: the write stopped at every 64th byte (the rest erased)

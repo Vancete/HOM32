@@ -1134,7 +1134,11 @@ void fig_run(void)
     }
     ESP_LOGI(TAG, "internal RAM left %u, largest block %u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
              (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+#if FIG_NO_PSRAM
+    ESP_LOGI(TAG, "up: %d apps", napps);
+#else
     ESP_LOGI(TAG, "up: %u KB PSRAM free, %d apps", (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024), napps);
+#endif
 
 #ifndef HOST
     { char fv[8] = ""; if (settings_get("fps", fv, sizeof fv) && atoi(fv) > 0 && atoi(fv) <= 30) pace_kmin = 2; }
@@ -1209,9 +1213,14 @@ void fig_run(void)
                              (unsigned)mi, FIG_INTERNAL_FLOOR / 1024);
                 minInt = mi;
             }
+#if FIG_NO_PSRAM
+            ESP_LOGI(TAG, "internal RAM free %u (lowest %u), largest block %u, loop stack left %u", (unsigned)fi, (unsigned)minInt,
+                     (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL), (unsigned)uxTaskGetStackHighWaterMark(NULL));
+#else
             ESP_LOGI(TAG, "internal RAM free %u (lowest %u), DMA largest %u, PSRAM free %u KB, loop stack left %u", (unsigned)fi,
                      (unsigned)minInt, (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL),
                      (unsigned)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024), (unsigned)uxTaskGetStackHighWaterMark(NULL));
+#endif
             statT = t; frames = 0; drawSum = 0;
         }
         slept = false;

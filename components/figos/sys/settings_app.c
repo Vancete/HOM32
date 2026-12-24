@@ -531,7 +531,6 @@ const fig_screen_t FIG_SCREEN_APP = { .name = "app settings", .time = true, .ent
 
 extern void fig__side_app_set(const char *id);
 static rows_t *Kp;
-static const fig_app_t *sideRow[MAXROWS];
 static void side_fill(void)
 {
     memset(Kp->kind, 0, sizeof Kp->kind);
@@ -542,7 +541,6 @@ static void side_fill(void)
     for (int i = -1; i < fig_app_count() && n < MAXROWS; i++) {
         const fig_app_t *a = i < 0 ? NULL : fig_app_at(i);
         if (a && !a->on_open) continue;
-        sideRow[n] = a;
         Kp->b[n++] = (fig_button_t){ .icon = a ? -1 : FIG_ICON_SETTINGS, .draw_avatar = a ? app_avatar : NULL, .ctx = (void *)a, .label = a ? a->name : "Quick settings",
                                      .kind = a == now ? FIG_BTN_TONAL : FIG_BTN_CONTAINER, .trailing = a == now ? FIG_TRAIL_RADIO_ON : FIG_TRAIL_RADIO_OFF };
     }
@@ -562,7 +560,8 @@ static void side_tap(float x, float y)
     int i = Kp ? fig_list_hit(&Kp->L, x, y) : -1;
     if (i < 2 || i >= Kp->L.n) return;
     fig_sfx(FIG_SFX_CLICK);
-    fig__side_app_set(sideRow[i] ? sideRow[i]->id : "-");
+    const fig_app_t *a = Kp->b[i].ctx;                   // (none: quick settings)
+    fig__side_app_set(a ? a->id : "-");
     side_fill();
 }
 static bool side_drag(int p, int axis, float dx, float dy, float v) { return Kp ? fig_list_drag(&Kp->L, p, axis, dy) : false; }

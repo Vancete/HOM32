@@ -74,6 +74,19 @@ static int host_msg(uint32_t stream, uint32_t seq, const char *path, const char 
     return lkq_on_msg(Q, HOST, "notes", LK_FLAG_DURABLE, seq, p, n);
 }
 
+// a file's reader: hands out data in order, and notices when it's asked for anything else
+static struct { const uint8_t *data; uint32_t at; int calls, over, fail_at; bool wrong; } rd;
+static bool rd_read(void *ctx, uint32_t at, void *to, uint32_t n)
+{
+    (void)ctx;
+    if (rd.fail_at && ++rd.calls > rd.fail_at) return false;
+    rd.wrong |= at != rd.at || rd.over;
+    memcpy(to, rd.data + at, n);
+    rd.at += n;
+    return true;
+}
+static void rd_done(void *ctx) { (void)ctx; rd.over++; }
+
 int main(void)
 {
     memset(flash, 0xff, sizeof flash);
@@ -214,6 +227,42 @@ int main(void)
     ndone = 0;
     ack((uint32_t)(fid >> 32), (uint32_t)fid, 0);
     CHECK(ndone == 1 && dn[0].id == fid, "file acknowledged");
+    // ----- the same from a reader: asked for in order, each byte once, and told when it's over; given up when it fails -----
+    {
+        memset(&rd, 0, sizeof rd);
+        rd.data = data;
+        const lkq_src_t src = { rd_read, rd_done, &rd };
+        CHECK(lkq_send_file_from(Q, "notes", HOST, -1, "note/voice", "{}", 2, &src, 10000, 9000, &fid) == LK_E_FULL && !rd.over && !rd.at, "past its quota: never read");
+        CHECK(lkq_send_file_from(Q, "notes", HOST, -1, "note/voice", "{}", 2, &src, 10000, 65536, &fid) == 0, "file from a reader");
+        steps(8, true);
+        CHECK(rd.over == 1 && rd.at == 10000 && !rd.wrong && lkq_pending(Q, "notes", fid), "read in order, once (%u bytes)", rd.at);
+        nout = 0;
+        lkq_up(Q, HOST);
+        steps(4, true);
+        uint32_t have = 0;
+        for (int i = 0; i < nout; i++) {
+            if (out[i].type != LK_MSG || !(out[i].flags & LK_FLAG_FILE)) continue;
+            lk_durable_t x = dec(i);
+            memcpy(got + x.offset, x.body, x.blen); have += (uint32_t)x.blen;
+        }
+        CHECK(have == 10000 && !memcmp(got, data, 10000), "what was read is what goes out");
+        ndone = 0;
+        ack((uint32_t)(fid >> 32), (uint32_t)fid, 0);
+        CHECK(ndone == 1, "and is acknowledged");
+        lkq_down(Q, HOST);
+        memset(&rd, 0, sizeof rd);
+        rd.data = data; rd.fail_at = 1;
+        ndone = 0;
+        CHECK(lkq_send_file_from(Q, "notes", HOST, -1, "note/voice", NULL, 0, &src, 10000, 65536, &fid) == 0, "a reader that fails");
+        steps(8, true);
+        CHECK(rd.over == 1 && ndone == 1 && dn[0].id == fid && !lkq_pending(Q, "notes", fid), "gives the file up, once");
+        memset(&rd, 0, sizeof rd);
+        rd.data = data;
+        CHECK(lkq_send_file_from(Q, "notes", HOST, -1, "note/voice", NULL, 0, &src, 10000, 65536, &fid) == 0, "one more");
+        steps(1, true);
+        CHECK(lkq_cancel(Q, "notes", fid) && rd.over == 1, "cancelled half way: told so");
+        steps(4, true);
+    }
     lkq_down(Q, HOST);
     // an ACK past what went out in this session deletes nothing that's still waiting
     {

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""figos-board: figOS on a board over USB: the Waveshare ESP32-S3-Touch-AMOLED-1.75C or the Elecrow CrowPanel 1.28".
+"""figos-board: figOS on a board over USB: the Waveshare ESP32-S3-Touch-AMOLED-1.75C, the Elecrow CrowPanel 1.28" or the
+Waveshare ESP32-C6-Touch-AMOLED-2.16.
 
 Every command takes --port PORT (or FIGOS_PORT=PORT): the board's USB port. With one board on USB it's found; with
 several the tools stop and ask, they never take the first. A command that fails exits nonzero. --board ID (or
-FIGOS_BOARD=ID: waveshare-amoled-1.75c, crowpanel-1.28) names the board; without it flash reads the chip's flash size
-(32 MB the 1.75C, 16 MB the CrowPanel) and builds for that board, each in its own folder (build, build-crowpanel).
+FIGOS_BOARD=ID: waveshare-amoled-1.75c, crowpanel-1.28, waveshare-c6-amoled-2.16) names the board; without it flash reads
+the chip and its flash size (an ESP32-S3 with 32 MB: the 1.75C, with 16 MB: the CrowPanel; an ESP32-C6: the 2.16) and
+builds for that board, each in its own folder (build, build-crowpanel, build-waveshare-c6-amoled).
 
   figos-board ports                the ports a board is on (macOS /dev/cu.usbmodem*, Linux /dev/ttyACM*, Windows COMn)
   figos-board flash [PROJECT]      build and flash an ESP-IDF project (figOS by default, or FIGOS_PROJECT / PROJECT:
@@ -175,7 +177,7 @@ def esptool(*args, after='no_reset', check=True):
         except boards.BoardError as e:
             if e.code != boards.EXIT_NONE or attempt == 7: sys.exit(str(e))   # (several boards: never a guess)
             time.sleep(1); continue                                            # (a reset: its port comes back)
-        cmd = [PY, '-m', 'esptool', '--chip', 'esp32s3', '-p', p, '-b', '921600', '--before', before, '--after', after,
+        cmd = [PY, '-m', 'esptool', '--chip', 'auto', '-p', p, '-b', '921600', '--before', before, '--after', after,
                '--connect-attempts', '3', *args]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode == 0 or 'Failed to connect' not in (r.stdout + r.stderr): break
@@ -221,8 +223,9 @@ def keep_elf(build):
 
 def check_flash_size(b):
     """Refuses a board whose flash is smaller than the build at b was made for; call with the reader stopped."""
-    need = boards.needed_mb(json.load(open(os.path.join(b, 'flasher_args.json'))))
-    why = boards.flash_refusal(boards.detected_mb(esptool('flash_id')), need)
+    fa, fid = json.load(open(os.path.join(b, 'flasher_args.json'))), esptool('flash_id')
+    why = boards.flash_refusal(boards.detected_mb(fid), boards.needed_mb(fa), boards.chip_family(boards.detected_chip(fid)),
+                               fa.get('extra_esptool_args', {}).get('chip'))
     if why:
         esptool('read_mac', after='hard_reset', check=False)
         sys.exit(why)

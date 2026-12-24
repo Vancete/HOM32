@@ -4,7 +4,7 @@ draw, and the letters any text may need, rasterised here instead of on the board
 
   make-glyphs.py HOST OUT.bin           HOST: the simulator built for the board (make -C tools/host BOARD=…)
 
-OUT.bin goes to the "glyphs" partition (partitions-c6.csv: 0xa60000), once: a firmware with the same fonts keeps it.
+OUT.bin goes to the "glyphs" partition (partitions-c6-16mb.csv: 0xa60000), once: a firmware with the same fonts keeps it.
 """
 import concurrent.futures, glob, os, struct, subprocess, sys, tempfile
 

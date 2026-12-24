@@ -95,7 +95,8 @@ def confirm_first_flash(esptool, env, B, fid, board):
     bid = board or boards.DEFAULT_BOARD
     print('\nThis board has no figOS partition table yet' if table is not None else
           '\nThe board\'s partition table couldn\'t be read, so this may be its first figOS flash', flush=True)
-    chip = boards.detected_chip(fid) or 'ESP32-S3 (esptool didn\'t name it)'
+    family = boards.chip_family(boards.detected_chip(fid)) or boards.board_chip(bid)
+    chip = boards.detected_chip(fid) or f'{family.upper().replace("ESP32", "ESP32-")} (esptool didn\'t name it)'
     size = f'{mb:g} MB' if mb else 'size not read'
     print(f'  chip        {chip}')
     print(f'  flash       {size}')
@@ -104,7 +105,7 @@ def confirm_first_flash(esptool, env, B, fid, board):
     print('  overwrites  the firmware the board runs now (its factory firmware on a new board): '
           + ', '.join(f'{os.path.basename(f)} at {o}' for o, f in parts))
     print('To keep the factory firmware, stop here and copy the whole flash first (from ESP-IDF\'s environment):')
-    print(f'  esptool.py --chip esp32s3 -p {PORT} read_flash 0 ALL backup.bin', flush=True)
+    print(f'  esptool.py --chip {family} -p {PORT} read_flash 0 ALL backup.bin', flush=True)
     if os.environ.get('FIGOS_YES') == '1': print('FIGOS_YES=1: flashing', flush=True); return
     answer = ''
     if sys.stdin and sys.stdin.isatty():
@@ -126,19 +127,21 @@ def main():
     idf_py = boards.which('idf.py', env)
     py = boards.which('python', env) or PY
     if not idf_py: leave(1, 'ESP-IDF\'s environment has no idf.py: bin/figos doctor says what\'s wrong')
-    esptool = [py, '-m', 'esptool', '--chip', 'esp32s3']
-    # The board: FIGOS_BOARD (figos-board --board), else the one on USB, told apart by its flash chip (the 1.75C's 32 MB,
-    # the CrowPanel's 16 MB), read once here and restarted; a project without boards builds its own
+    esptool = [py, '-m', 'esptool', '--chip', 'auto']    # (which chip it is decides the board: below)
+    # The board: FIGOS_BOARD (figos-board --board), else the one on USB, told apart by its chip and its flash (an
+    # ESP32-S3 with 32 MB: the 1.75C, with 16 MB: the CrowPanel; an ESP32-C6: the 2.16), read once here and restarted; a
+    # project without boards builds its own
     board = os.environ.get('FIGOS_BOARD')
     if board and board not in boards.supported_boards():
         leave(1, f'FIGOS_BOARD {board}: no such board ({", ".join(boards.supported_boards())})')
     if not board and boards.project_has_boards(PROJECT) and PORT:
         r = subprocess.run(esptool + ['-p', PORT, '-b', '921600', '--before', 'default_reset', '--after', 'hard_reset',
                                       '--connect-attempts', '3', 'flash_id'], env=env, capture_output=True, text=True, errors='replace')
-        mb = boards.detected_mb(log_to('flash-id.log', r)) if r.returncode == 0 else None
-        board = boards.board_for_mb(mb)
+        fid = log_to('flash-id.log', r) if r.returncode == 0 else ''
+        mb, chip = boards.detected_mb(fid), boards.chip_family(boards.detected_chip(fid)) or 'esp32s3'
+        board = boards.board_for_mb(mb, chip)
         if board: print(f'the board: {boards.board_name(board)} ({mb:g} MB of flash)', flush=True)
-        elif mb: leave(1, f'a board with {mb:g} MB of flash is none figOS supports: --board ID names one ({", ".join(boards.supported_boards())})')
+        elif mb: leave(1, f'an {chip.upper().replace("ESP32", "ESP32-")} with {mb:g} MB of flash is none figOS supports: --board ID names one ({", ".join(boards.supported_boards())})')
         else: print('  flash: the board couldn\'t be told from its chip: building for the default one', flush=True)
     if board: env['FIGOS_BOARD'] = board
     # FIGOS_IDF_BUILD_DIR: absolute, or relative to the project (idf.py runs there), made absolute once for every use
@@ -176,7 +179,9 @@ def main():
                 # nothing is written without this attempt's size check
                 print(f'  flash: the chip couldn\'t be read with --before {before} (round {rnd}); trying again')
                 continue
-            why = boards.flash_refusal(boards.detected_mb(fid), boards.needed_mb(json.load(open(os.path.join(B, 'flasher_args.json')))))
+            fa = json.load(open(os.path.join(B, 'flasher_args.json')))
+            why = boards.flash_refusal(boards.detected_mb(fid), boards.needed_mb(fa), boards.chip_family(boards.detected_chip(fid)),
+                                       fa.get('extra_esptool_args', {}).get('chip'))
             if why:
                 print(why, file=sys.stderr)
                 subprocess.run(esptool + ['-p', PORT, '--before', 'no_reset', '--after', 'hard_reset', 'read_mac'], env=env, capture_output=True)

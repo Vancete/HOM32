@@ -3,7 +3,7 @@
 
   tools/static-ram.py host OBJ_DIR [--budget KB]    the host harness's OS objects (tools/host/build/…/os/*.o): .data, .bss
                                                     and common per object; FAIL past the budget (make test runs it)
-  tools/static-ram.py elf FIRMWARE.elf [--top N]    a board build: DIRAM taken by .data, .bss and IRAM code (internal RAM
+  tools/static-ram.py elf FIRMWARE.elf [--top N]    a board build (S3 or C6): DIRAM taken by .data, .bss and IRAM code (internal RAM
                                                     the heap never gets), and the largest objects in it (figos check)
 
 On the ESP32-S3 every static of the OS's (a buffer at file scope, a `static` array in a function) sits in internal RAM,
@@ -53,6 +53,10 @@ def host(objdir, budget_kb):
 DRAM = (0x3FC88000, 0x3FD00000)
 IRAM = (0x40370000, 0x403E0000)
 DIRAM_TOTAL = 341760          # what idf.py size calls DIRAM on the ESP32-S3
+# the ESP32-C6's one SRAM: data and code at the same addresses
+C6_SRAM = (0x40800000, 0x40880000)
+C6_DIRAM_TOTAL = 452112
+EM_RISCV = 243
 
 
 def elf(path, topn):
@@ -63,17 +67,20 @@ def elf(path, topn):
     secs = [struct.unpack_from('<IIIIIIIIII', b, shoff + i * shentsize) for i in range(shnum)]
     strtab = secs[shstrndx]
     name = lambda off, tab: b[tab[4] + off:b.index(b'\0', tab[4] + off)].decode()
+    c6 = struct.unpack_from('<H', b, 0x12)[0] == EM_RISCV
+    dram, iram_at, whole = (C6_SRAM, (0, 0), C6_DIRAM_TOTAL) if c6 else (DRAM, IRAM, DIRAM_TOTAL)
     data = bss = iram = 0
     for s in secs:
         nm, typ, flags, addr, off, size = s[0], s[1], s[2], s[3], s[4], s[5]
         if not (flags & 2) or size == 0: continue          # SHF_ALLOC
         if name(nm, strtab).endswith('.dummy'): continue    # .dram0.dummy: the IRAM code's span as the data bus sees it
-        if DRAM[0] <= addr < DRAM[1]:
+        if c6 and dram[0] <= addr < dram[1] and flags & 4: iram += size          # SHF_EXECINSTR
+        elif dram[0] <= addr < dram[1]:
             if typ == 8: bss += size                        # SHT_NOBITS
             else: data += size
-        elif IRAM[0] <= addr < IRAM[1]: iram += size
+        elif iram_at[0] <= addr < iram_at[1]: iram += size
     total = data + bss + iram
-    print(f'  static DIRAM {total / 1024:.1f} KB of {DIRAM_TOTAL / 1024:.0f}: .data {data / 1024:.1f}, .bss {bss / 1024:.1f}, '
+    print(f'  static DIRAM {total / 1024:.1f} KB of {whole / 1024:.0f}: .data {data / 1024:.1f}, .bss {bss / 1024:.1f}, '
           f'IRAM code {iram / 1024:.1f} ({os.path.relpath(path)})')
     sym = next((s for s in secs if s[1] == 2), None)        # SHT_SYMTAB
     if sym and topn:
@@ -81,7 +88,7 @@ def elf(path, topn):
         objs = []
         for i in range(sym[5] // 16):
             st_name, value, size, info = struct.unpack_from('<IIIB', b, sym[4] + i * 16)
-            if (info & 15) == 1 and size >= 256 and DRAM[0] <= value < DRAM[1]:     # STT_OBJECT
+            if (info & 15) == 1 and size >= 256 and dram[0] <= value < dram[1]:     # STT_OBJECT
                 objs.append((size, name(st_name, st)))
         objs.sort(reverse=True)
         print('  largest: ' + ', '.join(f'{n} {s}' for s, n in objs[:topn]))

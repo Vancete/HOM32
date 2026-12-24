@@ -816,7 +816,7 @@ static bool profile_load(const char *path)
     }
     if (prof.w != FIG_W || prof.h != FIG_H) {
         fprintf(stderr, "profile %s is %d × %d; this build of figOS draws %d × %d (FIG_W/FIG_H are fixed at build time: "
-                        "make SIZE=%d builds that size, and bin/figos picks it from the profile; design/os/multi-size.md)\n",
+                        "make SIZE=%d (or BOARD=ID) builds that size, and bin/figos picks it from the profile; design/os/multi-size.md)\n",
                 prof.name, prof.w, prof.h, FIG_W, FIG_H, prof.w);
         return false;
     }
@@ -1278,7 +1278,7 @@ static int budgets(const char *scn, bool print)
     int m = n - from;
     float *est = malloc(sizeof(float) * (m > 0 ? m : 1)), *pxs = malloc(sizeof(float) * (m > 0 ? m : 1));
     float *dr = malloc(sizeof(float) * (m > 0 ? m : 1));
-    int slow = 0, stalls = 0, alphaRun = 0, alphaWorst = 0, fbCalls = 0, worst = -1;
+    int slow = 0, stalls = 0, alphaRun = 0, alphaWorst = 0, alphaAt = 0, fbCalls = 0, worst = -1;
     // slow: a frame on the glass longer than the budget, at the panel's refresh (two refreshes, 33.65 ms, is 29.7 fps:
     // on time); a motion (5 frames or more drawn in a row) whose median frame comes at under motion_fps is slow however
     // few its frames: a short bad transition isn't averaged away by the still frames around it
@@ -1345,7 +1345,7 @@ static int budgets(const char *scn, bool print)
     for (int i = 0; i < n; i++) {
         fstat_t *s = &fs[i];
         alphaRun = s->alpha > prof.alpha_share ? alphaRun + 1 : 0;
-        if (alphaRun > alphaWorst) alphaWorst = alphaRun;
+        if (alphaRun > alphaWorst) { alphaWorst = alphaRun; alphaAt = i - alphaRun + 1; }
         fbCalls += s->fb;                         // the app's calls count from the first frame
         if (i < from) continue;                   // the timing ones skip boot's first sends
         est[i - from] = s->est_ms; pxs[i - from] = (float)s->px; dr[i - from] = s->draw_us;
@@ -1440,8 +1440,10 @@ static int budgets(const char *scn, bool print)
                     opt.os_budget ? (osMiss ? "; misses the smooth and no-stalls rules (a known OS item: design/os/performance.md)" : "")
                                   : ": the OS's drawing, not counted in the app's budgets (figOS's make test judges it)");
         B[nb - 1].timing = true; B[nb - 1].info = !opt.os_budget && osMiss; }
-    BUDGET("no full-screen alpha", alphaWorst >= prof.alpha_frames, "the app painted over %.0f%% of the panel translucent for %d frames in a row (limit %d)",
-           prof.alpha_share * 100, alphaWorst, prof.alpha_frames);
+    char alphaFrom[80];
+    if (alphaWorst) snprintf(alphaFrom, sizeof alphaFrom, " from frame %d (%s)", alphaAt, fs[alphaAt].screen);
+    BUDGET("no full-screen alpha", alphaWorst >= prof.alpha_frames, "the app painted over %.0f%% of the panel translucent for %d frames in a row%s (limit %d)",
+           prof.alpha_share * 100, alphaWorst, alphaWorst ? alphaFrom : "", prof.alpha_frames);
     BUDGET("idle", idleRate > prof.idle_px_s, "a still screen sent %.0f px a second (screen %s, %.1f s at rest; limit %.0f): "
            "redraw only when what it shows changes (whole seconds, whole pixels; a part that moves on its own: .draw_moving)", idleRate, iw >= 0 ? idle[iw].s : "-",
            iw >= 0 ? idle[iw].t : 0, prof.idle_px_s);

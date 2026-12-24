@@ -50,6 +50,12 @@ ok(boards.needed_mb({'flash_settings': {'flash_size': '32MB'}}) == 32, 'size nee
 ok(boards.flash_refusal(16, 32) and not boards.flash_refusal(32, 32) and not boards.flash_refusal(None, 32), 'refusal')
 ok(boards.flash_refusal(32, 16) and 'CrowPanel' in boards.flash_refusal(32, 16) and not boards.flash_refusal(64, 32), 'another board\'s firmware refused')
 ok(boards.board_for_mb(16) == 'crowpanel-1.28' and boards.board_for_mb(32) == 'waveshare-amoled-1.75c' and boards.board_for_mb(4) is None, 'boards by flash size')
+ok(boards.board_for_mb(16, 'esp32c6') == 'waveshare-c6-amoled-2.16' and boards.board_for_mb(32, 'esp32c6') is None, 'the C6 told from the CrowPanel by its chip')
+ok(boards.chip_family('ESP32-C6FH16 (QFN32) (revision v0.2)') == 'esp32c6' and boards.chip_family('ESP32-S3 (QFN56) (revision v0.2)') == 'esp32s3'
+   and boards.chip_family('ESP32-S3R8') == 'esp32s3' and boards.chip_family(None) is None and boards.board_chip('nope') == 'esp32s3', 'chip names')
+ok('ESP32-S3' in boards.flash_refusal(16, 16, 'esp32c6', 'esp32s3') and '2.16' in boards.flash_refusal(16, 16, 'esp32c6', 'esp32s3')
+   and not boards.flash_refusal(16, 16, 'esp32c6', 'esp32c6') and not boards.flash_refusal(16, 16, None, 'esp32c6'), 'another chip\'s firmware refused')
+ok(boards.board_build_dir('p', 'waveshare-c6-amoled-2.16') == os.path.join('p', 'build-waveshare-c6-amoled'), 'the C6\'s build folder')
 ok(boards.board_build_dir('p', 'crowpanel-1.28') == os.path.join('p', 'build-crowpanel') and boards.board_build_dir('p', None) == os.path.join('p', 'build'), 'build folders')
 
 
@@ -60,14 +66,15 @@ if os.path.basename(sys.argv[0]).startswith('idf'):
     if os.environ.get('FAKE_BUILD_FAILS'): print('error: nope'); sys.exit(1)
     b = a[a.index('-B') + 1] if '-B' in a else 'build'          # (idf.py -B DIR: relative to its own cwd, the project)
     os.makedirs(b, exist_ok=True)
-    mb = '16MB' if os.environ.get('FIGOS_BOARD') == 'crowpanel-1.28' else '32MB'   # (CMakeLists.txt: the board's sdkconfig)
+    bd = os.environ.get('FIGOS_BOARD')
+    mb = '16MB' if bd in ('crowpanel-1.28', 'waveshare-c6-amoled-2.16') else '32MB'   # (CMakeLists.txt: the board's sdkconfig)
     open(os.path.join(b, 'flash_args'), 'w').write(f'--flash_size {mb} 0x0 b.bin\n')
-    json.dump({'flash_settings': {'flash_size': mb}}, open(os.path.join(b, 'flasher_args.json'), 'w'))
+    json.dump({'flash_settings': {'flash_size': mb}, 'extra_esptool_args': {'chip': 'esp32c6' if 'c6' in (bd or '') else 'esp32s3'}}, open(os.path.join(b, 'flasher_args.json'), 'w'))
     print('Project build complete'); sys.exit(0)
 open(os.environ['FAKE_LOG'], 'a').write(' '.join(a) + '\n')
 if 'flash_id' in a or 'write_flash' in a:
     if os.environ.get('FAKE_NO_ANSWER'): print('Failed to connect'); sys.exit(2)
-    if 'flash_id' in a: print('Chip is ESP32-S3 (QFN56) (revision v0.2)\nDetected flash size: ' + os.environ['FAKE_MB'] + 'MB')
+    if 'flash_id' in a: print('Chip is ' + os.environ.get('FAKE_CHIP', 'ESP32-S3 (QFN56) (revision v0.2)') + '\nDetected flash size: ' + os.environ['FAKE_MB'] + 'MB')
 if 'read_flash' in a:                                   # the board's partition table: figOS's, or a factory board's
     import struct
     e = b'\xaa\x50\x01\x40' + struct.pack('<II', 0x1E00000, 0x200000) + b'figstore'.ljust(16, b'\0') + b'\0' * 4
@@ -130,6 +137,12 @@ with tempfile.TemporaryDirectory() as t:
     rc, out, calls = flash(t, FIGOS_BOARD='crowpanel-1.28')
     ok(rc == boards.EXIT_FLASH_SIZE and 'write_flash' not in calls and 'is the Waveshare' in out and calls.count('flash_id') == 1,
        f'the CrowPanel named, the 1.75C on USB: refused, nothing written: {rc} {out}')
+    C6 = 'ESP32-C6FH16 (QFN32) (revision v0.2)'
+    rc, out, calls = flash(t, FAKE_MB='16', FAKE_CHIP=C6)
+    ok(rc == 0 and 'AMOLED-2.16' in out and os.path.isfile(f'{t}/proj/build-waveshare-c6-amoled/flash_args') and 'write_flash' in calls,
+       f'an ESP32-C6 is the 2.16, not the CrowPanel: {rc} {out}')
+    rc, out, calls = flash(t, FAKE_MB='16', FAKE_CHIP=C6, FIGOS_BOARD='crowpanel-1.28')
+    ok(rc == boards.EXIT_FLASH_SIZE and 'write_flash' not in calls and 'ESP32-C6' in out, f'an S3 firmware refused on the C6: {rc} {out}')
     rc, out, calls = flash(t, FIGOS_BOARD='nope')
     ok(rc == 1 and 'no such board' in out and not calls, f'an unknown board: {rc} {out}')
     rc, out, calls = flash(t, FAKE_MB='8')
@@ -255,9 +268,11 @@ for f in sorted(n for n in os.listdir(pdir) if n.endswith('.json')):
     ok(isinstance(j.get('supported'), bool), f'{f}: says whether it is supported')
     if not j['supported']: ok(j['status'].startswith('unsupported'), f'{f}: labelled unsupported')
 sup = [p for p in profs.values() if p['supported']]
-ok(sorted(p['id'] for p in sup) == ['crowpanel-1.28', 'waveshare-amoled-1.75c'], 'two supported boards: the 1.75C and the CrowPanel')
+ok(sorted(p['id'] for p in sup) == ['crowpanel-1.28', 'waveshare-amoled-1.75c', 'waveshare-c6-amoled-2.16'], 'three supported boards: the 1.75C, the CrowPanel and the C6 2.16')
 p = profs['waveshare-amoled-1.75c']
 c = profs['crowpanel-1.28']
+s = profs['waveshare-c6-amoled-2.16']
+ok(s['soc']['flash_mb'] == 16 and s['soc']['psram_mb'] == 0 and s['rtc']['present'] and {'side', 'card', 'radio'} <= set(s['caps']), 'the C6 2.16: 16 MB, no PSRAM, a clock chip, a side button, a card slot, a radio')
 ok(c['soc']['flash_mb'] == 16 and 'knob' in c['caps'] and 'leds' in c['caps'] and 'imu' not in c['caps'], 'the CrowPanel: 16 MB, a knob and LEDs, no IMU')
 ok(p['soc']['flash_mb'] == 32 and not any('RTC' in s for s in p['sensors']) and p['rtc']['present'] is False, 'the 1.75C: 32 MB, no RTC')
 ok(set(p['unverified']) == {'speaker', 'charging', 'touch_edges'}, 'what is unverified is listed')
@@ -305,7 +320,9 @@ codec_roundtrip()
 def fake(*opts, run):
     with tempfile.TemporaryDirectory() as d:
         env = {**os.environ, 'FIGOS_BOARD_DIR': d}
-        p = subprocess.Popen([sys.executable, '-I', os.path.join(here, 'fake_board.py'), *opts], env=env)
+        # (Windows: a venv's python.exe only starts the real one, which would outlive p.terminate() and keep its log open)
+        exe = getattr(sys, '_base_executable', None) or sys.executable
+        p = subprocess.Popen([exe, '-I', os.path.join(here, 'fake_board.py'), *opts], env=env)
         try:
             t0 = time.time()
             while not os.path.exists(f'{d}/serial.pid') and time.time() - t0 < 5: time.sleep(0.02)

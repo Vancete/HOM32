@@ -116,7 +116,7 @@ def make(build, out, merged, tag=None, board=BOARD):
     fs = fa['flash_settings']
     manifest = {
         'schema': 1, 'product': 'figOS', 'version': version, 'commit': commit, 'idf': desc.get('git_revision', ''),
-        'board': {'id': board, 'name': prof['name'], 'chip': 'ESP32-S3', 'flash_mb': prof['soc']['flash_mb']},
+        'board': {'id': board, 'name': prof['name'], 'chip': re.match(r'ESP32(-[A-Z]\d)?', prof['soc']['chip']).group(0), 'flash_mb': prof['soc']['flash_mb']},
         'improv': True,                  # the firmware answers Improv on its USB console (core/improv.c)
         'flash': fs, 'images': images,
         'merged': {'path': mname, 'offset': 0, 'size': len(mdata), 'sha256': sha256(mdata)},

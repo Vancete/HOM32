@@ -5,7 +5,7 @@
 //                         line reaches (a 2 s countdown timer with its interrupt on, every free GPIO read before and
 //                         after)
 //   flashbench            the time each flash operation holds the caches off (sector and block erase, page and sector
-//                         writes) on a partition no one uses (assets_1, or the old table's "assets")
+//                         writes) on a partition no one uses (assets_1; the C6 2.16: rec, the last recording's place)
 #include "fig_os.h"
 #include "console.h"
 
@@ -70,13 +70,20 @@ static bool rr(uint8_t reg, uint8_t *v, size_t n) { return i2c_master_transmit_r
 static bool rw(uint8_t reg, uint8_t v) { uint8_t m[2] = { reg, v }; return i2c_master_transmit(rtc, m, 2, 50) == ESP_OK; }
 static int bcd(uint8_t v) { return (v >> 4) * 10 + (v & 15); }
 
-// the GPIOs that could carry an INT line: not the flash/PSRAM bus (26-37), not USB (19, 20); input enabled in the IO
+// the GPIOs that could carry an INT line: not the flash/PSRAM bus (S3 26-37, C6 24-30), not USB (S3 19, 20, C6 12, 13); input enabled in the IO
 // MUX (FUN_IE: a read-only change, the pin's function and output are left as they are)
+#if FIG_BOARD_WS_C6_216
+static const int cand[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23 };
+#else
 static const int cand[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 21, 38, 39, 40, 41, 42,
                             43, 44, 45, 46, 47, 48 };
+#endif
 static uint64_t levels(void)
 {
-    uint64_t in = REG_READ(GPIO_IN_REG) | (uint64_t)REG_READ(GPIO_IN1_REG) << 32;
+    uint64_t in = REG_READ(GPIO_IN_REG);
+#if SOC_GPIO_PIN_COUNT > 32
+    in |= (uint64_t)REG_READ(GPIO_IN1_REG) << 32;
+#endif
     uint64_t m = 0;
     for (size_t i = 0; i < sizeof cand / sizeof cand[0]; i++) m |= 1ULL << cand[i];
     return in & m;
@@ -119,8 +126,13 @@ static void cmd_rtc(const char *a, const char *b)
 static void cmd_flashbench(const char *a, const char *b)
 {
     // asset bank B, unused until updates fill it (1h): then this must move to a scratch region or check updmeta first
-    const esp_partition_t *p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "assets_1");
-    if (!p || p->size < 0x40000) { printf("@ERR flashbench: no assets_1 partition (layout 2)\n"); return; }
+#if FIG_BOARD_WS_C6_216
+    const char *const label = "rec";
+#else
+    const char *const label = "assets_1";
+#endif
+    const esp_partition_t *p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, label);
+    if (!p || p->size < 0x60000) { printf("@ERR flashbench: no %s partition to use\n", label); return; }
     uint8_t *page = heap_caps_malloc(4096, MALLOC_CAP_INTERNAL);   // (internal: a PSRAM source would bounce)
     if (!page) { printf("@ERR flashbench: no 4 KB of internal RAM\n"); return; }
     memset(page, 0x5A, 4096);

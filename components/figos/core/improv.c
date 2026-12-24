@@ -104,7 +104,12 @@ static void rpc(const uint8_t *d, int n)
         if (!joining) { net_status_t st; net_status(&st); if (st.state == NET_UP) result(RPC_STATE, NULL, 0); }
         return;
     case RPC_INFO: {
-        const char *s[4] = { "figOS", FIG_OS_VERSION, "ESP32-S3", link_device_name() };
+#if FIG_BOARD_WS_C6_216
+        const char *chip = "ESP32-C6";
+#else
+        const char *chip = "ESP32-S3";
+#endif
+        const char *s[4] = { "figOS", FIG_OS_VERSION, chip, link_device_name() };
         result(RPC_INFO, s, 4);
         return;
     }

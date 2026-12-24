@@ -14,7 +14,7 @@
 // an error (figos check and make test fail), and the fix is shorter words.
 //
 // Steps, adapted to what figOS has: swipe up (apps) · tap an app · swipe right (back) · top (the face) · bottom ×1
-// (the launcher, from anywhere) · top (the face again) · swipe down on the face (quick settings: they come down on the
+// (the launcher, from anywhere) · top (the face again) · the side button where there is one (its app, then the face) · swipe down on the face (quick settings: they come down on the
 // system's screens, not over an app's, where the pull down is the app's) · swipe up (close them) · swipe
 // right (notifications) · swipe left (the face) · swipe left again (tiles, when an app has one) · bottom ×2 (lock: the
 // second press within 250 ms turns the screen off; the launcher never shows) · a press or a tap (wake) · bottom hold (power) ·
@@ -41,13 +41,14 @@
 static inline float clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 static inline float lerpf(float a, float b, float t) { return a + (b - a) * t; }
 
-typedef enum { B_NONE, B_TOP, B_BOTTOM, B_KNOB } btn_t;   // B_KNOB: an arc running down the rim (turn it)
+typedef enum { B_NONE, B_TOP, B_BOTTOM, B_SIDE, B_KNOB } btn_t;   // B_KNOB: an arc running down the rim (turn it)
 typedef struct {
     const char *text;
     float path[4];                   // the ghost: from (x0, y0) to (x1, y1); all 0: none
     btn_t btn;                       // the arc at a button
     bool (*done)(void);
     bool noSkip;                     // Skip hidden (it would sit on what the step asks you to tap)
+    uint32_t needs;                  // left out on a board without these parts (FIG_HW_*)
 } step_t;
 
 static bool still(void) { return !fig_nav_moving() && !fig__home_paging(); }
@@ -55,6 +56,7 @@ static bool d_apps(void) { return fig_nav_top() == &FIG_SCREEN_LAUNCHER && still
 static bool d_app(void) { return fig_nav_depth() >= 3 && still(); }
 static bool d_back(void) { return fig_nav_top() == &FIG_SCREEN_LAUNCHER && still(); }
 static bool d_home(void) { return fig_nav_depth() == 1 && still() && fig__home_page() == FIG_PAGE_FACE; }
+static bool d_side(void) { return fig_nav_depth() > 1 && fig_nav_top() != &FIG_SCREEN_LAUNCHER && still(); }   // (the app it opens is the user's)
 static bool d_qs(void) { return fig_nav_top() == &FIG_SCREEN_QS && still(); }
 static bool d_qs_closed(void) { return fig_nav_depth() == 1 && still(); }
 static bool d_notes(void) { return fig_nav_depth() == 1 && still() && fig__home_page() == FIG_PAGE_NOTES; }
@@ -90,7 +92,7 @@ static const step_t KSTEPS[] = {
 };
 #define NKSTEPS (int)(sizeof KSTEPS / sizeof KSTEPS[0])
 
-enum { S_TILES = 10 };
+enum { S_TILES = 12 };
 static const step_t STEPS[] = {
     { "Swipe up for apps", { 233, 330, 233, 120 }, B_NONE, d_apps },
     { "Tap an app", { 233, 233, 233, 233 }, B_NONE, d_app, true },       // the ghost taps the middle app
@@ -98,6 +100,8 @@ static const step_t STEPS[] = {
     { "Press here", { 0 }, B_TOP, d_home },          // (the top button sits at 48°: the capsule must end before it)
     { "Press this button", { 0 }, B_BOTTOM, d_apps },
     { "Press here", { 0 }, B_TOP, d_home },
+    { "Press this button", { 0 }, B_SIDE, d_side, false, FIG_HW_SIDE_BUTTON },
+    { "Press here", { 0 }, B_TOP, d_home, false, FIG_HW_SIDE_BUTTON },
     { "Swipe down from the top", { 233, 20, 233, 260 }, B_NONE, d_qs },
     { "Swipe up to close", { 233, 330, 233, 120 }, B_NONE, d_qs_closed, true },   // (Skip would sit on quick settings)
     { "Swipe right for notifications", { 120, 270, 380, 270 }, B_NONE, d_notes },
@@ -140,7 +144,19 @@ static bool skip_shown(void)
 }
 static void own_bottom(void) { fig__edge_hidden = skip_shown(); }
 
-static void skip_tiles(void) { if (T.i == (knobTour() ? K_TILES : S_TILES) && fig__home_tiles() == 0) T.i++; }
+/// Past the steps this device has nothing for: a button it hasn't, tiles when no app has one.
+static void skip_absent(void)
+{
+    while (T.i < nsteps() - 1 && ((steps()[T.i].needs && !fig_has(steps()[T.i].needs)) ||
+                                  (T.i == (knobTour() ? K_TILES : S_TILES) && fig__home_tiles() == 0))) T.i++;
+}
+static float btn_deg(btn_t b)                            // core/board.h
+{
+#ifdef BOARD_BTN_SIDE_DEG
+    if (b == B_SIDE) return BOARD_BTN_SIDE_DEG;
+#endif
+    return b == B_TOP ? BOARD_BTN_TOP_DEG : BOARD_BTN_BOTTOM_DEG;
+}
 
 void fig_tour_start(void)
 {
@@ -178,7 +194,7 @@ void fig_tour_step(float dt)
     }
     T.i++; T.t = 0; T.wait = 0; T.told = false;
     turns0 = fig__rotary_turns();
-    skip_tiles();
+    skip_absent();
     own_bottom();
 }
 
@@ -207,7 +223,7 @@ static void instruction(const step_t *s, const fig_theme_t *th)
 {
     fig_curved_style_t st = fig_curved_top(&FIG_TYPE_ARC_SMALL);              // the top bar's capsule labels
     float cap = fig_text_cap_height(&FIG_TYPE_ARC_SMALL);
-    const bool btn = (s->btn == B_TOP || s->btn == B_BOTTOM) && !knobTour();   // (the knob's press lights the whole rim)
+    const bool btn = s->btn != B_NONE && s->btn != B_KNOB && !knobTour();   // (the knob's press lights the whole rim)
 #if FIG_GLASS_CORNER
     if (btn && (BOARD_BTN_TOP_DEG < 34 || BOARD_BTN_BOTTOM_DEG > 326)) {      // the buttons are over it: straight, below their hint
         const float y = FIG_REF_C - BAND_MID + 28, w = fig_text_width(&FIG_TYPE_ARC_SMALL, s->text) + 2 * FIG_PAD_SCREEN;
@@ -222,7 +238,7 @@ static void instruction(const step_t *s, const fig_theme_t *th)
     float text = fig_curved_sweep(&st, s->text), half = text / 2 + FIG_PAD_SCREEN * px2deg;   // the capsule's tips
     float limit = BAND_MAX;
     if (btn) {                                             // and clear of the button's arc
-        float deg = s->btn == B_TOP ? BOARD_BTN_TOP_DEG : BOARD_BTN_BOTTOM_DEG;
+        float deg = btn_deg(s->btn);
         float near = fminf(deg, 360 - deg) - BTN_HALF - BTN_CLEAR;
         if (near < limit) limit = near;
     }
@@ -256,7 +272,7 @@ void fig_tour_draw(void)
     } else if (s->btn != B_NONE) {                               // the button: a short arc on the rim beside it, pulsing
         // where the button sits round the glass, degrees clockwise from 12 (the 1.75C, measured from a photo of the
         // board and set on it: the top button at about 48°, the bottom one at about 128°)
-        float deg = s->btn == B_TOP ? BOARD_BTN_TOP_DEG : BOARD_BTN_BOTTOM_DEG;   // (core/board.h)
+        float deg = btn_deg(s->btn);
         float mid = (deg - 90) * FIG_PI / 180, half = BTN_HALF * FIG_PI / 180;    // (gfx angles: 0 at 3 o'clock)
         float k = 0.5f + 0.5f * sinf(T.t * 4.2f);                // about 0.7 pulses a second
         fig_rim_arc(&f, 224, 14 + 6 * k, mid - half - 0.03f * k, mid + half + 0.03f * k, th->primary, 0.18f + 0.14f * k);   // (its halo kept off Skip's bowl)

@@ -1,4 +1,4 @@
-# figOS on the Waveshare ESP32-S3-Touch-AMOLED-1.75C: the OS (components/figos) with its reference apps (apps/).
+# figOS on the Waveshare ESP32-S3-Touch-AMOLED-1.75C and the boards below: the OS (components/figos) with its reference apps (apps/).
 # Build: . ~/esp/esp-idf/export.sh && idf.py build (flash: bin/figos-board flash).
 cmake_minimum_required(VERSION 3.16)
 set(EXTRA_COMPONENT_DIRS ${CMAKE_CURRENT_LIST_DIR}/apps)

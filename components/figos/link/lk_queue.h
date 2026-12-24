@@ -62,6 +62,11 @@ int lkq_send(lkq_t *q, const char *app, const uint8_t host[LKS_HOST], uint8_t ki
 /// A file (data and meta copied; written to flash over the next steps). The same codes.
 int lkq_send_file(lkq_t *q, const char *app, const uint8_t host[LKS_HOST], int ttl_s, const char *path, const void *meta, int mlen,
                   const void *data, int len, uint32_t quota, uint64_t *msg_id);
+/// The same with the bytes read as they're written (nothing copied): read is asked for them in order, each once, on the
+/// steps; done says it won't be asked again (written, given up, revoked). Neither is called when this returns an error.
+typedef struct { bool (*read)(void *ctx, uint32_t at, void *to, uint32_t n); void (*done)(void *ctx); void *ctx; } lkq_src_t;
+int lkq_send_file_from(lkq_t *q, const char *app, const uint8_t host[LKS_HOST], int ttl_s, const char *path, const void *meta, int mlen,
+                       const lkq_src_t *src, int len, uint32_t quota, uint64_t *msg_id);
 /// Still to be acknowledged (in memory or on flash).
 bool lkq_pending(lkq_t *q, const char *app, uint64_t msg_id);
 /// Its pending messages' ids (oldest first): how many there are (up to max written).

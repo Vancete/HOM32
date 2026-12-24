@@ -1,4 +1,4 @@
-// figOS: a small-screen OS for the ESP32-S3 AMOLED board, looking and moving like Wear OS 6
+// figOS: a small-screen OS for ESP32 boards with a touch display, looking and moving like Wear OS 6
 // (Material 3 Expressive). Apps register here and get the OS's services and its UI toolkit.
 //
 // This one include is the whole app API: the headers in components/figos/include. What isn't there is the OS's own.

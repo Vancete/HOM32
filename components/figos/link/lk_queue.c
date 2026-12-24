@@ -36,6 +36,7 @@ typedef struct {
     bool used, started;
     lks_msg_t m;
     uint8_t *data, *meta;                // PSRAM copies
+    lkq_src_t src;                       // or a file's bytes from here (src.read), a chunk at a time
     uint32_t written;                    // a file: bytes on flash so far
 } job_t;
 
@@ -206,7 +207,13 @@ lkq_t *lkq_open(lks_t *store, const lkq_io_t *io, uint32_t boot)
 
 // ----- sending -----
 
-static void job_free(job_t *j) { FREE(j->data); FREE(j->meta); memset(j, 0, sizeof *j); }
+static void job_free(job_t *j)
+{
+    lkq_src_t src = j->src;
+    FREE(j->data); FREE(j->meta);
+    memset(j, 0, sizeof *j);
+    if (src.done) src.done(src.ctx);
+}
 
 uint32_t lkq_used(lkq_t *q, const char *app)
 {
@@ -216,9 +223,9 @@ uint32_t lkq_used(lkq_t *q, const char *app)
 }
 
 static int enqueue(lkq_t *q, const char *app, const uint8_t *host, uint8_t kind, int ttl_s, const char *path, const void *meta, int mlen,
-                   const void *data, int len, bool file, uint32_t quota, uint64_t *msg_id)
+                   const void *data, const lkq_src_t *src, int len, bool file, uint32_t quota, uint64_t *msg_id)
 {
-    if (!app || !*app || strlen(app) >= LKS_APP || !lk_path_ok(path) || len < 0 || (len && !data) || mlen < 0 || (mlen && !meta)) return LK_E_BAD_FRAME;
+    if (!app || !*app || strlen(app) >= LKS_APP || !lk_path_ok(path) || len < 0 || (len && !data && !(src && src->read)) || mlen < 0 || (mlen && !meta)) return LK_E_BAD_FRAME;
     if ((kind != LK_KIND_QUEUE && kind != LK_KIND_LATEST) || (ttl_s <= 0 && !(ttl_s == -1 && kind == LK_KIND_QUEUE))) return LK_E_BAD_FRAME;
     if (file ? (!len || (uint32_t)len > LKS_FILE_MAX || mlen > LKS_META_MAX) : len > LKS_BODY_MAX) return LK_E_TOO_BIG;
     uint32_t need = (uint32_t)len + (uint32_t)mlen + 256 + (file ? ((uint32_t)len / LKS_CHUNK_MAX + 1) * 64 : 0);
@@ -241,10 +248,10 @@ static int enqueue(lkq_t *q, const char *app, const uint8_t *host, uint8_t kind,
         for (int d = 0; d < DROPS; d++) have += !q->drops[d].used;
         if (need > have) return LK_E_FULL;
     }
-    j->data = len ? ALLOC((size_t)len) : NULL;
+    j->data = len && data ? ALLOC((size_t)len) : NULL;
     j->meta = mlen ? ALLOC((size_t)mlen) : NULL;
-    if ((len && !j->data) || (mlen && !j->meta)) { job_free(j); return LK_E_FULL; }
-    if (len) memcpy(j->data, data, (size_t)len);
+    if ((len && data && !j->data) || (mlen && !j->meta)) { job_free(j); return LK_E_FULL; }
+    if (len && data) memcpy(j->data, data, (size_t)len);
     if (mlen) memcpy(j->meta, meta, (size_t)mlen);
     // a newer LATEST replaces a pending one for its path: never sent again (in memory at once; on flash a DROP)
     if (kind == LK_KIND_LATEST) {
@@ -264,6 +271,7 @@ static int enqueue(lkq_t *q, const char *app, const uint8_t *host, uint8_t kind,
         }
     }
     j->used = true;
+    if (!data && src) j->src = *src;
     lks_msg_t *m = &j->m;
     memset(m, 0, sizeof *m);
     strncpy(m->app, app, LKS_APP - 1);
@@ -288,13 +296,29 @@ static int enqueue(lkq_t *q, const char *app, const uint8_t *host, uint8_t kind,
 int lkq_send(lkq_t *q, const char *app, const uint8_t host[LKS_HOST], uint8_t kind, int ttl_s, const char *path, const void *body, int len,
              uint32_t quota, uint64_t *msg_id)
 {
-    return enqueue(q, app, host, kind, ttl_s, path, NULL, 0, body, len, false, quota, msg_id);
+    return enqueue(q, app, host, kind, ttl_s, path, NULL, 0, body, NULL, len, false, quota, msg_id);
 }
 
 int lkq_send_file(lkq_t *q, const char *app, const uint8_t host[LKS_HOST], int ttl_s, const char *path, const void *meta, int mlen,
                   const void *data, int len, uint32_t quota, uint64_t *msg_id)
 {
-    return enqueue(q, app, host, LK_KIND_QUEUE, ttl_s, path, meta, mlen, data, len, true, quota, msg_id);
+    return enqueue(q, app, host, LK_KIND_QUEUE, ttl_s, path, meta, mlen, data, NULL, len, true, quota, msg_id);
+}
+
+int lkq_send_file_from(lkq_t *q, const char *app, const uint8_t host[LKS_HOST], int ttl_s, const char *path, const void *meta, int mlen,
+                       const lkq_src_t *src, int len, uint32_t quota, uint64_t *msg_id)
+{
+    return enqueue(q, app, host, LK_KIND_QUEUE, ttl_s, path, meta, mlen, NULL, src, len, true, quota, msg_id);
+}
+
+/// The next chunk of a file on its way to flash, from its copy or its reader.
+static bool write_chunk(lkq_t *q, job_t *j, uint32_t n)
+{
+    if (!j->src.read) return lks_file_chunk(q->s, j->written, j->data + j->written, n);
+    uint8_t *b = ALLOC(n);
+    bool ok = b && j->src.read(j->src.ctx, j->written, b, n) && lks_file_chunk(q->s, j->written, b, n);
+    FREE(b);
+    return ok;
 }
 
 bool lkq_pending(lkq_t *q, const char *app, uint64_t id)
@@ -636,7 +660,7 @@ void lkq_step(lkq_t *q, bool may_write)
             for (int k = 0; k < 1 && j->written < m.len; k++) {   // a chunk a frame: a short flash stall each
                 uint32_t n = m.len - j->written;
                 if (n > LKS_CHUNK_MAX) n = LKS_CHUNK_MAX;
-                if (!lks_file_chunk(q->s, j->written, j->data + j->written, n)) {
+                if (!write_chunk(q, j, n)) {
                     lks_file_abort(q->s);
                     q->io.done(q->io.ctx, m.app, m.host, mid(m.stream, m.seq), m.path, LK_E_FULL);
                     job_free(j);

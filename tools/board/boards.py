@@ -18,7 +18,7 @@ detached process, ESP-IDF's environment and Python, and the simulator's control 
 """
 import glob, json, os, re, secrets, socket, subprocess, sys, time
 
-ESPRESSIF_VID = 0x303a        # the ESP32-S3's built-in USB serial: 303a:1001
+ESPRESSIF_VID = 0x303a        # the ESP32-S3's and the ESP32-C6's built-in USB serial: 303a:1001
 EXIT_SEVERAL, EXIT_NONE, EXIT_FLASH_SIZE, EXIT_UNCONFIRMED = 2, 3, 4, 5
 WIN = sys.platform == 'win32'
 
@@ -177,6 +177,7 @@ def idf_env(path=None, base=None):
     dump = 'import os,json;print(json.dumps(dict(os.environ)))'      # (no spaces: no quoting on either shell)
     if WIN:
         for k in ('MSYSTEM', 'MSYSTEM_PREFIX', 'MINGW_PREFIX'): base.pop(k, None)   # (ESP-IDF refuses to export inside MSYS)
+        if '.CMD' not in base.get('PATHEXT', '').upper(): base['PATHEXT'] = '.COM;.EXE;.BAT;.CMD'   # (some shells drop it: idf.py isn't found then)
         # (no ErrorActionPreference=Stop: export.ps1 writes warnings that aren't failures; what counts is idf.py after it)
         ps = (f". '{script}' *> $null; if (-not (Get-Command idf.py -ErrorAction SilentlyContinue)) {{ exit 3 }}; "
               f"Write-Output '{marker}'; & '{sys.executable}' -I -c '{dump}'")
@@ -252,6 +253,13 @@ def detected_chip(esptool_output):
     return m.group(1).strip() if m else None
 
 
+def chip_family(name):
+    """esptool's name of a chip ("esp32s3", "esp32c6"), from its own words ("ESP32-C6FH16 (QFN32) (revision v0.2)") or a
+    profile's ("ESP32-S3R8"); None when it isn't one."""
+    m = re.match(r'ESP32(?:-([A-Z])(\d))?', name or '')
+    return m and ('esp32' + (m.group(1) or '').lower() + (m.group(2) or ''))
+
+
 def table_labels(b):
     """The labels of a partition table image (0x8000, 0xC00 bytes): [] when there is none (erased flash, other data)."""
     out = []
@@ -298,9 +306,15 @@ def board_name(bid):
     return supported_boards().get(bid, {}).get('name', bid)
 
 
-def board_for_mb(mb):
-    """The supported board with a flash chip of mb MB (the 1.75C has 32, the CrowPanel 16), None when none or several do."""
-    hits = [b for b, j in supported_boards().items() if j['soc'].get('flash_mb') == mb]
+def board_chip(bid):
+    """esptool's name of a board's chip; the ESP32-S3 for one it doesn't know (a product's own)."""
+    return chip_family(supported_boards().get(bid, {}).get('soc', {}).get('chip')) or 'esp32s3'
+
+
+def board_for_mb(mb, chip='esp32s3'):
+    """The supported board with this chip and mb MB of flash (ESP32-S3: the 1.75C has 32, the CrowPanel 16; ESP32-C6: the
+    2.16 has 16), None when none or several do."""
+    hits = [b for b, j in supported_boards().items() if j['soc'].get('flash_mb') == mb and board_chip(b) == chip]
     return hits[0] if len(hits) == 1 else None
 
 
@@ -315,12 +329,17 @@ def project_has_boards(project):
     except OSError: return False
 
 
-def flash_refusal(have, need):
+def flash_refusal(have, need, chip=None, built_for=None):
     """Why this build can't go on this chip (a sentence), or None. An unknown size isn't a refusal: esptool's own
     size checks still apply. A chip bigger than the build is refused too when it is another supported board's (a
-    CrowPanel build on the 1.75C): the firmware would boot and drive pins that board doesn't have."""
+    CrowPanel build on the 1.75C): the firmware would boot and drive pins that board doesn't have. chip, built_for:
+    esptool's names of the chip that's there and of the one the build is for (flasher_args.json), when known."""
+    if chip and built_for and chip != built_for:
+        there = board_for_mb(have, chip)
+        return (f'this firmware is for the {built_for.upper().replace("ESP32", "ESP32-")} and this board has an {chip.upper().replace("ESP32", "ESP32-")}'
+                + (f': it is the {board_name(there)} (bin/figos-board flash finds the board itself; --board {there} names it)' if there else ''))
     if have is None or need is None or have == need: return None
-    there, built = board_for_mb(have), board_for_mb(need)
+    there, built = board_for_mb(have, chip or 'esp32s3'), board_for_mb(need, built_for or 'esp32s3')
     if have > need and not (there and built and there != built): return None
     if have < need:
         why = f'this firmware needs {need} MB of flash and this board has {have:g} MB. Its partitions end past the chip, so it would not boot'

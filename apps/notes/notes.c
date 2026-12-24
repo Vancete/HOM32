@@ -92,16 +92,17 @@ static struct {
     // Quick note: the recording in the blind
     bool recording, drop;
     float level[LEVELS]; int li;
-    uint8_t *undoWav; size_t undoLen; uint32_t undoMs; double undoUntil;   // × keeps it 4 s for Undo
+    const int16_t *undoPcm; size_t undoN; double undoUntil;                // × keeps it 4 s for Undo (the mic's own copy: until the next recording)
+    struct { bool on; adpcm_t e; } clip; // a recording encoded as it's written to flash: no room for its WAV
     // the open note
-    struct { char id[24]; bool ro, loaded, dirty, gone; int rev, getReq; uint32_t at; double editT, retryAt; char *buf; int got; char meta[48]; } o;
-    char *base; int baseLen;             // the text as the Mac last has it (the ops are against it)
+    struct { char id[24]; bool ro, loaded, dirty, gone; int rev, getReq; uint32_t at; double editT, retryAt; char *buf; int got, room; char meta[48]; } o;
+    char *base; int baseLen, baseRoom;             // the text as the Mac last has it (the ops are against it)
     uint32_t dict;                       // the dictation in flight (its pill's id; "d<n>" on the wire)
     bool dictWaitingMac;
     double dictT0;                       // when the mic was let go (the log's "release → note/dictated")
     char dictSel[204];                   // the selected words it replaces (meta "sel"), ≤ 200 bytes
     // the live path: the clip as live messages, then a request (its reply is note/dictated); kept for the durable file
-    struct { bool on; uint32_t d; uint8_t *wav; size_t sz, at; char *meta, *req; uint8_t *buf; int rid; double prog; } lv;
+    struct { bool on; uint32_t d; uint8_t *wav; size_t n, sz, at; char *meta, *req; uint8_t *buf; int rid; double prog; } lv;
     // a toast: a card with a line, maybe an action (Undo)
     struct { char s[64]; double t0, dur; void (*act)(void); } toast;
     char barLabel[24], sWhere[72], sClean[56], sMic[48];
@@ -342,8 +343,37 @@ static void ask_list(int from)
 
 // ----- Quick note: its blind is the recording -----
 
-static bool add_voice_wav(const uint8_t *wav, size_t sz, uint32_t ms)
+static bool clip_read(void *ctx, uint32_t at, void *to, uint32_t n) { (void)ctx; (void)at; adpcm_next(&N.clip.e, to, n); return true; }
+static void clip_done(void *ctx) { (void)ctx; if (Np) N.clip.on = false; }
+
+/// A recording's WAV in memory; NULL where memory is short (30 s take 240 KB, and the queue copies it): it's then
+/// encoded from the mic service's own copy as it goes to flash (send_clip), and nothing records until it's there.
+static uint8_t *encode(const int16_t *pcm, size_t n)
 {
+    size_t sz = adpcm_wav_size(n);
+    if (heap_caps_get_free_size(MALLOC_CAP_SPIRAM) < 4 * sz + 96 * 1024) return NULL;
+    uint8_t *wav = heap_caps_malloc(sz, MALLOC_CAP_SPIRAM);
+    if (wav) adpcm_wav(pcm, n, FIG_MIC_RATE, wav);
+    return wav;
+}
+
+/// n samples as a durable file: wav, or pcm when wav is NULL.
+static fig_err_t send_clip(const char *path, const char *meta, const uint8_t *wav, const int16_t *pcm, size_t n, int ttl, uint64_t *msg)
+{
+    fig_link_send_t opt = { .host = host_id(), .flags = FIG_LINK_QUEUE, .ttl_s = ttl };
+    if (!wav) {
+        if (N.clip.on) return FIG_ERR_BUSY;
+        adpcm_begin(&N.clip.e, pcm, n, FIG_MIC_RATE);
+        opt.read = clip_read; opt.read_done = clip_done;
+    }
+    fig_err_t r = fig_link_send_file(&NOTES_APP, path, meta, (int)strlen(meta), wav, (int)adpcm_wav_size(n), &opt, msg);
+    if (!wav && r == FIG_OK) N.clip.on = true;
+    return r;
+}
+
+static bool add_voice(const int16_t *pcm, size_t n)
+{
+    const uint32_t ms = (uint32_t)(n * 1000 / FIG_MIC_RATE);
     if (N.count == MAXN) N.count--;
     memmove(&N.n[1], &N.n[0], sizeof N.n[0] * (size_t)N.count);
     N.count++;
@@ -355,9 +385,10 @@ static bool add_voice_wav(const uint8_t *wav, size_t sz, uint32_t ms)
     else snprintf(x->id, sizeof x->id, "n%08x", (unsigned)esp_random());
     x->at = wall(); x->pending = 1; x->ms100 = (uint16_t)(ms / 100); x->rev = 1;
     char meta[160];
-    int ml = snprintf(meta, sizeof meta, "{\"id\":\"%s\",\"at\":%u,\"ms\":%u,\"rate\":%d,\"codec\":\"ima-adpcm\"}", x->id, (unsigned)x->at, (unsigned)ms, FIG_MIC_RATE);
-    fig_err_t r = fig_link_send_file(&NOTES_APP, "note/voice", meta, ml, wav, (int)sz,
-                                     &(fig_link_send_t){ .host = host_id(), .flags = FIG_LINK_QUEUE, .ttl_s = FIG_LINK_NO_EXPIRY }, &x->msg);
+    snprintf(meta, sizeof meta, "{\"id\":\"%s\",\"at\":%u,\"ms\":%u,\"rate\":%d,\"codec\":\"ima-adpcm\"}", x->id, (unsigned)x->at, (unsigned)ms, FIG_MIC_RATE);
+    uint8_t *wav = encode(pcm, n);
+    fig_err_t r = send_clip("note/voice", meta, wav, pcm, n, FIG_LINK_NO_EXPIRY, &x->msg);
+    heap_caps_free(wav);
     if (r != FIG_OK) {
         ESP_LOGW(TAG, "voice note not queued: %d", r);
         memmove(&N.n[0], &N.n[1], sizeof N.n[0] * (size_t)(N.count - 1));
@@ -368,23 +399,15 @@ static bool add_voice_wav(const uint8_t *wav, size_t sz, uint32_t ms)
     save_list();
     N.ver++;
     shownVer = -1;                       // (the list back at its top: the new note there)
-    ESP_LOGI(TAG, "voice note %s queued: %.1f s, %u bytes", x->id, ms / 1000.0f, (unsigned)sz);
+    ESP_LOGI(TAG, "voice note %s queued: %.1f s, %u bytes", x->id, ms / 1000.0f, (unsigned)adpcm_wav_size(n));
     return true;
-}
-
-static uint8_t *encode(const int16_t *pcm, size_t n, size_t *sz)
-{
-    *sz = adpcm_wav_size(n);
-    uint8_t *wav = heap_caps_malloc(*sz, MALLOC_CAP_SPIRAM);
-    if (wav) adpcm_wav(pcm, n, FIG_MIC_RATE, wav);
-    return wav;
 }
 
 static void undo_drop(void)
 {
-    if (!N.undoWav) return;
-    bool ok = add_voice_wav(N.undoWav, N.undoLen, N.undoMs);
-    heap_caps_free(N.undoWav); N.undoWav = NULL;
+    if (!N.undoPcm) return;
+    bool ok = add_voice(N.undoPcm, N.undoN);
+    N.undoPcm = NULL;
     fig_sfx(ok ? FIG_SFX_SUCCESS : FIG_SFX_FAILURE);
     N.toast.s[0] = 0;
 }
@@ -406,7 +429,9 @@ static void quick_opened(void)
         fig_menu_close();
         return;
     }
+    if (N.clip.on) { toast("Still saving the last one", 2, NULL); fig_menu_close(); return; }
     fig_sfx(FIG_SFX_START);
+    N.undoPcm = NULL;                    // (this recording takes its place)
     if (!fig_mic_start(&NOTES_APP)) { toast("The microphone is busy", 2, NULL); fig_menu_close(); return; }
     N.recording = true;
 }
@@ -419,20 +444,15 @@ static void quick_closed(void)
     size_t n = 0;
     const int16_t *pcm = fig_mic_stop(&NOTES_APP, &n);
     bool speech = pcm && fig_mic_speech();
-    uint32_t ms = (uint32_t)(n * 1000 / FIG_MIC_RATE);
     if (N.drop) {
         N.drop = false;
-        heap_caps_free(N.undoWav); N.undoWav = NULL;
-        if (speech) { N.undoWav = encode(pcm, n, &N.undoLen); N.undoMs = ms; N.undoUntil = fig_now() + 4; }
+        N.undoPcm = speech ? pcm : NULL; N.undoN = n; N.undoUntil = fig_now() + 4;
         fig_sfx(FIG_SFX_FAILURE);
-        toast(speech && N.undoWav ? "Deleted · Undo" : "Deleted", 4, speech && N.undoWav ? undo_drop : NULL);
+        toast(speech ? "Deleted · Undo" : "Deleted", 4, speech ? undo_drop : NULL);
         return;
     }
     if (!speech) { fig_sfx(FIG_SFX_FAILURE); toast("Nothing recorded", 2, NULL); return; }
-    size_t sz;
-    uint8_t *wav = encode(pcm, n, &sz);
-    bool ok = wav && add_voice_wav(wav, sz, ms);
-    heap_caps_free(wav);
+    bool ok = add_voice(pcm, n);
     fig_sfx(ok ? FIG_SFX_SUCCESS : FIG_SFX_FAILURE);
     if (!ok) toast("Not saved: storage full", 2.5, NULL);
 }
@@ -731,6 +751,17 @@ static void set_meta(uint32_t at, bool ro)
     if (TV) TV->meta = N.o.meta;
 }
 
+/// Room for n bytes at *p (kept: what it holds), a little over; false when there's none. (16 KB each for the longest note.)
+static bool room_for(char **p, int *room, int n)
+{
+    if (*p && n <= *room) return true;
+    char *q = heap_caps_realloc(*p, (size_t)n + 256, MALLOC_CAP_SPIRAM);
+    if (!q) return false;
+    *p = q; *room = n + 256;
+    return true;
+}
+static void got_free(void) { heap_caps_free(N.o.buf); N.o.buf = NULL; N.o.room = 0; }
+
 /// The note's whole text came (or the Mac's newer version): it is what the edits are made against now.
 static void dict_drop(void);
 static void note_loaded(const char *text, int n, int rev)
@@ -739,7 +770,8 @@ static void note_loaded(const char *text, int n, int rev)
     if (N.dict) { dict_drop(); toast("The note changed: say it again", 2, NULL); }   // (its pill goes with the old text)
     fig_textview_set(TV, text, n);
     TV->editable = !N.o.ro;
-    if (N.base && n <= FIG_TEXT_MAX) { memcpy(N.base, text, (size_t)n); N.baseLen = n; }
+    if (room_for(&N.base, &N.baseRoom, n)) { memcpy(N.base, text, (size_t)n); N.baseLen = n; }
+    else { heap_caps_free(N.base); N.base = NULL; N.baseRoom = 0; TV->editable = false; toast("Not enough memory to edit it", 2.5, NULL); }
     N.o.rev = rev; N.o.loaded = true; N.o.dirty = false;
 }
 
@@ -759,20 +791,21 @@ static void got_note(int status, const fig_link_msg_t *r, void *ctx)
     const char *id = jstr(j, "id"), *text = jstr(j, "text");
     int from = (int)jnum(j, "from", 0), rev = (int)jnum(j, "rev", 0);
     bool more = cJSON_IsTrue(cJSON_GetObjectItem(j, "more"));
-    if (id && text && !strcmp(id, N.o.id) && N.o.buf) {
+    if (id && text && !strcmp(id, N.o.id)) {
         int tl = (int)strlen(text);
         if (from == 0) N.o.got = 0;
         bool whole = true;
-        if (from == N.o.got && N.o.got + tl <= FIG_TEXT_MAX && memchr(text, 0, (size_t)tl) == NULL) { memcpy(N.o.buf + N.o.got, text, (size_t)tl); N.o.got += tl; }
+        if (from == N.o.got && N.o.got + tl <= FIG_TEXT_MAX && memchr(text, 0, (size_t)tl) == NULL && room_for(&N.o.buf, &N.o.room, N.o.got + tl)) { memcpy(N.o.buf + N.o.got, text, (size_t)tl); N.o.got += tl; }
         else { whole = false; more = false; }                          // (out of order, or too long for the device)
         N.o.ro = cJSON_IsTrue(cJSON_GetObjectItem(j, "ro"));
         if (more) ask_note(N.o.got);
         else if (whole) note_loaded(N.o.buf, N.o.got, rev);
         else {                                                         // what came shows; editing it would edit a part
-            fig_textview_set(TV, N.o.buf, N.o.got); TV->editable = false;
+            if (TV) { fig_textview_set(TV, N.o.buf, N.o.got); TV->editable = false; }
             toast(N.o.got + tl > FIG_TEXT_MAX ? "Too long to edit here" : "Opened in part: read only", 2.5, NULL);
         }
         ESP_LOGI(TAG, "note/get %s: %d bytes%s (rev %d)", id, N.o.got, more ? ", more" : "", rev);
+        if (!more) got_free();
     }
     cJSON_Delete(j);
 }
@@ -790,11 +823,10 @@ static void readonly_tap(fig_textview_t *tv) { (void)tv; toast(N.o.loaded ? "Edi
 static void dict_allowed(bool allowed, void *ctx) { (void)ctx; if (allowed) toast("Now hold the mic to talk", 2, NULL); }
 #define LIVE_CHUNK 3900                  // audio bytes in one note/dictate/audio (the host's LIVE_CHUNK_MAX)
 #define LIVE_TIMEOUT_MS 8000            // and 1 s more for every 8 s said (the Mac transcribes it all)
-static fig_err_t dict_file(const uint8_t *wav, size_t sz, const char *meta)
+static fig_err_t dict_file(const uint8_t *wav, const int16_t *pcm, size_t n, const char *meta)
 {
     uint64_t mid;
-    return fig_link_send_file(&NOTES_APP, "note/dictate", meta, (int)strlen(meta), wav, (int)sz,
-                              &(fig_link_send_t){ .host = host_id(), .flags = FIG_LINK_QUEUE, .ttl_s = 3600 }, &mid);
+    return send_clip("note/dictate", meta, wav, pcm, n, 3600, &mid);
 }
 static void live_free(void)
 {
@@ -808,7 +840,7 @@ static void live_fail(const char *why, int code)
 {
     ESP_LOGW(TAG, "live dictation d%u: %s (%d), %.0f ms after release: the file instead", (unsigned)N.lv.d, why, code, (fig_now() - N.dictT0) * 1000);
     if (N.dict == N.lv.d && N.lv.wav && N.lv.meta) {
-        if (dict_file(N.lv.wav, N.lv.sz, N.lv.meta) != FIG_OK) {
+        if (dict_file(N.lv.wav, NULL, N.lv.n, N.lv.meta) != FIG_OK) {
             if (TV) fig_textview_unpend(TV, N.dict);
             N.dict = 0;
             toast("Not sent: storage full", 2, NULL);
@@ -854,8 +886,8 @@ static void send_dictation(const int16_t *pcm, size_t n)
 {
     char before[201], after[121];
     fig_textview_context(TV, before, sizeof before, after, sizeof after);
-    size_t sz;
-    uint8_t *wav = encode(pcm, n, &sz);
+    const size_t sz = adpcm_wav_size(n);
+    uint8_t *wav = encode(pcm, n);
     cJSON *o = cJSON_CreateObject();
     char d[16];
     snprintf(d, sizeof d, "d%u", (unsigned)N.dict);
@@ -872,14 +904,14 @@ static void send_dictation(const int16_t *pcm, size_t n)
     if (live && !buf) live = false;
     if (live) {
         if (N.lv.on) live_free();
-        N.lv.on = true; N.lv.d = N.dict; N.lv.wav = wav; N.lv.sz = sz; N.lv.at = 0; N.lv.meta = meta; N.lv.req = req; N.lv.buf = buf; N.lv.rid = 0; N.lv.prog = fig_now();
+        N.lv.on = true; N.lv.d = N.dict; N.lv.wav = wav; N.lv.n = n; N.lv.sz = sz; N.lv.at = 0; N.lv.meta = meta; N.lv.req = req; N.lv.buf = buf; N.lv.rid = 0; N.lv.prog = fig_now();
         N.dictWaitingMac = false;
         fig_textview_pending_wait(TV, N.dict, NULL);
         ESP_LOGI(TAG, "note/dictate %s into %s: %.1f s, %u bytes, live", d, N.o.id, n / (float)FIG_MIC_RATE, (unsigned)sz);
         live_pump();
         return;
     }
-    fig_err_t r = wav && meta ? dict_file(wav, sz, meta) : FIG_ERR_FULL;
+    fig_err_t r = meta ? dict_file(wav, pcm, n, meta) : FIG_ERR_FULL;
     cJSON_free(meta); cJSON_free(req);
     heap_caps_free(wav);
     if (r != FIG_OK) { fig_textview_unpend(TV, N.dict); N.dict = 0; toast("Not sent: storage full", 2, NULL); return; }
@@ -908,7 +940,9 @@ static void tv_mic(fig_textview_t *tv, int ev)
             else fig_permission_request(&NOTES_APP, FIG_PERM_MIC, dict_allowed, NULL);
             return;
         }
+        if (N.clip.on) { toast("Still saving the last one", 2, NULL); return; }
         fig_sfx(FIG_SFX_START);
+        N.undoPcm = NULL;
         if (!fig_mic_start(&NOTES_APP)) { toast("The microphone is busy", 2, NULL); return; }
         char seq[12] = "";
         fig_settings_get(&NOTES_APP, "nts.dseq", seq, sizeof seq);
@@ -951,18 +985,15 @@ static void open_note(int k)
         if (!TV) return;
         TV->title_first_line = true; TV->on_change = tv_change; TV->on_mic = tv_mic; TV->on_readonly_tap = readonly_tap;
     }
-    if (!N.o.buf) N.o.buf = heap_caps_malloc(FIG_TEXT_MAX + 1, MALLOC_CAP_SPIRAM);
-    if (!N.base) N.base = heap_caps_malloc(FIG_TEXT_MAX + 1, MALLOC_CAP_SPIRAM);
-    if (!N.o.buf || !N.base) return;
     fig_sfx(FIG_SFX_CLICK);
     memset(&N.o, 0, offsetof(typeof(N.o), buf));
     snprintf(N.o.id, sizeof N.o.id, "%s", x->id);
     N.o.ro = x->ro; N.o.at = x->at; N.o.rev = x->rev; N.o.got = 0;
     N.dict = 0;
     // what the list knows shows at once (read only until the whole text has come)
-    char *t = N.o.buf;
-    int n = snprintf(t, FIG_TEXT_MAX, "%s\n%s", x->title, x->prev);
-    fig_textview_set(TV, t, n < FIG_TEXT_MAX ? n : FIG_TEXT_MAX);
+    char t[sizeof x->title + sizeof x->prev + 2];
+    snprintf(t, sizeof t, "%s\n%s", x->title, x->prev);
+    fig_textview_set(TV, t, (int)strlen(t));
     TV->editable = false;
     set_meta(x->at, x->ro);
     if (reachable()) ask_note(0);
@@ -1021,6 +1052,7 @@ static void flush_edit(void)
     fig_text_diff(N.base, N.baseLen, cur, n, &a, &del, &ins);
     N.o.dirty = false;
     if (!del && !ins) return;
+    if (!room_for(&N.base, &N.baseRoom, n > N.baseLen ? n : N.baseLen)) { N.o.dirty = true; N.o.editT = fig_now(); return; }   // (tried again)
     int done = 0, d = del;
     do {
         int k = ins - done;
@@ -1054,7 +1086,7 @@ static void flush_edit(void)
             break;
         }
         if (!sent) { N.o.dirty = true; N.o.editT = fig_now(); break; }      // (tried again after the next pause)
-        // the base is now the text the Mac will have: this piece applied
+        // the base is now the text the Mac will have: this piece applied 
         int at = a + done;
         memmove(N.base + at + k, N.base + at + d, (size_t)(N.baseLen - at - d));
         memcpy(N.base + at, cur + at, (size_t)k);
@@ -1281,7 +1313,7 @@ static void on_frame(float dt)
         if (!fig_mic_live()) { N.recording = false; fig_menu_close(); toast("Recording stopped", 2, NULL); }   // the system stopped it
         else if (fig_mic_seconds() >= MAX_S - 0.5f) fig_menu_close();                                          // the most a note holds: saved
     }
-    if (N.undoWav && fig_now() > N.undoUntil) { heap_caps_free(N.undoWav); N.undoWav = NULL; }
+    if (N.undoPcm && fig_now() > N.undoUntil) N.undoPcm = NULL;
     bool onStack = fig_nav_on_stack(&NOTE);
     if (onStack && N.o.dirty && fig_now() - N.o.editT >= EDIT_PAUSE) flush_edit();
     if (!onStack && N.o.id[0]) {                                     // the note was left: its edits go now
@@ -1290,6 +1322,8 @@ static void on_frame(float dt)
         if (TV) fig_textview_put_away(TV);
         if (N.o.getReq) { fig_link_cancel(N.o.getReq); N.o.getReq = 0; }
         N.o.id[0] = 0;
+        got_free();
+        if (!N.o.dirty) { heap_caps_free(N.base); N.base = NULL; N.baseRoom = N.baseLen = 0; fig_textview_free(TV); TV = NULL; }
     }
     if (N.lv.on) live_pump();                                        // the live clip's rest, then its request
     if (onStack && N.dict && N.dictWaitingMac && reachable() && TV) {  // the Mac is back: the dots

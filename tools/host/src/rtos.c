@@ -511,12 +511,15 @@ UBaseType_t uxQueueMessagesWaiting(QueueHandle_t q) { return (UBaseType_t)q->n; 
 static size_t heap_used[2], heap_live[2], heap_peak[2];
 static size_t heap_cap[2] = { (size_t)-1, (size_t)-1 }, heap_low[2] = { (size_t)-1, (size_t)-1 }, dma_cap = (size_t)-1;
 static int fail_next[2];
+static bool one_pool;                              // a chip with no PSRAM: everything comes out of the one memory
 #define HOST_CAP_MALLOC (1u << 30)                 // (probe_malloc's own: plain malloc's placement)
 int host_alloc_fails;
 char host_alloc_fail_first[160];
+static void host_heap_join(double internal_kb);
 void host_heap_pools(double internal_kb, double psram_kb, double dma_kb)
 {
     heap_cap[0] = heap_live[0] + (size_t)(internal_kb * 1024); heap_cap[1] = heap_live[1] + (size_t)(psram_kb * 1024);
+    if (psram_kb <= 0) host_heap_join(internal_kb);
     heap_low[0] = heap_cap[0] - heap_live[0]; heap_low[1] = heap_cap[1] - heap_live[1];
     dma_cap = (size_t)(dma_kb * 1024);
 }
@@ -526,6 +529,7 @@ void host_alloc_fail(int pool, int n) { if (pool < 0) fail_next[0] = fail_next[1
 static size_t pool_free(int p) { return heap_cap[p] == (size_t)-1 ? (p ? 8u << 20 : 200u << 10) : heap_cap[p] > heap_live[p] ? heap_cap[p] - heap_live[p] : 0; }
 static int pool_of(uint32_t caps, size_t n)
 {
+    if (one_pool) return 0;
     if (caps & MALLOC_CAP_SPIRAM) return 1;
     if (caps & HOST_CAP_MALLOC) return n <= 32 ? 0 : 1;   // plain malloc: CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=32
     return 0;                                      // any other heap_caps call: internal RAM (heap_caps prefers it)
@@ -546,6 +550,13 @@ static bool heap_fits(size_t n, uint32_t caps)
 }
 #define HMAP (1 << 16)
 static struct { void *p; size_t n; uint8_t pool; } hmap[HMAP];
+static void host_heap_join(double internal_kb)
+{
+    one_pool = true;
+    for (int i = 0; i < HMAP; i++) hmap[i].pool = 0;
+    heap_live[0] += heap_live[1]; heap_live[1] = 0;
+    heap_cap[0] = heap_live[0] + (size_t)(internal_kb * 1024);
+}
 static size_t hslot(void *p) { return ((uintptr_t)p >> 4) * 0x9E3779B1u & (HMAP - 1); }
 static void heap_note(void *p, size_t n, uint32_t caps)
 {
@@ -585,13 +596,13 @@ void heap_caps_free(void *p)
 size_t host_heap_live(bool psram) { return heap_live[psram]; }
 size_t host_heap_peak(bool psram) { return heap_peak[psram]; }
 void host_heap_peak_reset(void) { heap_peak[0] = heap_live[0]; heap_peak[1] = heap_live[1]; }
-size_t heap_caps_get_free_size(uint32_t caps) { return pool_free((caps & MALLOC_CAP_SPIRAM) ? 1 : 0); }
+size_t heap_caps_get_free_size(uint32_t caps) { return pool_free((caps & MALLOC_CAP_SPIRAM) && !one_pool ? 1 : 0); }
 size_t heap_caps_get_largest_free_block(uint32_t caps)
 {
     size_t f = heap_caps_get_free_size(caps);
     return (caps & MALLOC_CAP_DMA) && dma_cap < f ? dma_cap : f;
 }
-size_t heap_caps_get_minimum_free_size(uint32_t caps) { int p = (caps & MALLOC_CAP_SPIRAM) ? 1 : 0; return heap_low[p] == (size_t)-1 ? pool_free(p) : heap_low[p]; }
+size_t heap_caps_get_minimum_free_size(uint32_t caps) { int p = (caps & MALLOC_CAP_SPIRAM) && !one_pool ? 1 : 0; return heap_low[p] == (size_t)-1 ? pool_free(p) : heap_low[p]; }
 size_t host_heap_used(bool psram) { return heap_used[psram]; }
 
 static uint64_t rng = 0x9E3779B97F4A7C15ull;

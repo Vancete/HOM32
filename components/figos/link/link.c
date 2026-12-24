@@ -176,7 +176,7 @@ static void save_lock(void)
     if (!secret_set("plk", v, sizeof v)) ESP_LOGE(TAG, "the secret store didn't keep the pairing lockout");
 }
 
-// The device's identity: made once, only with a true random source. The S3's RNG is one only while the radio runs
+// The device's identity: made once, only with a true random source. The chips' RNG is one only while the radio runs
 // (Espressif's RNG notes), so on the board a first boot waits for Wi-Fi before making it; until then Link has no
 // identity and pairing says "No Wi-Fi".
 static bool make_identity(void)
@@ -532,7 +532,9 @@ static fig_err_t durable_send(const fig_app_t *app, const char *path, const void
     fig_err_t err = FIG_OK;
     int hi = pick_durable(app, opt->host, &err);
     if (hi < 0) return err;
-    int r = file ? lkq_send_file(L->q, app->id, L->hosts[hi].h8, opt->ttl_s, path, meta, mlen, body, len, quota_of(app), msg_id)
+    const lkq_src_t src = { opt->read, opt->read_done, opt->ctx };
+    int r = file && !body ? lkq_send_file_from(L->q, app->id, L->hosts[hi].h8, opt->ttl_s, path, meta, mlen, &src, len, quota_of(app), msg_id)
+          : file ? lkq_send_file(L->q, app->id, L->hosts[hi].h8, opt->ttl_s, path, meta, mlen, body, len, quota_of(app), msg_id)
                  : lkq_send(L->q, app->id, L->hosts[hi].h8, opt->flags & FIG_LINK_LATEST ? LK_KIND_LATEST : LK_KIND_QUEUE, opt->ttl_s, path, body, len,
                             quota_of(app), msg_id);
     if (r == LK_E_OK) { L->hosts[hi].retry_at = 0; L->hosts[hi].backoff = 0; }   // something to deliver: try now

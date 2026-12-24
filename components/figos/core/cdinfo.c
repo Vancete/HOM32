@@ -62,7 +62,7 @@ cdinfo_status_t cdinfo_parse(const cdinfo_src_t *s, const char *fw_sha, cdinfo_t
     memcpy(&etype, eh + 16, 2); memcpy(&emach, eh + 18, 2); memcpy(&ever, eh + 20, 4); memcpy(&phoff, eh + 28, 4);
     memcpy(&ehsize, eh + 40, 2); memcpy(&phentsize, eh + 42, 2); memcpy(&phnum, eh + 44, 2);
     if (memcmp(eh, "\x7f" "ELF", 4) || eh[4] != 1 /* 32-bit */ || eh[5] != 1 /* little-endian */ || eh[6] != 1 ||
-        etype != 4 /* ET_CORE */ || emach != 94 /* EM_XTENSA */ || ever != 1 || ehsize != EHDR || phentsize != PHDR ||
+        etype != 4 /* ET_CORE */ || (emach != 94 /* EM_XTENSA */ && emach != 243 /* EM_RISCV */) || ever != 1 || ehsize != EHDR || phentsize != PHDR ||
         phnum == 0 || phnum > 256)
         return CDINFO_BAD;
     if (phoff > elen || (uint32_t)phnum * PHDR > elen - phoff) return CDINFO_BAD;

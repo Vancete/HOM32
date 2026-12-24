@@ -517,6 +517,9 @@ static void audio_new(void)
         .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
         .gpio_cfg = { .mclk = PIN_MCLK, .bclk = PIN_BCLK, .ws = PIN_LRCK, .dout = PIN_DOUT, .din = PIN_DIN } };
     if (i2s_channel_init_std_mode(tx, &sc) != ESP_OK || i2s_channel_init_std_mode(rx, &sc) != ESP_OK) { ESP_LOGE(TAG, "I2S set-up failed"); return; }
+    // (the codecs' driver stops a channel before it sets it up, also one that isn't running, and ESP-IDF logs that as an
+    // error at each open; what really fails is said by who opens them, core/audio.c)
+    esp_log_level_set("i2s_common", ESP_LOG_NONE);
     const audio_codec_i2s_cfg_t ic = { .port = I2S_NUM_0, .rx_handle = rx, .tx_handle = tx };
     const audio_codec_data_if_t *data = audio_codec_new_i2s_data(&ic);
     // (the codec library's I2C addresses are 8-bit)

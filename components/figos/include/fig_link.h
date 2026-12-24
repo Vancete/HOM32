@@ -140,6 +140,12 @@ typedef struct {
                                          // EV_EXPIRED. After a restart a message with a TTL goes only once the clock is
                                          // valid and it had a UTC deadline; without one it's given up (FIG_ERR_TIMEOUT:
                                          // it may have gone before the restart)
+    // fig_link_send_file with data NULL: its bytes from here instead of a copy in memory. read is asked for them in
+    // order, each once, on the next frames, while they're written to flash (false: give the file up); read_done says it
+    // won't be asked again (saved, or given up). Neither is called when the send returns an error.
+    bool (*read)(void *ctx, uint32_t at, void *to, uint32_t n);
+    void (*read_done)(void *ctx);
+    void *ctx;
 } fig_link_send_t;
 /// A message (body copied). opt NULL: NOW to the default host app. msg_id may be NULL. Durable: FIG_OK once it's in the
 /// outbox in memory; EV_SAVED when it's on flash (a restart keeps it); EV_SENT when the host has it. FIG_ERR_NO_HOST / DENIED as for NOW (it needs a
@@ -147,8 +153,8 @@ typedef struct {
 /// the session's transport is backed up (TCP is taking it slower than it's given): send the rest on a later frame.
 fig_err_t fig_link_send(const struct fig_app *app, const char *path, const void *body, int len, const fig_link_send_t *opt, uint64_t *msg_id);
 
-/// A durable file (a voice memo): data and meta (≤ 512 bytes, e.g. JSON the host reads) copied, written to flash
-/// over the next frames, sent in chunks when a host app is there. opt: QUEUE (and a TTL or FIG_LINK_NO_EXPIRY). As
+/// A durable file (a voice memo): data and meta (≤ 512 bytes, e.g. JSON the host reads) copied (or data NULL and the
+/// bytes read as they're written: opt->read), written to flash over the next frames, sent in chunks when a host app is there. opt: QUEUE (and a TTL or FIG_LINK_NO_EXPIRY). As
 /// fig_link_send otherwise.
 fig_err_t fig_link_send_file(const struct fig_app *app, const char *path, const void *meta, int meta_len, const void *data, int len,
                              const fig_link_send_t *opt, uint64_t *msg_id);

@@ -17,6 +17,7 @@ project's apps/ and figOS's apps/.
         FIGOS_SIM_PPI, or ~/.figos/sim/display.json {"ppi": N}); --finger: the mouse as a fingertip; --pace: the window
         at the board's cadence.
         (--profile crowpanel-1.28: built at 240 x 240 in build-240/, every screen through the 466 reference transform;
+        --profile waveshare-c6-amoled-2.16: the ESP32-C6 board's square 480 x 480 glass and its renderer, in build-c6/;
         scenario and dev coordinates stay in the 466 space)
         APP and a SCENARIO (a .scn file, or the name of one in APP/scenarios): run it headless on the fake clock and
         write the shots, a contact sheet, films, a GIF and an MP4, and the cost model's report; print their paths.
@@ -238,22 +239,25 @@ def register_app(name, sym):
 
 # ----- building the simulator -----
 
-def profile_size(pid):
-    """The panel's width in a profile: the size the host binary is built at (tools/host: make SIZE=…)."""
-    return int(json.load(open(profile_path(pid)))['display']['width'])
+class Panel:
+    """What a profile's simulator is built as: its width, tools/host's make arguments (SIZE=…, or BOARD=… for a board
+    whose drawing differs by more than its size: the profile's "host"), and its folder (BUILD at 466, BUILD-240 at 240,
+    BUILD-c6; design/os/multi-size.md)."""
+    def __init__(self, pid=None):
+        j = json.load(open(profile_path(pid), encoding='utf-8'))
+        self.size = int(j['display']['width'])
+        self.make = [f'BOARD={j["id"]}'] if j.get('host') else [f'SIZE={self.size}'] if self.size != 466 else []
+        self.root = f'{BUILD}-{j.get("host") or self.size}' if self.make else BUILD
+        self.goldens = not self.make            # (no goldens at other sizes yet)
 
 
-def build_root(size=466):
-    """The build folder for a panel size: BUILD at 466, BUILD-240 at 240 (design/os/multi-size.md)."""
-    return BUILD if size == 466 else f'{BUILD}-{size}'
-
-
-def build(app, net=False, link=False, size=466):
+def build(app, net=False, link=False, panel=None):
     """The host binary for the app alone (or the whole firmware when app is None; net: esp_http_client over libcurl and
     the apps' network clients; link: figOS Link on real sockets, so the simulator is a device on the LAN), for a panel
-    size (the profile's width: 466, or 240 for the CrowPanel); returns its path and build folder."""
-    extra = (['NET=real'] if net else []) + (['LINK=real'] if link else []) + ([f'SIZE={size}'] if size != 466 else [])
-    root = build_root(size)
+    (a profile's; None: the 1.75C's); returns its path and build folder."""
+    panel = panel or Panel()
+    extra = (['NET=real'] if net else []) + (['LINK=real'] if link else []) + panel.make
+    root = panel.root
     if app:
         d = app_dir(app)
         m = manifest(d)
@@ -310,13 +314,13 @@ def video(frames, out_base, fps=30):
 
 
 def run_scenario(app, scn, profile=None, out=None, videos=True, quiet=False, full=False, glass=False):
-    size = profile_size(profile)
-    exe, bdir = build(app, size=size)
+    panel = Panel(profile)
+    exe, bdir = build(app, panel=panel)
     sp = scenario_path(app, scn)
     name = os.path.splitext(os.path.basename(sp))[0]
     label = os.path.basename(app_dir(app)) if app else 'firmware'
-    out = os.path.abspath(out or os.path.join(build_root(size), 'sim', label, name))
-    safe = build_root(size) + os.sep
+    out = os.path.abspath(out or os.path.join(panel.root, 'sim', label, name))
+    safe = panel.root + os.sep
     if os.path.isdir(out):
         if out.startswith(safe) or os.path.exists(os.path.join(out, '.figos-out')): shutil.rmtree(out)
         elif os.listdir(out): die(f'{out} exists and is not a figos output folder: pick an empty or new --out')
@@ -358,7 +362,7 @@ def run_scenario(app, scn, profile=None, out=None, videos=True, quiet=False, ful
     for p in glob.glob(os.path.join(out, '*.rgb.png')): os.remove(p)       # the pre-dither frames: the tests' business
     films = sorted(glob.glob(os.path.join(out, '*.film.png')))
     # the app's goldens (figos golden APP SCENARIO accepts a run): every shot against its golden, diffs in out/diff
-    gdir = os.path.join(app_dir(app), 'golden', name) if app and size == 466 else None   # (no goldens at other sizes yet)
+    gdir = os.path.join(app_dir(app), 'golden', name) if app and panel.goldens else None
     gres = []
     if gdir and os.path.isdir(gdir):
         os.makedirs(os.path.join(out, 'diff'), exist_ok=True)
@@ -386,7 +390,7 @@ def run_scenario(app, scn, profile=None, out=None, videos=True, quiet=False, ful
         for p in sorted(glob.glob(os.path.join(out, 'expect-fail-*.png'))): print(f'  expect failed  {p}')
         if not (os.path.exists(contact) or os.path.exists(report) or shots): print('  nothing written: the run stopped before its first frame (above)')
         if gdir and not os.path.isdir(gdir) and shots: print(f'  goldens        none yet: bin/figos golden {app} {name} after you have looked at the shots')
-        if app and size != 466: print(f'  goldens        none at {size} px yet (design/os/multi-size.md, phase 7): not compared')
+        if app and not panel.goldens: print(f'  goldens        none at {panel.size} px yet (design/os/multi-size.md, phase 7): not compared')
     return r.returncode, out, log
 
 
@@ -424,12 +428,12 @@ def sim(args):
     if scn:
         rc, _, _ = run_scenario(app, scn, profile, out, not novideo, full=full, glass=glass)
         sys.exit(rc)
-    size = profile_size(profile)
+    panel = Panel(profile)
     if link and WIN: die('figos sim --link is macOS only for now: its DNS-SD is mDNSResponder\'s (dns_sd); the simulator '
                          'without --link, and figos link test, run on Windows')
-    exe, bdir = build(app, net=net, link=link, size=size)
+    exe, bdir = build(app, net=net, link=link, panel=panel)
     label = os.path.basename(app_dir(app)) if app else 'firmware'
-    out = os.path.abspath(out or os.path.join(build_root(size), 'sim', label, 'live'))
+    out = os.path.abspath(out or os.path.join(panel.root, 'sim', label, 'live'))
     os.makedirs(out, exist_ok=True)
     os.makedirs(os.path.join(SIMHOME, label), exist_ok=True)
     cmd = [exe, 'sim', '--out', out, '--profile', profile_path(profile),
@@ -945,11 +949,11 @@ def static_ram(app, bdir, limit_kb):
     return ok
 
 
-def damage_compare(app, scn, out, size=466):
+def damage_compare(app, scn, out, panel=None):
     """The scenario damage-limited (frames skipped, retained frames that redraw only a moving part) against the same
     scenario fully re-rendered every frame (--fresh): the panel must be the same every frame (as make test does for the
     OS's own scenarios)."""
-    exe, _ = build(app, size=size)
+    exe, _ = build(app, panel=panel)
     sp = scenario_path(app, scn)
     hl, hf = os.path.join(out, 'damage.limited.txt'), os.path.join(out, 'damage.fresh.txt')
     for extra, h, o in (([], hl, 'damage-limited'), (['--fresh'], hf, 'damage-fresh')):
@@ -1000,8 +1004,8 @@ def check(args):
     print(f'  {e} errors, {w} warnings')
     fail |= e > 0
     limit = json.load(open(profile_path(profile))).get('cost', {}).get('app_static_kb', 8)
-    size = profile_size(profile)
-    root = build_root(size)
+    panel = Panel(profile)
+    root = panel.root
     # what the device has (the profile's "caps"; without them, the 466 board's parts) against what each app needs
     # (figos.json "needs", as fig_app_t.needs: an app is left out of a board without them, so it isn't run there)
     caps = set(json.load(open(profile_path(profile))).get('caps') or
@@ -1026,7 +1030,7 @@ def check(args):
                 if l.startswith(('  ok', '  FAIL', '  warn', '  os  ', '  allowed')) or 'check:' in l or l.startswith('layout') or l.startswith('colour') or "can't read" in l or l.startswith('FAIL') or l.startswith('goldens') or l.startswith('expect:') or l.startswith('host:') or 'the screen then:' in l: print(l)
             print(f'  {"ok  " if rc == 0 else "FAIL"} {os.path.basename(s)}: {out}')
             fail |= rc != 0
-            fail |= not damage_compare(a, s, out, size)
+            fail |= not damage_compare(a, s, out, panel)
         fail |= not static_ram(a, os.path.join(root, f'app-{os.path.basename(d)}'), limit)
     # the board build's static internal RAM (DIRAM: .data, .bss, IRAM code), when there is one: the apps' statics above
     # are one part; the OS's and ESP-IDF's are the rest (make test budgets the OS's on the host)
@@ -1041,7 +1045,7 @@ def check(args):
         subprocess.run([sys.executable, os.path.join(FIGOS, 'tools', 'static-ram.py'), 'elf', e])
     if not quick:
         print(f'== the host harness (tools/host: make test, scenarios in {os.path.relpath(os.path.join(HOSTDIR, "scenarios"), ROOT)})')
-        r = subprocess.run(make_cmd('-s', '-C', mk(HOST), f'-j{os.cpu_count() or 4}', f'ROOT={mk(FW)}', f'B={mk(root)}', f'SIZE={size}',
+        r = subprocess.run(make_cmd('-s', '-C', mk(HOST), f'-j{os.cpu_count() or 4}', f'ROOT={mk(FW)}', f'B={mk(root)}', *panel.make,
                                     f'SCENARIOS={mk(os.path.join(HOSTDIR, "scenarios"))}', f'GOLDEN={mk(os.path.join(HOSTDIR, "golden"))}', 'test'),
                            capture_output=True, text=True, encoding='utf-8', errors='replace', env=tool_env())
         tail = (r.stdout + r.stderr).strip().splitlines()

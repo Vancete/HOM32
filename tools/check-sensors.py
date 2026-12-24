@@ -35,12 +35,12 @@ end = max(int(p[3], 0) + int(p[4], 0) for p in parts)
 if end > flash * 1024 * 1024: bad.append(f'partitions.csv ends at {end:#x}, past {flash} MB')
 if any('RTC' in x for x in prof['sensors']): bad.append('the board has no RTC, its profile lists one')
 
-# IMU: axIdx/axSign in imu.c against "axes"
+# IMU: axIdx/axSign in imu.c against "axes" (the C6 2.16's, then every other board's: #if FIG_BOARD_WS_C6_216 … #else)
 s = src('components/figos/core/imu.c')
-idx = re.search(r'static int axIdx\[3\] = \{ *(\d), *(\d), *(\d) *\}', s)
-sgn = re.search(r'static float axSign\[3\] = \{ *(-?1), *(-?1), *(-?1) *\}', s)
-if not idx or not sgn: sys.exit('check-sensors: imu.c has no axIdx/axSign defaults')
-axes = ''.join(('-' if int(g) < 0 else '+') + 'xyz'[int(i)] for i, g in zip(idx.groups(), sgn.groups()))
+idx = re.findall(r'static int axIdx\[3\] = \{ *(\d), *(\d), *(\d) *\}', s)
+sgn = re.findall(r'static float axSign\[3\] = \{ *(-?1), *(-?1), *(-?1) *\}', s)
+if len(idx) != 2 or len(sgn) != 2: sys.exit('check-sensors: imu.c has no two sets of axIdx/axSign defaults')
+axes_c6, axes = (''.join(('-' if int(g) < 0 else '+') + 'xyz'[int(i)] for i, g in zip(a, b)) for a, b in zip(idx, sgn))
 same('IMU axes (imu.c)', axes, prof['imu']['axes'])
 
 # RTC: never probed (no 0x51 / PCF85063 in board.c), SNTP servers, the tz default, "no time yet"
@@ -95,6 +95,26 @@ ta = find(MC + 'waveshare__esp_lcd_touch_cst9217/include/esp_lcd_touch_cst9217.h
 same('CST9217 address', ta and ta.upper().replace('0X', '0x'), t['i2c_addr'].upper().replace('0X', '0x'))
 pa = find(MC + 'waveshare__esp32_s3_touch_amoled_1_75c/include/bsp/esp32_s3_touch_amoled_1_75c.h', r'#define BSP_POWER_AMP_IO +\(GPIO_NUM_(\d+)\)', 'PA pin')
 same('speaker PA GPIO', pa and int(pa), spk['pa_gpio'])
+
+# The ESP32-C6 2.16: its own board file, sdkconfig and partitions
+c6 = json.load(open(os.path.join(ROOT, 'tools/figos/profiles/waveshare-c6-amoled-2.16.json')))
+F = 'components/figos/core/board_ws_c6_216.c'
+b6 = src(F)
+flash = int(re.search(r'CONFIG_ESPTOOLPY_FLASHSIZE_(\d+)MB=y', src('sdkconfig.defaults.c6-amoled-2.16')).group(1))
+same('C6 flash size (sdkconfig.defaults.c6-amoled-2.16)', flash, c6['soc']['flash_mb'])
+parts = [l.split('#')[0].split(',') for l in src('partitions-c6-16mb.csv').splitlines() if l.split('#')[0].strip()]
+end = max(int(p[3], 0) + int(p[4], 0) for p in parts)
+if end > flash * 1024 * 1024: bad.append(f'partitions-c6-16mb.csv ends at {end:#x}, past {flash} MB')
+same('C6 IMU axes (imu.c)', axes_c6, c6['imu']['axes'])
+for what, pat, part in (('PMU', r'pmu = i2c_dev\((0x\w+)\)', 'pmu'), ('touch', r'tp = i2c_dev\((0x\w+)\)', 'touch'), ('RTC', r'rtc = i2c_dev\((0x\w+)\)', 'rtc'),
+                        ('speaker', r'oc = \{[^}]*\.addr = (0x\w+) << 1', 'speaker'), ('mic', r'nc = \{[^}]*\.addr = (0x\w+) << 1', 'mic')):
+    got = find(F, pat, f'C6 {what} address')
+    same(f'C6 {what} address', got and int(got, 16), int(c6[part]['i2c_addr'], 16))
+for pin, want in c6['display']['pins'].items():
+    if isinstance(want, int): same(f'C6 panel {pin}', int(find(F, rf'#define PIN_LCD_{dict(sclk="CLK").get(pin, pin.upper())} GPIO_NUM_(\d+)', f'C6 panel {pin}') or -1), want)
+for k in ('rate_hz', 'channels', 'bits', 'highpass_hz', 'max_seconds'): same(f'C6 mic {k}', c6['mic'][k], mic[k])       # (audio.c is every board's)
+same('C6 low battery %', c6['pmu']['low_pct'], pmu['low_pct'])
+same('C6 speaker default volume', c6['speaker']['volume_default'], spk['volume_default'])
 
 if bad: sys.exit('check-sensors:\n  ' + '\n  '.join(bad))
 print(f'sensors: IMU {axes}, RTC unused (SNTP, by hand, tz {rtc["tz_default"]}), PMU {pmu["i2c_addr"]} low {pmu["low_pct"]} %, '

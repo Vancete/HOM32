@@ -244,7 +244,7 @@ static void ended(void) { vQueueDelete(heard); heard = NULL; }
 #elif defined HOST
 // the simulator's air is the scenario's: `radio net CHANNEL zigbee|thread|other PAN RSSI [NAME|-] [join]`, `radio noise
 // CHANNEL DBM`, `radio clear`; a scan takes 0.25 s a channel of its clock
-static struct { fig_radio_net_t net[FIG_RADIO_NETS]; int n; int8_t level[FIG_RADIO_CHANNELS]; } air;
+static struct { fig_radio_net_t net[FIG_RADIO_NETS]; int n; int8_t level[FIG_RADIO_CHANNELS]; } *air;   // (none: silence)
 static double t0;
 static bool start(void) { t0 = fig_now(); return true; }
 #define LOCK()
@@ -254,8 +254,8 @@ static void step(void)
     fig_radio_scan_t *s = &work->s;
     while (s->done < FIG_RADIO_CHANNELS && fig_now() - t0 >= 0.25 * (s->done + 1)) {
         const int ch = FIG_RADIO_FIRST + s->done;
-        s->level[s->done] = air.level[s->done] ? air.level[s->done] : (int8_t)(-92 + s->done * 5 % 4);
-        for (int i = 0; i < air.n; i++) if (air.net[i].channel == ch) { add(s, work->seen, &air.net[i], 1); s->net[s->n - 1].heard = air.net[i].heard; }
+        s->level[s->done] = air && air->level[s->done] ? air->level[s->done] : (int8_t)(-92 + s->done * 5 % 4);
+        for (int i = 0; air && i < air->n; i++) if (air->net[i].channel == ch) { add(s, work->seen, &air->net[i], 1); s->net[s->n - 1].heard = air->net[i].heard; }
         s->done++;
         fresh = true;
     }
@@ -267,10 +267,11 @@ void host_radio(const char *args)
     char k[12] = "", name[24] = "", join[8] = "";
     int ch = 0, rssi = -60;
     unsigned pan = 0;
-    if (!strncmp(args, "clear", 5)) memset(&air, 0, sizeof air);
-    else if (sscanf(args, "noise %d %d", &ch, &rssi) == 2 && ch >= FIG_RADIO_FIRST && ch < FIG_RADIO_FIRST + FIG_RADIO_CHANNELS) air.level[ch - FIG_RADIO_FIRST] = (int8_t)rssi;
-    else if (sscanf(args, "net %d %11s %x %d %23s %7s", &ch, k, &pan, &rssi, name, join) >= 4 && air.n < FIG_RADIO_NETS) {
-        fig_radio_net_t *o = &air.net[air.n++];
+    if (!air && !(air = calloc(1, sizeof *air))) return;
+    if (!strncmp(args, "clear", 5)) memset(air, 0, sizeof *air);
+    else if (sscanf(args, "noise %d %d", &ch, &rssi) == 2 && ch >= FIG_RADIO_FIRST && ch < FIG_RADIO_FIRST + FIG_RADIO_CHANNELS) air->level[ch - FIG_RADIO_FIRST] = (int8_t)rssi;
+    else if (sscanf(args, "net %d %11s %x %d %23s %7s", &ch, k, &pan, &rssi, name, join) >= 4 && air->n < FIG_RADIO_NETS) {
+        fig_radio_net_t *o = &air->net[air->n++];
         *o = (fig_radio_net_t){ .kind = k[0] == 'z' ? FIG_RADIO_ZIGBEE : k[0] == 't' ? FIG_RADIO_THREAD : FIG_RADIO_OTHER, .channel = (uint8_t)ch,
                                 .pan = (uint16_t)pan, .rssi = (int8_t)rssi, .joinable = join[0] == 'j', .heard = (uint8_t)(1 + (pan & 3)) };
         if (name[0] && name[0] != '-') snprintf(o->name, sizeof o->name, "%.16s", name);

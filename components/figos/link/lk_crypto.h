@@ -31,7 +31,7 @@ void lk_aead_seal(const uint8_t key[32], uint64_t n, const uint8_t *ad, size_t a
 /// Opens ct (len bytes, the tag included); false when it doesn't authenticate (nothing written to out then).
 bool lk_aead_open(const uint8_t key[32], uint64_t n, const uint8_t *ad, size_t adlen, const uint8_t *ct, size_t len, uint8_t *out);
 
-/// Random bytes from the platform's CSPRNG (the S3's hardware RNG with the radio on; arc4random on the Mac).
+/// Random bytes from the platform's CSPRNG (the chip's hardware RNG with the radio on; arc4random on the Mac).
 void lk_random(void *buf, size_t n);
 /// Zeroes secrets so the compiler can't drop it.
 void lk_wipe(void *p, size_t n);

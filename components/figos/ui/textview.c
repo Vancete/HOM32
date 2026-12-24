@@ -64,7 +64,8 @@ static const char *TAG = "textview";
 #define UNDO_MAX 32
 #define PILL_PAD 12.0f
 
-typedef struct { int32_t s, e; float x, w; uint8_t title, para_end; } line_t;
+typedef struct { uint32_t s : 15, e : 15, title : 1, para_end : 1; float w; } line_t;   // bytes s…e; its width (there can be MAXL of them)
+_Static_assert(FIG_TEXT_MAX < 1 << 15, "a line's s and e");
 typedef struct { int at, del_n, ins_n, caret, sa, sb; char del[]; } undo_t;
 enum { M_NONE, M_WAIT, M_HANDLE, M_LP, M_TOOL, M_SCROLL, M_OS, M_DISMISS };
 enum { K_NONE, K_CARET, K_START, K_END, K_LP };
@@ -72,8 +73,8 @@ enum { T_NONE, T_UNDO, T_MIC, T_DEL, T_X };
 
 struct fig_tv_priv {
     const fig_app_t *app;
-    char *text; int len;                 // PSRAM, FIG_TEXT_MAX + 1
-    line_t *L; float *ly; int nl;        // the lines and their tops at scroll 0
+    char *text; int len, room;           // PSRAM: room bytes, grown as the text does, to FIG_TEXT_MAX + 1
+    line_t *L; float *ly; int nl, lroom; // the lines and their tops at scroll 0 (both lroom long, grown to MAXL)
     float height, metaY;
     char *tmp;                           // a line, NUL-terminated, for a text layer
     int caret, sa, sb;                   // the cursor (−1: none); the selection sa < sb (sa == sb: none)
@@ -94,6 +95,7 @@ struct fig_tv_priv {
     undo_t *u[UNDO_MAX]; int nu;
     const fig_text_style_t *body, *title, *meta;
     bool title_first;                    // tv->title_first_line as laid out
+    bool nl_full;                        // no room for another line: the layout stops there
 };
 
 static fig_textview_t *focus;            // the one drawn last (scenario words)
@@ -129,18 +131,44 @@ static float title_avail(float y)
     return 2 * fmaxf(60, half);
 }
 
+/// Room for n bytes of text (and its 0), or for n lines: a short note takes 2 KB, not the longest one's 55. False: none.
+static bool text_room(struct fig_tv_priv *p, int n)
+{
+    if (n + 1 <= p->room) return true;
+    int want = n + 1 + n / 4;                                        // (typing: not every letter)
+    want = (want + 511) & ~511;
+    if (want > FIG_TEXT_MAX + 1) want = FIG_TEXT_MAX + 1;
+    char *t = heap_caps_realloc(p->text, (size_t)want, MALLOC_CAP_SPIRAM);
+    if (!t) return false;
+    p->text = t; p->room = want;
+    return true;
+}
+static bool line_room(struct fig_tv_priv *p, int n)
+{
+    if (n > MAXL) return false;
+    if (n <= p->lroom) return true;
+    int want = p->lroom ? p->lroom * 3 / 2 : 64;
+    if (want > MAXL) want = MAXL;
+    line_t *l = heap_caps_realloc(p->L, sizeof *l * (size_t)want, MALLOC_CAP_SPIRAM);
+    if (l) p->L = l;
+    float *y = l ? heap_caps_realloc(p->ly, sizeof *y * (size_t)want, MALLOC_CAP_SPIRAM) : NULL;
+    if (y) p->ly = y;
+    if (y) p->lroom = want;
+    return y != NULL;
+}
+
 static void add_line(struct fig_tv_priv *p, int s, int e, bool title, bool para_end)
 {
-    if (p->nl >= MAXL) return;
+    if (!line_room(p, p->nl + 1)) { p->nl_full = true; return; }
     line_t *l = &p->L[p->nl++];
     const fig_text_style_t *st = title ? p->title : p->body;
     int k = e;
     while (k > s && p->text[k - 1] == ' ') k--;                     // its visible width: no trailing spaces
-    l->s = s; l->e = e; l->title = title; l->para_end = para_end;
+    l->s = (uint32_t)s & 0x7FFF; l->e = (uint32_t)e & 0x7FFF; l->title = title; l->para_end = para_end;
     l->w = adv(p, st, s, k);
     if (p->pend.id && ((p->pend.b >= k && p->pend.b < e) || (p->pend.b == e && para_end))) l->w += pill_w(p);
-    l->x = title ? C - l->w / 2 : COL;
 }
+static float line_x(const line_t *l) { return l->title ? C - l->w / 2 : COL; }
 
 /// The tops of the lines (scroll 0) for the line pitch now; the meta line's y; the text's height.
 static void place_lines(struct fig_tv_priv *p)
@@ -167,7 +195,7 @@ static float wrap_para(struct fig_tv_priv *p, int s, int e, bool title, float y)
     const char *t = p->text;
     if (s == e) { add_line(p, s, e, title, true); return y + lh; }
     int ls = s;
-    while (ls < e && p->nl < MAXL) {
+    while (ls < e && !p->nl_full) {
         float avail = title ? title_avail(y) : COLW;
         float lw = 0;
         int k = ls, end = -1;
@@ -216,6 +244,7 @@ static void relayout_from(struct fig_tv_priv *p, int from)
         while (keep > 0 && p->L[keep - 1].s >= from) keep--;
     }
     p->nl = keep;
+    p->nl_full = false;
     place_lines(p);
     float y = keep ? p->height - BOTTOM_PAD : TOP;
     int s = from;
@@ -224,7 +253,7 @@ static void relayout_from(struct fig_tv_priv *p, int from)
         while (e < p->len && p->text[e] != '\n') e++;
         bool title = s == 0 && p->title_first && e - s <= TITLE_MAX;   // (the first paragraph, if it's title-sized)
         y = wrap_para(p, s, e, title, y);
-        if (e >= p->len || p->nl >= MAXL) break;
+        if (e >= p->len || p->nl_full) break;
         s = e + 1;
     }
     place_lines(p);
@@ -249,7 +278,7 @@ static lxf_t line_xf(const struct fig_tv_priv *p, int i)
 {
     const line_t *l = &p->L[i];
     float lh = line_h(p, l), top = p->ly[i] - p->scroll;
-    float need = fmaxf(fmaxf(C - l->x, l->x + l->w - C), 40) + 8;
+    float need = fmaxf(fmaxf(C - line_x(l), line_x(l) + l->w - C), 40) + 8;
     float s = chord_scale(top, lh, need);
     float edge = c01((top + lh * 0.5f - 14) / 56);
     lxf_t f = { s, top + lh / 2, top, fminf(edge, s >= 1 ? 1 : c01((s - 0.55f) / 0.4f)) };
@@ -278,7 +307,7 @@ static float x_at(const struct fig_tv_priv *p, const line_t *l, int i)
     const fig_text_style_t *st = l->title ? p->title : p->body;
     if (i < l->s) i = l->s;
     if (i > l->e) i = l->e;
-    return l->x + adv(p, st, l->s, i);
+    return line_x(l) + adv(p, st, l->s, i);
 }
 
 typedef struct { float x, y, h; int line; lxf_t f; } caret_t;
@@ -333,7 +362,7 @@ static bool apply(fig_textview_t *tv, int at, int del, const char *ins, int n, b
     struct fig_tv_priv *p = tv->p;
     if (at < 0 || del < 0 || n < 0 || at > p->len || del > p->len - at) return false;
     if (!fig_utf8_boundary(p->text, p->len, at) || !fig_utf8_boundary(p->text, p->len, at + del)) return false;
-    if (p->len - del + n > FIG_TEXT_MAX) return false;
+    if (p->len - del + n > FIG_TEXT_MAX || !text_room(p, p->len - del + n)) return false;
     if (record) {
         undo_t *u = heap_caps_malloc(sizeof(undo_t) + (size_t)del, MALLOC_CAP_SPIRAM);
         if (!u) return false;
@@ -851,7 +880,7 @@ static bool on_text(const struct fig_tv_priv *p, float x, float y)
         const line_t *l = &p->L[i];
         float h = line_h(p, l) * f.s, top = f.cy - h / 2;
         if (y < top || y >= top + h) continue;
-        float x0 = xf_x(&f, l->title ? l->x : COL) - 24, x1 = xf_x(&f, l->x + l->w) + 40;
+        float x0 = xf_x(&f, line_x(l)) - 24, x1 = xf_x(&f, line_x(l) + l->w) + 40;
         return x >= x0 && x <= x1;
     }
     return false;
@@ -1120,11 +1149,8 @@ fig_textview_t *fig_textview_alloc(const fig_app_t *app)
     fig_textview_t *tv = heap_caps_calloc(1, sizeof *tv, MALLOC_CAP_SPIRAM);
     struct fig_tv_priv *p = heap_caps_calloc(1, sizeof *p, MALLOC_CAP_SPIRAM);
     if (!tv || !p) { heap_caps_free(tv); heap_caps_free(p); return NULL; }
-    p->text = heap_caps_malloc(FIG_TEXT_MAX + 1, MALLOC_CAP_SPIRAM);
-    p->L = heap_caps_malloc(sizeof *p->L * MAXL, MALLOC_CAP_SPIRAM);
-    p->ly = heap_caps_malloc(sizeof *p->ly * MAXL, MALLOC_CAP_SPIRAM);
     p->tmp = heap_caps_malloc(1024, MALLOC_CAP_SPIRAM);
-    if (!p->text || !p->L || !p->ly || !p->tmp) {
+    if (!text_room(p, 1) || !line_room(p, 1) || !p->tmp) {
         heap_caps_free(p->text); heap_caps_free(p->L); heap_caps_free(p->ly); heap_caps_free(p->tmp); heap_caps_free(p); heap_caps_free(tv);
         return NULL;
     }
@@ -1163,8 +1189,10 @@ bool fig_textview_set(fig_textview_t *tv, const char *s, int n)
     if (!tv || !tv->p) return false;
     struct fig_tv_priv *p = tv->p;
     if (!s || n < 0) n = 0;
-    bool cut = n > FIG_TEXT_MAX;
-    if (cut) { n = FIG_TEXT_MAX; while (n > 0 && ((uint8_t)s[n] & 0xC0) == 0x80) n--; }   // (s[n] exists: n < the given n)
+    int most = FIG_TEXT_MAX;
+    if (!text_room(p, n < most ? n : most)) most = p->room - 1;                        // (no memory for all of it: what fits)
+    bool cut = n > most;
+    if (cut) { n = most; while (n > 0 && ((uint8_t)s[n] & 0xC0) == 0x80) n--; }   // (s[n] exists: n < the given n)
     if (n) memcpy(p->text, s, (size_t)n);
     p->len = n;
     p->text[n] = 0;
