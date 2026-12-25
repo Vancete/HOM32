@@ -1,8 +1,9 @@
 # The home hub
 
 Status: runs on the board (Waveshare ESP32-C6-Touch-AMOLED-2.16) and in the simulator. On the board it has formed its
-Zigbee network and found it again after a restart. **No real device has been paired yet**: what follows about devices was
-tested with made-up ones in the simulator, which send the bytes that real ones send.
+Zigbee network, paired **one real device** (a Sonoff SNZB-02DR2 thermometer, 2026-12-25: ready six seconds after it joined, back
+8 s after a restart with its last value) and found both again. What follows about other kinds was tested with made-up ones in
+the simulator, which send the bytes that real ones send.
 
 ## The screens
 
@@ -87,9 +88,9 @@ keeps its place among the 40 only until a real device needs it.
 
 ## What comes next
 
-1. **A real device.** Pair one of each kind, and compare what the console's `zb` says with what `zigbee.c` expected. Three
-   models were played with the descriptors real ones gave another hub (`h5-real.scn`); how they behave on the air, and what the
-   Nous plug divides its watts by, is still to be seen.
+1. **More real devices.** Pair one of each kind, and compare what the console's `zb` says with what `zigbee.c` expected; the
+   thermometer did as its copy in the simulator does. Two more models are played with the descriptors real ones gave another hub
+   (`h5-real.scn`): how they behave on the air, and what the Nous plug divides its watts by, is still to be seen.
 2. **Which thermometer the face shows**, once a home has several: now the first in the list.
 3. **Notices that compare two things** ("it is warmer outside than in"), the first automation a real home asked for.
 4. **Thread.** OpenThread is in ESP-IDF. One 802.15.4 radio serves one network at a time: Zigbee and Thread together need

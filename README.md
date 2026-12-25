@@ -23,8 +23,8 @@ Water or smoke turns the screen on and rings until somebody answers.
 It is built on [figOS](https://github.com/lcoutodemos/figOS), an operating system for small touch screens that looks and
 moves like Wear OS. figOS's apps, its launcher and its set-up from a phone are not here: this firmware does one thing.
 
-**It is a first version.** The network runs on the board, but no real Zigbee device has been paired with it yet: the devices were
-played by the simulator. [docs/known-issues.md](docs/known-issues.md) lists what isn't verified and what isn't built.
+**It is a first version.** One real device has been paired with it, a Sonoff thermometer; every other kind was only played by the
+simulator. [docs/known-issues.md](docs/known-issues.md) lists what isn't verified and what isn't built.
 
 ## Using it
 

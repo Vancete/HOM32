@@ -7,10 +7,13 @@ is not built yet.
 
 On the Waveshare ESP32-C6-Touch-AMOLED-2.16, the hub's board:
 
-- **Pairing a real Zigbee device.** The hub formed its network and had it again after a restart. Everything about devices was
-  tested in the simulator, with made-up ones.
-- **A finger on the glass** and its three buttons pressed by hand: the checks drove them from the console.
-- **A Wi-Fi network joined** from the screen, and Zigbee and Wi-Fi working at the same time under load.
+- **Every kind of Zigbee device but one.** A Sonoff SNZB-02DR2 thermometer was paired on 2026-12-25: known in six seconds, it
+  reported with Wi-Fi up, and it was there again after a restart. Lights, plugs, blinds, thermostats, and the door, motion, water
+  and smoke sensors were only tested in the simulator, with made-up ones.
+- **How long a device stays**: hours and days on the network, far from the hub, and through a plug that repeats.
+- **The three buttons** pressed by hand: the checks drove them from the console. (A finger has moved through the screens and typed
+  on the keyboard.)
+- **Zigbee and Wi-Fi at the same time under load.** With both up and one thermometer nothing was lost that showed.
 - A memory card, a battery (charging, its percent, how long it lasts), the motion sensor's x and y, the corner's radius on the
   glass itself. The board's profile (`tools/figos/profiles/`) says what was checked.
 

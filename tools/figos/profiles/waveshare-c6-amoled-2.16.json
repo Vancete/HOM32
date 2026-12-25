@@ -6,7 +6,7 @@
   "host": "c6",
   "host_note": "the simulator is built with make BOARD=<id> in build-c6: its size, its renderer and its square glass (tools/host/Makefile)",
   "unverified": {
-    "touch": "a real finger never tried: the taps were the console's (in tap), which go past the chip; the chip answers over I2C, and its orientation is Waveshare's example's. To check: console trace on, touch near the top and the right edge: @T must read y near 0, then x near 465",
+    "touch": "the edges: a finger moved through the screens and typed a password on the keyboard on 2026-12-25, so the orientation is right; how near the edges it reads wasn't measured (console trace on, touch near the top and the right edge: @T must read y near 0, then x near 465)",
     "buttons": "the three buttons never pressed by hand; their levels were read at rest, and the console's in button presses them in software",
     "glass_corner": "the glass's corner radius (66 px) is estimated from Waveshare's drawing; no photograph of the panel lit",
     "imu_xy": "the IMU's x and y axes are the schematic's and Waveshare's example's; only z was checked (face up reads +1 g)",
@@ -41,7 +41,7 @@
              "poll": "once a frame loop; the INT line wakes the board with the screen off" },
   "card": { "bus": "SPI, the panel's own (CLK 0, MOSI 1, MISO 2, CS 6)", "note": "the panel waits while the card is read; mounted when a screen asks and let go 30 s after (core/files.c)" },
   "radio_802154": { "note": "the ESP32-C6's own, shared with Wi-Fi's antenna; the hub is a Zigbee coordinator on it (hub/zb_port.c), and a scan picks its channel (fig_radio.h); no Thread or Matter yet",
-                    "verified": "2026-12-24: a scan found two Zigbee and two Thread networks; the hub formed its own on channel 16 and had it again after a restart; no device paired yet" },
+                    "verified": "2026-12-24: a scan found two Zigbee and two Thread networks; the hub formed its own on channel 16 and had it again after a restart. 2026-12-25: a Sonoff SNZB-02DR2 paired, reporting with Wi-Fi up, there again after a restart" },
   "audio": { "speaker": "ES8311", "mics": "ES7210, 2 mics" },
   "radio": ["Wi-Fi 6 (2.4 GHz)", "BLE 5", "IEEE 802.15.4 (Zigbee, Thread)"],
   "cost": {
