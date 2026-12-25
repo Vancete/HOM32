@@ -11,7 +11,7 @@
 //   zb fail                          the stack's next start fails
 //   zb fuzz N [SEED]                 N pieces of news made of chance: frames that lie about their length, types, clusters
 //   zb restart                       the hub's side starts again, as after a power cut: from what it kept on flash
-// Kinds: bulb white color plug strip blinds trv climate door motion aqara leak smoke odd
+// Kinds: bulb white color plug strip blinds trv climate door motion aqara leak smoke odd snzb02 snzb04 nous
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -52,6 +52,14 @@ static const kind_t KINDS[] = {
     { "aqara", "LUMI", "lumi.sensor_motion.aq2", 3, { { 1, 0x0107, { 0, 0x406, E } } }, { { 1, 0x406, 0, 0x18, 0 } } },
     { "leak", "HEIMAN", "WaterSensor-N", 3, { { 1, 0x0402, { 0, 1, 3, 0x500, E } } }, { { 1, 0x500, 1, 0x31, 0x002A }, { 1, 0x500, 2, 0x19, 0 }, { 1, 1, 0x21, 0x20, 200 } } },
     { "smoke", "HEIMAN", "SmokeSensor-N-3.0", 3, { { 1, 0x0402, { 0, 1, 3, 0x500, E } } }, { { 1, 0x500, 1, 0x31, 0x0028 }, { 1, 0x500, 2, 0x19, 0 }, { 1, 1, 0x21, 0x20, 190 } } },
+    // real ones, as they describe themselves (endpoints, device types, clusters): read from a home's own on 2026-12-25
+    { "snzb02", "SONOFF", "SNZB-02DR2", 3, { { 1, 0x0302, { 0, 1, 3, 0x402, 0x405, 0x20, 0xFC57, 0xFC11, E } } },
+      { { 1, 0x402, 0, 0x29, 2010 }, { 1, 0x405, 0, 0x21, 5600 }, { 1, 1, 0x21, 0x20, 152 } } },
+    { "snzb04", "SONOFF", "SNZB-04PR2", 3, { { 1, 0x0402, { 0, 1, 3, 0x20, 0x500, 0xFC57, 0xFC11, E } } },
+      { { 1, 0x500, 1, 0x31, 0x0015 }, { 1, 0x500, 2, 0x19, 0 }, { 1, 1, 0x21, 0x20, 198 } } },
+    // (what it divides its watts by wasn't read: it answers "not supported" here)
+    { "nous", "_TZ3008_reatplte", "TS011F", 1, { { 1, 0x010A, { 0, 3, 4, 5, 6, 0x702, 0xB04, 0xE001, 0xE000, E } }, { 242, 0x0061, { E } } },
+      { ON(1, 1), { 1, 0xB04, 0x50B, 0x29, 0 } } },
     { "odd", "_TZE200_9yapgbuv", "TS0601", 3, { { 1, 0x0051, { 0, 4, 5, 0xEF00, E } } }, { { 0 } } },
 };
 #define NKINDS (int)(sizeof KINDS / sizeof KINDS[0])

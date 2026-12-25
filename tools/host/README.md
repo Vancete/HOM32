@@ -336,7 +336,7 @@ tools/host/
   stubs/, stubs-net/ ESP-IDF headers
   scenarios/         the system's 20 scenarios (below), on every board
   scenarios-240/     p9-knob, run on the CrowPanel's profile
-  scenarios-480/     the hub's four, p15-side-button and p15-memory-card: BOARD=waveshare-c6-amoled-2.16
+  scenarios-480/     the hub's five, p15-side-button and p15-memory-card: BOARD=waveshare-c6-amoled-2.16
   mistakes/          the mistakes the harness must catch
   golden/            reference PNGs
 ```
@@ -351,6 +351,7 @@ Each file's first lines say what it covers. The hub's own, in `scenarios-480/`:
 | `h2-network` | one that stops answering, one that leaves, a power cut, the thermostat, the blinds, frames that make no sense |
 | `h3-forget` | the radio that doesn't start, the network's page, Remove, one that comes back, Start over |
 | `h4-chance` | ten thousand frames and arrivals made of chance (`zb fuzz`) while the hub pairs and shows its devices; a real one still joins after them |
+| `h5-real` | Sonoff's SNZB-02DR2 and SNZB-04PR2 and a Nous plug, with the endpoints and clusters real ones declare |
 | `p15-side-button`, `p15-memory-card` | the C6's third button and what it opens; Settings › Memory card |
 
 The system's, in `scenarios/`:

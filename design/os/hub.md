@@ -87,10 +87,14 @@ keeps its place among the 40 only until a real device needs it.
 
 ## What comes next
 
-1. **A real device.** Pair one of each kind, and compare what the console's `zb` says with what `zigbee.c` expected.
-2. **Thread.** OpenThread is in ESP-IDF. One 802.15.4 radio serves one network at a time: Zigbee and Thread together need
+1. **A real device.** Pair one of each kind, and compare what the console's `zb` says with what `zigbee.c` expected. Three
+   models were played with the descriptors real ones gave another hub (`h5-real.scn`); how they behave on the air, and what the
+   Nous plug divides its watts by, is still to be seen.
+2. **Which thermometer the face shows**, once a home has several: now the first in the list.
+3. **Notices that compare two things** ("it is warmer outside than in"), the first automation a real home asked for.
+4. **Thread.** OpenThread is in ESP-IDF. One 802.15.4 radio serves one network at a time: Zigbee and Thread together need
    both on the same channel and a library that shares the radio, or a second chip.
-3. **Matter.** A controller keeps certificates and a session for each device over Wi-Fi and Thread. Whether that fits in
+5. **Matter.** A controller keeps certificates and a session for each device over Wi-Fi and Thread. Whether that fits in
    what is left of this chip's 512 KB wasn't measured, and it is doubtful. What surely fits is a panel for a controller that
    lives somewhere else in the house, as a driver over the HTTPS client.
 
@@ -98,4 +102,4 @@ keeps its place among the 40 only until a real device needs it.
 
 `zb` lists the network and its devices, `zb open [S]` and `zb close` let devices in. The simulator's words (`zb add bulb
 lamp`, `zb say`, `zb mute` …) are in AGENTS.md; `tools/host/scenarios-480/h1-devices.scn`, `h2-network.scn`,
-`h3-forget.scn` and `h4-chance.scn` play all of the above.
+`h3-forget.scn`, `h4-chance.scn` and `h5-real.scn` play all of the above; the last with the descriptors of real devices.

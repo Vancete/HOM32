@@ -1,0 +1,42 @@
+# Real devices, as they describe themselves (tools/host/src/zb_fake.c: a home's own, read from its other hub): Sonoff's
+# thermometer and door sensor and a Nous plug, which has an endpoint of nothing but Green Power
+seed 11
+set tour.done 1
+zb quick on
+zb add snzb02 indoors
+zb add snzb02 outdoors
+zb add snzb04 entrance
+zb add nous heater
+wait 1
+open home
+wait 1
+touch Add device
+wait 16
+expect screen add device
+expect text Tap to name it
+expect no-text stopped answering
+shot paired
+swipe back
+wait 1
+expect screen home
+expect text 20.1
+expect text 56 %
+shot home
+zb say outdoors temp -3.4
+zb say outdoors humidity 91
+wait 1
+expect text -3.4
+shot frost
+find Closed
+zb say entrance alarm 1
+wait 1
+expect text Open
+shot open
+zb say entrance alarm 0
+wait 1
+expect text Closed
+find Plug
+shot plug
+home
+wait 1
+shot face

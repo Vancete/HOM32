@@ -555,7 +555,7 @@ board (`--target board`).
 | `swipe up\|down\|left\|right\|back`, `press top\|bottom\|side`, `button top\|bottom press\|hold\|double\|down\|up` **B** | |
 | `wait S`, `frames N` | let it run |
 | `shot NAME` **B**, `film NAME N [EVERY]`, `record DIR`, `record stop` | pictures |
-| `zb add KIND [NAME]` | a made-up Zigbee device that wants to join: `bulb white plug strip blinds trv climate door motion leak smoke aqara odd` |
+| `zb add KIND [NAME]` | a made-up Zigbee device that wants to join: `bulb white plug strip blinds trv climate door motion leak smoke aqara odd`, and real ones as they describe themselves: `snzb02 snzb04 nous` |
 | `zb say NAME WHAT V`, `zb press NAME` | it reports a value (`level`, `temp`, `humidity`, `alarm`, `motion` …) / its own button |
 | `zb mute\|unmute\|leave\|again NAME`, `zb quick on`, `zb fail`, `zb restart`, `zb fuzz N [SEED]` | no power / back / it leaves / it was reset / no waiting while pairing / the radio doesn't start / a power cut / N frames made of chance |
 | `expect device NAME WHAT V` | what the made-up device was last told |
