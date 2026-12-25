@@ -266,6 +266,19 @@ static const uint8_t *row_out(const uint8_t *p, int w, uint8_t *o)
     return p;
 }
 
+/// The same for its columns [lo, hi) alone, at o[lo…hi).
+static const uint8_t *row_part(const uint8_t *p, int w, uint8_t *o, int lo, int hi)
+{
+    for (int x = 0; x < w;) {
+        const int t = *p++, n = t < 0x80 ? (t & 63) + 1 : t - 0x7F;
+        const int a = x > lo ? x : lo, b = x + n < hi ? x + n : hi;
+        if (t < 0x80) { if (a < b) memset(o + a, t & 0x40 ? 255 : 0, b - a); }
+        else { if (a < b) memcpy(o + a, p + (a - x), b - a); p += n; }
+        x += n;
+    }
+    return p;
+}
+
 #ifdef HOST
 void glyphs_pixels(gref_t r, uint8_t *o)                               // the bitmap back (the harness's text checks)
 {
@@ -378,24 +391,31 @@ static void x_scaled(const void *v)
         // the source of a pixel's centre: s = (d + ½ − origin) / k − ½
         const int32_t sx0 = (int32_t)(((int64_t)((x0 << 16) + 32768 - q->x) * step) >> 16) - 32768;
         int32_t sy = (int32_t)(((int64_t)((y0 << 16) + 32768 - q->y) * step) >> 16) - 32768;
-        int have = -100;                                         // the row in two[0] (two[1]: the next)
+        // of a row only the columns these pixels read are written: [lo, hi), from −1 (the clear pixel before it) to W + 1
+        int lo = sx0 >> 16, hi = (int)((sx0 + (int64_t)(x1 - 1 - x0) * step) >> 16) + 2;
+        if (lo < -1) lo = -1;
+        if (hi > W + 1) hi = W + 1;
+        if (lo >= hi) continue;
+        const int in0 = lo < 0 ? 0 : lo, in1 = hi > W ? W : hi;
+        uint8_t *A = two[0] + 1, *B = two[1] + 1;                // rows `have` and the next
+        A[-1] = B[-1] = A[W] = B[W] = 0;
+        int have = -100;
         const uint8_t *p = NULL; int pr = -1;                    // the code of row pr
         for (int y = y0; y < y1; y++, sy += step) {
             int r = sy >> 16, fy = sy >> 8 & 255;
             if (r < -1 || r >= H) continue;
             if (r != have) {
                 for (int j = 0; j < 2; j++) {
-                    int want = r + j;
-                    uint8_t *b = two[j];
-                    if (j == 0 && want == have + 1 && have > -100) { memcpy(two[0], two[1], W + 3); continue; }
-                    memset(b, 0, W + 3);
-                    if (want < 0 || want >= H) continue;
+                    const int want = r + j;
+                    if (j == 0 && want == have + 1 && have > -100) { uint8_t *t = A; A = B; B = t; continue; }
+                    uint8_t *b = j ? B : A;
+                    if (want < 0 || want >= H) { memset(b + lo, 0, hi - lo); continue; }
                     if (pr != want) { p = row_at(g, want); pr = want; }
-                    p = row_out(p, W, b + 1); pr++;
+                    p = row_part(p, W, b, in0, in1); pr++;
                 }
                 have = r;
             }
-            const uint8_t *r0 = two[0] + 1, *r1 = two[1] + 1;
+            const uint8_t *r0 = A, *r1 = B;
             uint8_t *d = dl_at(x0, y);
             int32_t sx = sx0;
             for (int x = x0; x < x1; x++, sx += step, d += 3) {

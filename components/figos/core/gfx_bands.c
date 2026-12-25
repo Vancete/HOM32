@@ -234,10 +234,18 @@ bool gfx__raster(uint8_t *out, int x0, int y0, int x1, int y1)
 }
 
 // ----- sending: two band buffers, one drawn while the other goes out -----
+//
+// The order is the panel's. The C6 board's glass is mounted turned: the panel refreshes column by column, while its memory is
+// written in our rows. Rows sent from the top crossed that refresh in every frame, and a movement broke along a diagonal.
+// The panel can't be waited for (its tearing line reaches no pin, and it doesn't answer reads), but what is sent in columns,
+// in the refresh's own direction and about as fast (a whole frame is 19 ms, a refresh 16.8), is seldom met by it, and
+// breaks along one short upright line when it is. So a frame goes out as tiles, column after column, every rectangle's
+// part of a column before the next one.
 
 #ifndef BAND_LINES
-#define BAND_LINES 16                  // whole rows a buffer holds; a narrow rectangle gets more of them
+#define BAND_LINES 16                  // whole rows a buffer could hold: its size
 #endif
+#define TILE_W 32                      // a tile's least width (narrower: more frames whole, but more to draw twice)
 #define BAND_BYTES (FIG_W * BAND_LINES * 3)
 static uint8_t *band[2];
 static int bk;
@@ -251,28 +259,45 @@ bool gfx_stats_quiet_slow;
 volatile int gfx_skipped;
 bool gfx_skip_off;
 
-static void send_box(box_t r)
+static void send_tile(int x0, int y0, int x1, int y1)
 {
-    r.x0 &= ~1; r.y0 &= ~1; r.x1 = (r.x1 + 1) & ~1; r.y1 = (r.y1 + 1) & ~1;      // the CO5300: even windows
-    if (r.x0 < 0) r.x0 = 0;
-    if (r.y0 < 0) r.y0 = 0;
-    if (r.x1 > FIG_W) r.x1 = FIG_W;
-    if (r.y1 > FIG_H) r.y1 = FIG_H;
-    if (r.x0 >= r.x1 || r.y0 >= r.y1) return;
-    int w = r.x1 - r.x0, h = (BAND_BYTES / (w * 3)) & ~1;
-    if (h > 96) h = 96;
-    for (int y = r.y0; y < r.y1; y += h) {
-        int y1 = y + h < r.y1 ? y + h : r.y1;
-        int64_t a = esp_timer_get_time();
-        draw_band(band[bk], r.x0, y, r.x1, y1);
-        int64_t b = esp_timer_get_time();
-        board_lcd_write(r.x0, y, r.x1, y1, band[bk]);   // (waits for the other buffer to have gone, then returns)
-        st.raster += b - a; st.wait += esp_timer_get_time() - b;
-        st.bands++;
-        bk ^= 1;
+    const int64_t a = esp_timer_get_time();
+    draw_band(band[bk], x0, y0, x1, y1);
+    const int64_t b = esp_timer_get_time();
+    board_lcd_write(x0, y0, x1, y1, band[bk]);          // (waits for the other buffer to have gone, then returns)
+    st.raster += b - a; st.wait += esp_timer_get_time() - b;
+    st.bands++;
+    bk ^= 1;
+}
+
+static void send_boxes(box_t *r, int n)
+{
+    int x0 = FIG_W, x1 = 0, tall = 2;
+    for (int i = 0; i < n; i++) {
+        box_t *b = &r[i];
+        b->x0 &= ~1; b->y0 &= ~1; b->x1 = (b->x1 + 1) & ~1; b->y1 = (b->y1 + 1) & ~1;      // the CO5300: even windows
+        if (b->x0 < 0) b->x0 = 0;
+        if (b->y0 < 0) b->y0 = 0;
+        if (b->x1 > FIG_W) b->x1 = FIG_W;
+        if (b->y1 > FIG_H) b->y1 = FIG_H;
+        if (b->x0 >= b->x1 || b->y0 >= b->y1) { b->x0 = b->x1 = 0; continue; }
+        if (b->x0 < x0) x0 = b->x0;
+        if (b->x1 > x1) x1 = b->x1;
+        if (b->y1 - b->y0 > tall) tall = b->y1 - b->y0;
+        const int64_t px = (int64_t)(b->x1 - b->x0) * (b->y1 - b->y0);
+        st.sent_px += px; st.rects++; gfx_send_px += px;
     }
-    st.sent_px += (int64_t)w * (r.y1 - r.y0); st.rects++;
-    gfx_send_px += (int64_t)w * (r.y1 - r.y0);
+    int w = (BAND_BYTES / (tall * 3)) & ~3;             // one tile holds the tallest rectangle's column, when it can
+    if (w < TILE_W) w = TILE_W;
+    if (w > FIG_W) w = FIG_W;
+    const int h = (BAND_BYTES / (w * 3)) & ~1;
+    for (int x = x0; x < x1; x += w)
+        for (int i = 0; i < n; i++) {
+            const box_t *b = &r[i];
+            const int a = b->x0 > x ? b->x0 : x, e = b->x1 < x + w ? b->x1 : x + w;
+            if (a >= e) continue;
+            for (int y = b->y0; y < b->y1; y += h) send_tile(a, y, e, y + h < b->y1 ? y + h : b->y1);
+        }
 }
 
 // ----- what changed: this frame's list against the last one's -----
@@ -416,7 +441,7 @@ bool gfx_again(void)
     }
     if (overflow && win1 - win0 > 16) { win1 = win0 + (((win1 - win0) / 2) & ~1); pass_begin(); return true; }
     if (overflow) ESP_LOGE(TAG, "rows %d to %d don't fit the list: drawn in part", win0, win1);
-    send_box((box_t){ 0, win0, FIG_W, win1 });
+    send_boxes(&(box_t){ 0, win0, FIG_W, win1 }, 1);
     if (win1 >= FIG_H) return false;
     int h = win1 - win0;
     win0 = win1; win1 = win0 + ((h * 3 / 2) & ~1);
@@ -445,7 +470,7 @@ void gfx_end(void)
         over_valid = false; all = false;
         int64_t t2 = esp_timer_get_time();
         st.diff += t2 - t1;
-        for (int i = 0; i < ndmg; i++) send_box(dmg[i]);
+        send_boxes(dmg, ndmg);
         nlast = nops;
         for (int i = 0; i < nops; i++) { const op_t *o = op_at(i); last[i] = (last_t){ o->hash, o->x0, o->y0, o->x1, o->y1 }; }
         sent = ndmg > 0;

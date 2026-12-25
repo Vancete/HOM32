@@ -1,9 +1,9 @@
 # The home hub
 
 Status: runs on the board (Waveshare ESP32-C6-Touch-AMOLED-2.16) and in the simulator. On the board it has formed its
-Zigbee network, paired **one real device** (a Sonoff SNZB-02DR2 thermometer, 2026-12-25: ready six seconds after it joined, back
-8 s after a restart with its last value) and found both again. What follows about other kinds was tested with made-up ones in
-the simulator, which send the bytes that real ones send.
+Zigbee network, paired **one real device** (a Sonoff SNZB-02DR2 thermometer, 2026-12-25: ready six seconds after it joined) and
+found both again after a restart. Values aren't kept on flash: until a device next speaks it says "Nothing heard yet". What
+follows about other kinds was tested with made-up ones in the simulator, which send the bytes that real ones send.
 
 ## The screens
 
@@ -93,11 +93,25 @@ keeps its place among the 40 only until a real device needs it.
    (`h5-real.scn`): how they behave on the air, and what the Nous plug divides its watts by, is still to be seen.
 2. **Which thermometer the face shows**, once a home has several: now the first in the list.
 3. **Notices that compare two things** ("it is warmer outside than in"), the first automation a real home asked for.
-4. **Thread.** OpenThread is in ESP-IDF. One 802.15.4 radio serves one network at a time: Zigbee and Thread together need
+4. **Device files.** A text file from the memory card that says how a device strays from the standard:
+   [device-files.md](device-files.md), a proposal.
+5. **Thread.** OpenThread is in ESP-IDF. One 802.15.4 radio serves one network at a time: Zigbee and Thread together need
    both on the same channel and a library that shares the radio, or a second chip.
-5. **Matter.** A controller keeps certificates and a session for each device over Wi-Fi and Thread. Whether that fits in
+6. **Matter.** A controller keeps certificates and a session for each device over Wi-Fi and Thread. Whether that fits in
    what is left of this chip's 512 KB wasn't measured, and it is doubtful. What surely fits is a panel for a controller that
    lives somewhere else in the house, as a driver over the HTTPS client.
+
+## Why the radio's code isn't on the memory card
+
+A C6 runs code from its flash or its RAM, nowhere else: code on a card would have to be copied to one of them first. In RAM
+it doesn't fit. In flash it would take the room it takes now, and flash isn't short: Zigbee's library is about 250 KB of a 3.5 MB
+firmware, and a slot has 1.5 MB free. What is short is RAM (about 150 KB free with Zigbee and Wi-Fi up; Zigbee takes some
+50 KB while it runs), and a card doesn't change that. What isn't used costs no RAM now either: the stack starts only
+when there is a network.
+
+Good uses of the card: device files, a copy of the devices' names and rooms, a record of temperatures, and whole firmwares to
+install from it. If Thread or Matter ever don't fit beside Zigbee, that last one is the way: a firmware for each, on the
+card, one installed at a time.
 
 ## The console and the simulator
 

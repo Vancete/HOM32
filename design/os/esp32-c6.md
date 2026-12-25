@@ -13,19 +13,37 @@ checked are in `tools/figos/profiles/waveshare-c6-amoled-2.16.json` (`make test`
 | Part | figOS uses it for | Checked on the board (2026-12-24) |
 | --- | --- | --- |
 | CO5300 AMOLED, 480 × 480, corners about 64 px | everything; QSPI at 80 MHz, RGB888 | pictures, from what was sent to it; the corner's radius was not measured on the glass |
-| CST9217 touch | as on the 1.75C | the chip answers; no finger has touched it yet |
+| CST9217 touch | as on the 1.75C | a finger moved through the screens and typed a password (2026-12-25) |
 | AXP2101 | battery, power off, the panel's and the codecs' supplies | reads the USB supply; no battery was fitted |
 | PCF85063 clock | keeps the time with the power off (its own supply is the battery's) | the time came back after a restart |
 | QMI8658 | nothing yet (`fig_imu.h` reads it) | z reads right lying on a desk; x and y come from Waveshare's drawing |
 | ES8311, speaker | sounds, the water and smoke alarm | a tone played was heard by the board's own microphones, when the firmware still recorded |
 | ES7210, two microphones | nothing: the hub records nothing, and the chip isn't started | |
-| microSD slot | Settings › Memory card shows it (`fig_files.h`) | no card was in it |
+| microSD slot | Settings › Memory card shows it (`fig_files.h`) | an 8 GB card mounted, its folder listed and its free space counted (2026-12-25); nothing written yet |
 | PWR, BOOT and a third button | top, bottom and side (`FIG_HW_SIDE_BUTTON`) | through the console, not by hand |
-| 802.15.4 radio | Zigbee, as the coordinator (`hub/zb_port.c`), and the scan that picks its channel | the scan found two Zigbee and two Thread networks; the hub formed its own on channel 16 and had it again after a restart; no device paired yet |
-| Wi-Fi | the time | a scan finds networks and the keyboard opens for a password; the board has joined none yet |
+| 802.15.4 radio | Zigbee, as the coordinator (`hub/zb_port.c`), and the scan that picks its channel | the scan found two Zigbee and two Thread networks; the hub formed its own on channel 16 and had it again after a restart; a thermometer paired (2026-12-25) |
+| Wi-Fi | the time | a network joined with the password typed on the glass (2026-12-25) |
 
-The panel's tearing line only reaches a test point, so frames go out when they're ready. The card shares the panel's SPI
-bus: a request to it waits its turn between two bands.
+The card shares the panel's SPI bus: a request to it waits its turn between two tiles.
+
+### The panel's refresh
+
+The glass is mounted turned: memory is written in our rows (`36h` = `30h`), and the panel refreshes column by column. Rows sent
+from the top crossed the refresh in every frame, and every movement broke along a diagonal. The usual cure is to wait for the
+refresh, and here nothing tells when it is:
+
+- its tearing-effect line only reaches a test point;
+- it doesn't answer reads. `03h` with a register's number was sent pin by pin, seen right on the pins, with the four data lines
+  watched for 64 clocks: nothing drives them (2026-12-25; Get Scan Line `45h`, the power mode, the identification).
+
+So a frame is sent in the refresh's direction, as columns (`send_boxes` in `gfx_bands.c`). A whole frame takes about 19 ms and a
+refresh 16.8, so by the times alone the two seldom meet, and when they do the break is one upright line. A shot can't show it:
+**how it looks on the glass, and that the refresh runs from the left, is still to be confirmed by eye.** A wire from the test
+point to a free pin would end it for good.
+
+Columns cost more to draw, since every row of every shape starts again in each. What is the same on many rows is filled as a
+block, and a letter is unpacked only where the tile needs it: a whole screen takes 19 to 21 ms (rows: 19), and one with much
+scaled text 29 (rows: 25).
 
 ## Build, flash, simulate
 
@@ -56,8 +74,9 @@ A frame of 480 × 480 RGB888 is 691 KB, more than the chip has. So `gfx_bands.c`
    box it draws in, in a list of at most 20 KB (`dl.h`). It takes 1.2–1.6 ms.
 2. At `gfx_end` the list is compared with the last frame's. Equal: nothing is drawn or sent. Else the boxes of what
    differs become at most eight rectangles.
-3. Each rectangle is drawn a band at a time by running the operations that touch it, into one of two 23 KB buffers, while
-   the other goes to the panel by DMA. What a later solid operation covers isn't drawn.
+3. They are drawn a tile at a time, column after column from the left (at least 32 px wide, all the rectangles' parts of a
+   column before the next), by running the operations that touch it, into one of two 23 KB buffers, while the other goes to
+   the panel by DMA. What a later solid operation covers isn't drawn.
 
 Nothing in the toolkit or in a screen changes. A draw function must depend only on state, as it already had to: an operation
 whose pointer leads to memory that changes needs a salt (`dl_salt`), or the comparison won't see it.

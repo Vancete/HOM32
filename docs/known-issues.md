@@ -14,7 +14,7 @@ On the Waveshare ESP32-C6-Touch-AMOLED-2.16, the hub's board:
 - **The three buttons** pressed by hand: the checks drove them from the console. (A finger has moved through the screens and typed
   on the keyboard.)
 - **Zigbee and Wi-Fi at the same time under load.** With both up and one thermometer nothing was lost that showed.
-- A memory card, a battery (charging, its percent, how long it lasts), the motion sensor's x and y, the corner's radius on the
+- Writing to a memory card (reading one works), a battery (charging, its percent, how long it lasts), the motion sensor's x and y, the corner's radius on the
   glass itself. The board's profile (`tools/figos/profiles/`) says what was checked.
 
 On the two ESP32-S3 boards this firmware has only been built and run in the simulator.

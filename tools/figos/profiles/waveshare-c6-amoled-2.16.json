@@ -11,7 +11,7 @@
     "glass_corner": "the glass's corner radius (66 px) is estimated from Waveshare's drawing; no photograph of the panel lit",
     "imu_xy": "the IMU's x and y axes are the schematic's and Waveshare's example's; only z was checked (face up reads +1 g)",
     "charging": "no battery fitted: the percent, charging and the low battery never seen; nor light sleep on a battery",
-    "card": "no card in the slot: mounting, listing and writing one never tried on the board (the simulator's card is a folder)"
+    "card": "writing to a card: an 8 GB one was mounted, listed and its free space counted on 2026-12-25"
   },
   "soc": { "chip": "ESP32-C6", "cpu_mhz": 160, "cores": 1, "internal_ram_kb": 512, "psram_mb": 0, "flash_mb": 16 },
   "display": { "width": 480, "height": 480, "shape": "rrect", "corner_px": 66, "panel": "CO5300 AMOLED", "bus": "QSPI 80 MHz",

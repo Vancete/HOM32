@@ -365,6 +365,31 @@ static void blend_run(uint8_t *p, int n, uint32_t r, uint32_t g, uint32_t b, uin
     }
 }
 
+#if GFX_BANDS
+// a block of one colour, n pixels wide: the words worked out once for all its rows (a tile's rows are short, and working
+// them out costs more than storing them)
+static void fill_block(uint8_t *p, int stride, int rows, int n, uint8_t r, uint8_t g, uint8_t b)
+{
+    int head = (int)(-(uintptr_t)p & 3), k = (3 * n - head) / 12, tail = 3 * n - head - 12 * k;
+    if ((stride & 3) || k <= 0) {
+        for (; rows > 0; rows--, p += stride) fill_rgb(p, n, r, g, b);
+        return;
+    }
+    const uint8_t col[3] = { r, g, b };
+    uint8_t pat[12];
+    for (int i = 0; i < 12; i++) pat[i] = col[(i + head) % 3];
+    uint32_t w0, w1, w2;
+    memcpy(&w0, pat, 4); memcpy(&w1, pat + 4, 4); memcpy(&w2, pat + 8, 4);
+    for (; rows > 0; rows--, p += stride) {
+        for (int i = 0; i < head; i++) p[i] = col[i];
+        uint32_t *q = (uint32_t *)(void *)(p + head);
+        for (int i = k; i; i--, q += 3) { q[0] = w0; q[1] = w1; q[2] = w2; }
+        uint8_t *t = (uint8_t *)q;
+        for (int i = 0; i < tail; i++) t[i] = pat[i];
+    }
+}
+#endif
+
 // [x0, x1) of row y at alpha a (already clipped and marked)
 static inline void run_a(ctx_t *c, int y, int x0, int x1, const paint_t *p, uint32_t a)
 {
@@ -381,6 +406,19 @@ static void span_cov(ctx_t *c, int y, int x0, int x1, const paint_t *p, uint32_t
     mark(c, y, x0, x1);
     run_a(c, y, x0, x1, p, a);
 }
+
+#if GFX_BANDS
+/// span_cov on rows y0…y1 − 1, where no clip is a row's own (c->round, c->rx0).
+static void block_cov(ctx_t *c, int y0, int y1, int x0, int x1, const paint_t *p, uint32_t cov)
+{
+    if (x0 < c->cx0) x0 = c->cx0;
+    if (x1 > c->cx1) x1 = c->cx1;
+    if (x0 >= x1) return;
+    const uint32_t a = cov >= 4096 ? p->a8 : alpha_of(p, cov);
+    if (a >= 255) fill_block(at(c, x0, y0), c->stride, y1 - y0, x1 - x0, p->r, p->g, p->b);
+    else if (a) for (int y = y0; y < y1; y++) blend_run(at(c, x0, y), x1 - x0, p->r, p->g, p->b, a);
+}
+#endif
 
 #if !GFX_BANDS                          // (nothing in the OS draws a lone span)
 void shape_span(int y, int x0, int x1, shape_col col)
@@ -526,6 +564,14 @@ static inline void cit_start(const circ_t *k, cit_t *it, float cx, float cy, flo
     it->dd = fxs(2 * k->sx * k->one);
 }
 
+/// n pixels on, as if stepped.
+static inline void cit_skip(cit_t *it, uint32_t n)
+{
+    if (!n) return;
+    it->E = (int32_t)((uint32_t)it->E + n * (uint32_t)it->dE + (uint32_t)it->dd * (n * (n - 1) / 2));
+    it->dE = (int32_t)((uint32_t)it->dE + n * (uint32_t)it->dd);
+}
+
 static inline uint32_t cit_next(const circ_t *k, cit_t *it)
 {
     uint32_t v = cov_of(k, it->E);
@@ -626,12 +672,21 @@ static inline void citq_start(const circq_t *q, cit_t *it, int32_t cx, int32_t d
     it->dd = 1 << (17 + sh);
 }
 
+/// At pixel x as if stepped there from `from`. A start rounds, so a rim starts where it does in the whole picture, however
+/// the tiles cut it: the same pixel must come out of any of them.
+static inline void citq_from(const circq_t *q, cit_t *it, int32_t cx, int32_t dy, int from, int x)
+{
+    citq_start(q, it, cx, dy, from);
+    cit_skip(it, (uint32_t)(x - from));
+}
+
 static void circq_aa(ctx_t *c, int y, const circq_t *k, int32_t cx, int32_t dy, int x0, int x1, const paint_t *p)
 {
+    const int from = x0;
     if (x0 >= x1 || !clipx(c, y, &x0, &x1)) return;
     uint8_t *q = at(c, x0, y);
     cit_t it;
-    citq_start(k, &it, cx, dy, x0);
+    citq_from(k, &it, cx, dy, from, x0);
     for (int x = x0; x < x1; x++, q += 3) blend1(q, p, alpha_of(p, cit_next(&k->k, &it)));
 }
 
@@ -655,14 +710,22 @@ static void circq_part(ctx_t *c, int y, const circq_t *k, int32_t cx, int32_t dy
 // pixels [x0, x1) of row y on the circle's rim, blended
 static void circ_aa(ctx_t *c, int y, float py, const circ_t *k, float cx, float cy, int x0, int x1, const paint_t *p)
 {
+    const int from = x0;
     if (x0 >= x1 || !clipx(c, y, &x0, &x1)) return;
     mark(c, y, x0, x1);
     uint8_t *q = at(c, x0, y);
     cit_t it;
     for (int x = x0; x < x1;) {
-        int n = x1 - x;
+        int n = x1 - x, at0 = x;
+#if GFX_BANDS                               // (where the rim starts, not the tile: citq_from)
+        at0 = k->exact ? from : from + ((x - from) & ~15);
+        if (!k->exact && n > at0 + 16 - x) n = at0 + 16 - x;
+#else
+        (void)from;
         if (!k->exact && n > 16) n = 16;    // an ellipse's steps aren't exact: start again every 16 pixels
-        cit_start(k, &it, cx, cy, py, x);
+#endif
+        cit_start(k, &it, cx, cy, py, at0);
+        cit_skip(&it, (uint32_t)(x - at0));
         for (int i = 0; i < n; i++, q += 3) blend1(q, p, alpha_of(p, cit_next(k, &it)));
         x += n;
     }
@@ -701,7 +764,7 @@ static void ellipse(ctx_t *c, float cx, float cy, float rx, float ry, const pain
         int y0 = qfloor(qy - hy - 32768) + 1, y1 = qceil(qy + hy - 32768) - 1;
         if (y0 < c->cy0) y0 = c->cy0;
         if (y1 > c->cy1 - 1) y1 = c->cy1 - 1;
-        for (int y = y0; y <= y1; y++) circq_part(c, y, &k, qx, QMID(y) - qy, c->cx0, c->cx1 - 1, p);
+        for (int y = y0; y <= y1; y++) circq_part(c, y, &k, qx, QMID(y) - qy, -32768, 32767, p);
         return;
     }
 #endif
@@ -746,17 +809,44 @@ static void rrect(ctx_t *c, float x, float y, float w, float h, float r, const p
     circq_t k;
     bool have = false;                                // (most bands of a card have no corner)
     const int32_t Cy = toq(cy), Hy = toq(hy), R = toq(r), Xl = toq(cx - hx), Xr = toq(cx + hx);
+    // Without a clip a row, what is the same on many rows is filled as blocks: the columns between the corners over every
+    // whole row, then the straight rows' two sides. A tile between the corners ends there.
+    const bool plain = f0 <= f1 && R >= 32768 && !c->round && !c->rx0;
+    const bool lc = s0 < c->cx1 && m0 > c->cx0, rc = m1 + 1 < c->cx1 && s1 >= c->cx0;     // the corners' columns in this tile
+    if (plain) {
+        const int32_t lim = Hy + R - 32768;           // |dy| up to here: the row is covered whole
+        int a = qceil(Cy - lim - 32768), b = qfloor(Cy + lim - 32768) + 1;
+        if (a < y0) a = y0;
+        if (b > y1 + 1) b = y1 + 1;
+        if (a < b) block_cov(c, a, b, m0, m1 + 1, p, 4096);
+        for (int yy = y0; yy <= y1; yy++) {           // (the first and last row, when they are covered in part)
+            if (yy == a && a < b) { yy = b - 1; continue; }
+            const int32_t dy = QMID(yy) - Cy, v = R + 32768 - ((dy < 0 ? -dy : dy) - Hy);
+            if (v > 0) span_cov(c, yy, m0, m1 + 1, p, v >= 65536 ? 4096 : (uint32_t)(v + 8) >> 4);
+        }
+        if (!lc && !rc) return;
+    }
     for (int yy = y0; yy <= y1; yy++) {
         const int32_t dy = QMID(yy) - Cy, qy = (dy < 0 ? -dy : dy) - Hy, v = R + 32768 - qy;
+        if (qy <= 0 && plain) {                       // every straight row at once
+            int n = ((Hy - dy) >> 16) + 1;
+            if (n > y1 - yy + 1) n = y1 - yy + 1;
+            block_cov(c, yy, yy + n, s0, f0, p, cl);
+            block_cov(c, yy, yy + n, f0, m0, p, 4096);
+            block_cov(c, yy, yy + n, m1 + 1, f1 + 1, p, 4096);
+            block_cov(c, yy, yy + n, f1 + 1, s1 + 1, p, cr);
+            yy += n - 1;
+            continue;
+        }
         if (qy > 0 && v <= 0) continue;
         const uint32_t cy8 = v >= 65536 ? 4096 : (uint32_t)(v + 8) >> 4;
         if (qy > 0) {
             if (!have) { circq_init(&k, r); have = true; }
             const int a = m0 > s0 ? m0 : s0, b = m1 < s1 ? m1 : s1;
-            if (a <= b) span_cov(c, yy, a, b + 1, p, cy8);
+            if (a <= b && !plain) span_cov(c, yy, a, b + 1, p, cy8);
             const int32_t d = dy < 0 ? dy + Hy : dy - Hy;
-            circq_part(c, yy, &k, Xl, d, s0, m0 - 1, p);
-            circq_part(c, yy, &k, Xr, d, m1 + 1, s1, p);
+            if (lc) circq_part(c, yy, &k, Xl, d, s0, m0 - 1, p);
+            if (rc) circq_part(c, yy, &k, Xr, d, m1 + 1, s1, p);
         } else if (f0 <= f1) {
             if (s0 < f0) span_cov(c, yy, s0, f0, p, cl < cy8 ? cl : cy8);
             span_cov(c, yy, f0, f1 + 1, p, cy8);
@@ -885,8 +975,8 @@ static void arc_rows(ctx_t *c, const arc_t *A, const paint_t *p)      // in whol
         if (lo >= hi1) continue;
         const bool hi = has_in && circq_row(&ki, cx, vy, &is0, &is1, &if0, &if1);
         bool ha = false, hb = false;
-        int cut[22], nc = 0;
-        #define CUT(v) do { const int v_ = (v); if (v_ > lo && v_ < hi1) cut[nc++] = v_; } while (0)
+        int cut[22], nc = 0, from = os0;              // from: where the first piece starts, were it not for the clip
+        #define CUT(v) do { const int v_ = (v); if (v_ > lo && v_ < hi1) cut[nc++] = v_; else if (v_ <= lo && v_ > from) from = v_; } while (0)
         cut[nc++] = lo; cut[nc++] = hi1;
         CUT(of0); CUT(of1 + 1);
         if (hi) { CUT(is0); CUT(if0); CUT(if1 + 1); CUT(is1 + 1); }
@@ -926,21 +1016,22 @@ static void arc_rows(ctx_t *c, const arc_t *A, const paint_t *p)      // in whol
                 if (ka == OUT && kb == OUT) continue;
                 if (ka == IN || kb == IN) { span_cov(c, y, xa, xb, p, 4096); continue; }
             }
+            const int at0 = i ? xa : from;
             if (!clipx(c, y, &xa, &xb)) continue;
             uint8_t *q = at(c, xa, y);
             cit_t io = { 0, 0, 0 }, ii = io;
             const circq_t *k1 = NULL, *k2 = NULL;                       // the one or two rims this piece is on
             if (in_sweep) {
-                if (ko_ == EDGE) { k1 = &ko; citq_start(k1, &io, cx, vy, xa); }
-                if (ki_ == EDGE) { k2 = &ki; citq_start(k2, &ii, cx, vy, xa); }
+                if (ko_ == EDGE) { k1 = &ko; citq_from(k1, &io, cx, vy, at0, xa); }
+                if (ki_ == EDGE) { k2 = &ki; citq_from(k2, &ii, cx, vy, at0, xa); }
                 for (int x = xa; x < xb; x++, q += 3) {
                     uint32_t v = k1 ? cit_next(&k1->k, &io) : 4096;
                     if (k2) { uint32_t u = 4096 - cit_next(&k2->k, &ii); if (u < v) v = u; }
                     blend1(q, p, alpha_of(p, v));
                 }
             } else {
-                if (ka == EDGE) { k1 = &kc; citq_start(k1, &io, p0x, ay, xa); }
-                if (kb == EDGE) { k2 = &kc; citq_start(k2, &ii, p1x, by, xa); }
+                if (ka == EDGE) { k1 = &kc; citq_from(k1, &io, p0x, ay, at0, xa); }
+                if (kb == EDGE) { k2 = &kc; citq_from(k2, &ii, p1x, by, at0, xa); }
                 for (int x = xa; x < xb; x++, q += 3) {
                     uint32_t v = k1 ? cit_next(&k1->k, &io) : 0;
                     if (k2) { uint32_t u = cit_next(&k2->k, &ii); if (u > v) v = u; }
@@ -1084,6 +1175,25 @@ static void cap_row(ctx_t *c, int y, float py, const circ_t *k, float cx, float 
     if (!circ_row(k, cx, cy, py, &s0, &s1, &f0, &f1)) return;
     if (s0 < lo) s0 = lo;
     if (s1 > hi) s1 = hi;
+#if GFX_BANDS
+    // its two rims from where they start, whatever the tile (citq_from)
+    int x0 = s0, x1 = s1 + 1;
+    if (s0 > s1 || !clipx(c, y, &x0, &x1)) return;
+    put_iv(c, x0, x1);
+    if (f0 < s0) f0 = s0;
+    if (f1 > s1) f1 = s1;
+    if (f0 > f1) { f0 = s1 + 1; f1 = s1; }
+    const int run[2][2] = { { s0, f0 }, { f1 + 1, s1 + 1 } };
+    for (int i = 0; i < 2; i++) {
+        const int a = run[i][0] > x0 ? run[i][0] : x0, e = run[i][1] < x1 ? run[i][1] : x1;
+        if (a >= e) continue;
+        cit_t it;
+        cit_start(k, &it, cx, cy, py, run[i][0]);
+        cit_skip(&it, (uint32_t)(a - run[i][0]));
+        for (int x = a; x < e; x++) amax(&c->abuf[x], alpha_of(p, cit_next(k, &it)));
+    }
+    for (int x = f0 > x0 ? f0 : x0; x <= f1 && x < x1; x++) amax(&c->abuf[x], p->a8);
+#else
     int b = s1 + 1;
     if (s0 >= b || !clipx(c, y, &s0, &b)) return;
     s1 = b - 1;
@@ -1103,6 +1213,7 @@ static void cap_row(ctx_t *c, int y, float py, const circ_t *k, float cx, float 
             for (int x = f1 + 1; x < b; x++) amax(&c->abuf[x], alpha_of(p, cit_next(k, &it)));
         }
     }
+#endif
 }
 
 static void flush_row(ctx_t *c, int y, const paint_t *p)
@@ -1228,13 +1339,20 @@ static void stroke(ctx_t *c, const float *xy, int n, float w, const paint_t *p)
             if (b0 < z0) b0 = z0;
             if (b1 > z1) b1 = z1;
             int be = b1 + 1;
+            const int from = b0;
             if (b0 >= be || !clipx(c, y, &b0, &be)) continue;
             b1 = be - 1;
             put_iv(c, b0, be);
             if (i0 < b0) i0 = b0;
             if (i1 > b1) i1 = b1;
             // distance across in 1/2²⁰ px, stepped along the row
+#if GFX_BANDS                               // (from the body's own start: citq_from)
+            const int32_t st = s->nflat ? 0 : fx16(s->nx * 16);
+            int32_t dq = s->nflat ? fx16(pc * 16) : (int32_t)((uint32_t)fx16(((from + 0.5f) * s->nx + pc) * 16) + (uint32_t)st * (uint32_t)(b0 - from));
+#else
+            (void)from;
             int32_t dq = fx16(((b0 + 0.5f) * s->nx + pc) * 16), st = fx16(s->nx * 16);
+#endif
             uint8_t *ab = c->abuf;
             for (int x = b0; x <= b1; x++, dq += st) {
                 if (x >= i0 && x <= i1) {          // inside: skip ahead
