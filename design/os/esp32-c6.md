@@ -24,35 +24,22 @@ checked are in `tools/figos/profiles/waveshare-c6-amoled-2.16.json` (`make test`
 | 802.15.4 radio | Zigbee, as the coordinator (`hub/zb_port.c`), and the scan that picks its channel | the scan found two Zigbee and two Thread networks; the hub formed its own on channel 16 and had it again after a restart; a thermometer paired (2026-12-25) |
 | Wi-Fi | the time | a network joined with the password typed on the glass (2026-12-25) |
 
-The card shares the panel's SPI bus: a request to it waits its turn between two tiles.
+The card shares the panel's SPI bus: a request to it waits its turn between two bands.
 
 ### The panel's refresh
 
-The glass is mounted turned: memory is written in our rows (`36h` = `30h`), and the panel refreshes column by column. Rows sent
-from the top crossed the refresh in every frame, and every movement broke along a diagonal. The usual cure is to wait for the
-refresh, and here nothing tells when it is:
+Movements show diagonal breaks on the glass (seen by its user, 2026-12-25), and **the cause isn't known**. Nothing tells when the
+panel refreshes, so frames go out when they're ready:
 
 - its tearing-effect line only reaches a test point;
 - it doesn't answer reads. `03h` with a register's number was sent pin by pin, seen right on the pins, with the four data lines
-  watched for 64 clocks: nothing drives them (2026-12-25; Get Scan Line `45h`, the power mode, the identification).
+  watched for 64 clocks: nothing drives them (Get Scan Line `45h`, the power mode, the identification).
 
-So a frame is sent in the refresh's direction, as columns (`send_boxes` in `gfx_bands.c`). A whole frame takes about 19 ms and a
-refresh 16.8, so by the times alone the two seldom meet, and when they do the break is one upright line. A shot can't show it:
-**how it looks on the glass, and that the refresh runs from the left, is still to be confirmed by eye.** A wire from the test
-point to a free pin would end it for good.
-
-Columns cost more to draw, since every row of every shape starts again in each. What is the same on many rows is filled as a
-block, and a letter is unpacked only where the tile needs it. The width is a compromise: narrow columns follow the refresh
-closer, wide ones draw faster. The same gestures on the board (the devices opened and closed, the list scrolled, the hub's
-page), twice each, drawing and sending a frame:
-
-| Columns of | Frames | A frame, ms | Over 50 ms |
-| --- | --- | --- | --- |
-| rows, as before | 83, 83 | 17.4, 17.7 | 1, 1 |
-| 120 px (used) | 81, 98 | 18.0, 15.2 | 0, 2 |
-| 96 px | 80, 80 | 18.9, 18.7 | 3, 1 |
-| 64 px | 80, 80 | 18.7, 18.6 | 4, 6 |
-| 32 px | 76, 75 | 19.4, 19.6 | 8, 8 |
+**Tried, and no better by eye**: the glass is mounted turned (`36h` = `30h`), so by its datasheet it refreshes column by column
+while its memory is written in our rows, which would break a movement along a diagonal. Frames were sent in columns 120 px wide
+instead, from the left and from the right, beside the rows, over bars moving down the whole screen. The three looked the same, so
+frames go out in rows, the simplest. (Columns were no faster: 18 ms a frame at 120 px and 19.5 at 32, against 17.5 in rows.)
+What is left to try is a wire from the test point to a free pin, and waiting for it before each frame.
 
 ## Build, flash, simulate
 
@@ -83,9 +70,8 @@ A frame of 480 × 480 RGB888 is 691 KB, more than the chip has. So `gfx_bands.c`
    box it draws in, in a list of at most 20 KB (`dl.h`). It takes 1.2–1.6 ms.
 2. At `gfx_end` the list is compared with the last frame's. Equal: nothing is drawn or sent. Else the boxes of what
    differs become at most eight rectangles.
-3. They are drawn a tile at a time, column after column from the left (at least 120 px wide, all the rectangles' parts of a
-   column before the next), by running the operations that touch it, into one of two 23 KB buffers, while the other goes to
-   the panel by DMA. What a later solid operation covers isn't drawn.
+3. Each rectangle is drawn a band at a time by running the operations that touch it, into one of two 23 KB buffers, while
+   the other goes to the panel by DMA. What a later solid operation covers isn't drawn.
 
 Nothing in the toolkit or in a screen changes. A draw function must depend only on state, as it already had to: an operation
 whose pointer leads to memory that changes needs a salt (`dl_salt`), or the comparison won't see it.

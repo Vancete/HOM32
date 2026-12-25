@@ -366,7 +366,7 @@ static void blend_run(uint8_t *p, int n, uint32_t r, uint32_t g, uint32_t b, uin
 }
 
 #if GFX_BANDS
-// a block of one colour, n pixels wide: the words worked out once for all its rows (a tile's rows are short, and working
+// a block of one colour, n pixels wide: the words worked out once for all its rows (a band's rows are few, and working
 // them out costs more than storing them)
 static void fill_block(uint8_t *p, int stride, int rows, int n, uint8_t r, uint8_t g, uint8_t b)
 {
@@ -673,7 +673,7 @@ static inline void citq_start(const circq_t *q, cit_t *it, int32_t cx, int32_t d
 }
 
 /// At pixel x as if stepped there from `from`. A start rounds, so a rim starts where it does in the whole picture, however
-/// the tiles cut it: the same pixel must come out of any of them.
+/// the rectangles sent cut it: the same pixel must come out of any of them.
 static inline void citq_from(const circq_t *q, cit_t *it, int32_t cx, int32_t dy, int from, int x)
 {
     citq_start(q, it, cx, dy, from);
@@ -717,7 +717,7 @@ static void circ_aa(ctx_t *c, int y, float py, const circ_t *k, float cx, float 
     cit_t it;
     for (int x = x0; x < x1;) {
         int n = x1 - x, at0 = x;
-#if GFX_BANDS                               // (where the rim starts, not the tile: citq_from)
+#if GFX_BANDS                               // (where the rim starts, not the clip: citq_from)
         at0 = k->exact ? from : from + ((x - from) & ~15);
         if (!k->exact && n > at0 + 16 - x) n = at0 + 16 - x;
 #else
@@ -810,9 +810,9 @@ static void rrect(ctx_t *c, float x, float y, float w, float h, float r, const p
     bool have = false;                                // (most bands of a card have no corner)
     const int32_t Cy = toq(cy), Hy = toq(hy), R = toq(r), Xl = toq(cx - hx), Xr = toq(cx + hx);
     // Without a clip a row, what is the same on many rows is filled as blocks: the columns between the corners over every
-    // whole row, then the straight rows' two sides. A tile between the corners ends there.
+    // whole row, then the straight rows' two sides. A band between the corners ends there.
     const bool plain = f0 <= f1 && R >= 32768 && !c->round && !c->rx0;
-    const bool lc = s0 < c->cx1 && m0 > c->cx0, rc = m1 + 1 < c->cx1 && s1 >= c->cx0;     // the corners' columns in this tile
+    const bool lc = s0 < c->cx1 && m0 > c->cx0, rc = m1 + 1 < c->cx1 && s1 >= c->cx0;     // the corners' columns in this band
     if (plain) {
         const int32_t lim = Hy + R - 32768;           // |dy| up to here: the row is covered whole
         int a = qceil(Cy - lim - 32768), b = qfloor(Cy + lim - 32768) + 1;
@@ -1176,7 +1176,7 @@ static void cap_row(ctx_t *c, int y, float py, const circ_t *k, float cx, float 
     if (s0 < lo) s0 = lo;
     if (s1 > hi) s1 = hi;
 #if GFX_BANDS
-    // its two rims from where they start, whatever the tile (citq_from)
+    // its two rims from where they start, whatever the clip (citq_from)
     int x0 = s0, x1 = s1 + 1;
     if (s0 > s1 || !clipx(c, y, &x0, &x1)) return;
     put_iv(c, x0, x1);
