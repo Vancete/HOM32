@@ -245,7 +245,8 @@ bool gfx__raster(uint8_t *out, int x0, int y0, int x1, int y1)
 #ifndef BAND_LINES
 #define BAND_LINES 16                  // whole rows a buffer could hold: its size
 #endif
-#define TILE_W 32                      // a tile's least width (narrower: more frames whole, but more to draw twice)
+#define TILE_W 120                     // a tile's least width. Narrower follows the refresh closer, but every row starts again in
+                                       //   each: at 32 the movements drew 10 % fewer frames, at 120 as many as in rows
 #define BAND_BYTES (FIG_W * BAND_LINES * 3)
 static uint8_t *band[2];
 static int bk;

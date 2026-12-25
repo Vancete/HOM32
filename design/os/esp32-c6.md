@@ -42,8 +42,17 @@ refresh 16.8, so by the times alone the two seldom meet, and when they do the br
 point to a free pin would end it for good.
 
 Columns cost more to draw, since every row of every shape starts again in each. What is the same on many rows is filled as a
-block, and a letter is unpacked only where the tile needs it: a whole screen takes 19 to 21 ms (rows: 19), and one with much
-scaled text 29 (rows: 25).
+block, and a letter is unpacked only where the tile needs it. The width is a compromise: narrow columns follow the refresh
+closer, wide ones draw faster. The same gestures on the board (the devices opened and closed, the list scrolled, the hub's
+page), twice each, drawing and sending a frame:
+
+| Columns of | Frames | A frame, ms | Over 50 ms |
+| --- | --- | --- | --- |
+| rows, as before | 83, 83 | 17.4, 17.7 | 1, 1 |
+| 120 px (used) | 81, 98 | 18.0, 15.2 | 0, 2 |
+| 96 px | 80, 80 | 18.9, 18.7 | 3, 1 |
+| 64 px | 80, 80 | 18.7, 18.6 | 4, 6 |
+| 32 px | 76, 75 | 19.4, 19.6 | 8, 8 |
 
 ## Build, flash, simulate
 
@@ -74,7 +83,7 @@ A frame of 480 × 480 RGB888 is 691 KB, more than the chip has. So `gfx_bands.c`
    box it draws in, in a list of at most 20 KB (`dl.h`). It takes 1.2–1.6 ms.
 2. At `gfx_end` the list is compared with the last frame's. Equal: nothing is drawn or sent. Else the boxes of what
    differs become at most eight rectangles.
-3. They are drawn a tile at a time, column after column from the left (at least 32 px wide, all the rectangles' parts of a
+3. They are drawn a tile at a time, column after column from the left (at least 120 px wide, all the rectangles' parts of a
    column before the next), by running the operations that touch it, into one of two 23 KB buffers, while the other goes to
    the panel by DMA. What a later solid operation covers isn't drawn.
 
