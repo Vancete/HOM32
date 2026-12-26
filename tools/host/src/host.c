@@ -1691,6 +1691,8 @@ static int cmd_driver(int n, char **files)
         if (f) fclose(f);
         drv_error_t e = { 0, "can't open it" };
         drv_t *d = f ? drv_read(t, len, &e) : NULL;
+        const size_t bl = strlen(base);
+        if (d && (bl < 5 || strcasecmp(base + bl - 4, ".hom"))) { d = NULL; e = (drv_error_t){ 0, "a driver's name ends in .hom" }; }
         if (d && !drv_name(base, name)) { d = NULL; e = (drv_error_t){ 0, "its name has no letters" }; }
         if (!d) { wrong++; if (e.line) printf("%s: line %d: %s\n", files[i], e.line, e.why); else printf("%s: %s\n", files[i], e.why); continue; }
         printf("%s: right. As \"%s\", for the model \"%s\"", files[i], name, d->model);

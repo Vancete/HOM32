@@ -1,5 +1,5 @@
 // The screen's brightness, 1…8. It is what the user chose and nothing changes it by itself: not a rest, not the screen
-// about to go off. Unless they want it by the hour: a curve of twelve points, one every two hours, with straight lines
+// about to go off. Unless they want it by the hour: a curve of eight points, one every three hours, with straight lines
 // between them (Settings › Display › By the hour), which follows the clock. Chosen by hand meanwhile (quick settings,
 // Settings) it stays so until the curve's next point.
 //
@@ -23,14 +23,17 @@
 #include "figos.h"
 
 #define LEVELS 8
-#define POINTS 12                        // one every two hours
+#define POINTS 8                         // one every three hours
+#define EACH_H 3
+#define EACH_S (EACH_H * 3600)
+#define WAS 12                           // a curve kept by an earlier version: a point every two hours
 #define GLIDE 0.5f                       // the curve's own changes: the whole range in 2 s
 #define HELD_LEAST_S (30 * 60)           // chosen by hand it lasts this long at least
 
 static int chosen = LEVELS, held;        // the user's; by hand while it goes by the hour (0: nothing held)
 static time_t heldTo;
 static bool byHour;
-static uint8_t day[POINTS] = { 2, 1, 1, 3, 6, 8, 8, 8, 7, 6, 4, 3 };   // low at night, until they draw their own
+static uint8_t day[POINTS] = { 2, 1, 3, 7, 8, 8, 6, 4 };   // low at night, until they draw their own
 static float level = LEVELS;             // what it is now
 static float sent = -1;                  // what the panel was last told, 0…1
 static int sentPct = -1;
@@ -42,8 +45,8 @@ static bool running(void) { return byHour && fig__clock_known(); }
 /// The curve at an hour, 0…24.
 static float curve(float h)
 {
-    const int i = (int)(h / 2);
-    const float t = h / 2 - i, a = day[i % POINTS], b = day[(i + 1) % POINTS];
+    const int i = (int)(h / EACH_H);
+    const float t = h / EACH_H - i, a = day[i % POINTS], b = day[(i + 1) % POINTS];
     return a + (b - a) * t;
 }
 static float hour_now(void)
@@ -57,7 +60,7 @@ static void work_out(void)
 {
     if (!running()) { held = 0; level = chosen; return; }
     const time_t t = time(NULL);
-    if (held && (t >= heldTo || heldTo - t > 3 * 3600)) held = 0;       // (the clock was put back: not for hours)
+    if (held && (t >= heldTo || heldTo - t > EACH_S + HELD_LEAST_S)) held = 0;       // (the clock was put back: not for hours)
     level = held ? held : curve(hour_now());
 }
 /// The panel told, at once or by a step of the way there.
@@ -73,12 +76,13 @@ static void tell(float most)
 
 void fig__brightness_init(void)
 {
-    char b[POINTS + 2];
+    char b[WAS + 2];
     if (settings_get("bright", b, sizeof b)) chosen = atoi(b);
     if (chosen < 1 || chosen > LEVELS) chosen = LEVELS;
     byHour = settings_get("bright.hours", b, sizeof b) && b[0] == '1';
-    if (settings_get("bright.day", b, sizeof b) && strlen(b) == POINTS && strspn(b, "12345678") == POINTS)
-        for (int i = 0; i < POINTS; i++) day[i] = (uint8_t)(b[i] - '0');
+    const int n = settings_get("bright.day", b, sizeof b) ? (int)strspn(b, "12345678") : 0;
+    if (n == POINTS && !b[n]) for (int i = 0; i < POINTS; i++) day[i] = (uint8_t)(b[i] - '0');
+    if (n == WAS && !b[n]) for (int i = 0; i < POINTS; i++) { const int j = i * WAS / POINTS; day[i] = (uint8_t)(i % 2 ? (b[j] + b[(j + 1) % WAS] + 1) / 2 - '0' : b[j] - '0'); }
     sentPct = -1;
     work_out(); tell(1);
 }
@@ -102,8 +106,8 @@ void fig_brightness_preview(int v)
 {
     v = clampl(v);
     if (running()) {
-        const int left = 7200 - (int)(hour_now() * 3600) % 7200;
-        held = v; heldTo = time(NULL) + left + (left < HELD_LEAST_S ? 7200 : 0);
+        const int left = EACH_S - (int)(hour_now() * 3600) % EACH_S;
+        held = v; heldTo = time(NULL) + left + (left < HELD_LEAST_S ? EACH_S : 0);
     } else chosen = v;
     tryLevel = 0;
     work_out(); tell(1);
@@ -146,12 +150,12 @@ void fig__brightness_words(char *out, size_t n)
     snprintf(out, n, TR("%d of %d until %s"), held, LEVELS, hm);
 }
 
-// ----- the page: the day from left to right, a point every two hours. A finger draws it: the point under it takes its
+// ----- the page: the day from left to right, a point every three hours. A finger draws it: the point under it takes its
 // height, and so do those it passes. A tap sets one. The screen shows how bright the point is while it's touched. -----
 
 #define C FIG_REF_C
 #define COLS (POINTS + 1)                // midnight at both ends, the same point
-#define DX 30.0f
+#define DX 45.0f
 #define X0 (C - DX * POINTS / 2)
 #define BASE 306.0f                      // the curve's foot
 #define DY 23.0f                         // a level
@@ -228,7 +232,7 @@ static void enter(void)
         fig_spring_init(&P->big[i], 0, FIG_SPRING_WEAR_FAST_EFFECTS, 0.01f);
         P->mv[i] = false;
     }
-    P->sel = fig__clock_known() ? (int)roundf(hour_now() / 2) % POINTS : 6;
+    P->sel = fig__clock_known() ? (int)roundf(hour_now() / EACH_H) % POINTS : POINTS / 2;
     P->in = P->drag = P->changed = P->showing = false; P->shownTill = 0; P->openedAt = fig_now();
 }
 /// Each frame, from the frame loop: its memory given back once it has left the stack.
@@ -258,7 +262,7 @@ static void still(const fig_xf_t *f, float a)
         char s[8];
         if (fig__clock_24h()) snprintf(s, sizeof s, "%d", q * 6);
         else snprintf(s, sizeof s, "%d%s", q % 2 ? 6 : 12, q % 4 < 2 ? "am" : "pm");
-        fig_text_c(&FIG_TYPE_BODY_SMALL, s, f, col_x(q * 3), BASE + 6, th->onSurfaceVariant, a);
+        fig_text_c(&FIG_TYPE_BODY_SMALL, s, f, col_x(q * 6 / EACH_H), BASE + 6, th->onSurfaceVariant, a);
     }
     FIG_SEM(if (a > 0.5f) host_sem_target("the curve", FIG_X(f, X0 - 24), FIG_Y(f, TOP - 24), FIG_X(f, col_x(POINTS) + 24), FIG_Y(f, BASE + 30)));
 }
@@ -274,8 +278,8 @@ static void moving(const fig_xf_t *f, float a)
     xy[2 * COLS + 2] = FIG_X(f, X0); xy[2 * COLS + 3] = FIG_Y(f, BASE);
     fig_gfx_fill_poly(xy, COLS + 2, fill, a);
     if (running()) {                                        // now, a step a minute
-        const float h = floorf(hour_now() * 60) / 60, x = roundf(X0 + DX * h / 2), t = h / 2 - (int)(h / 2);
-        const float v = P->v[(int)(h / 2) % POINTS].value * (1 - t) + P->v[((int)(h / 2) + 1) % POINTS].value * t;
+        const float h = floorf(hour_now() * 60) / 60, x = roundf(X0 + DX * h / EACH_H), t = h / EACH_H - (int)(h / EACH_H);
+        const float v = P->v[(int)(h / EACH_H) % POINTS].value * (1 - t) + P->v[((int)(h / EACH_H) + 1) % POINTS].value * t;
         fig_gfx_line(FIG_X(f, x), FIG_Y(f, BASE - DY * v), FIG_X(f, x), FIG_Y(f, BASE), FIG_STROKE_MARK * f->k, th->tertiary, a);
     }
     fig_gfx_polyline(xy, COLS, FIG_STROKE_MARK * f->k, line, a);
@@ -286,7 +290,7 @@ static void moving(const fig_xf_t *f, float a)
     char s[48];
     if (P->showing) {
         char hm[12];
-        const struct tm tm = { .tm_hour = P->sel * 2 };
+        const struct tm tm = { .tm_hour = P->sel * EACH_H };
         fig__clock_hm(&tm, hm, sizeof hm, true);
         snprintf(s, sizeof s, TR("%s · %d of %d"), hm, day[P->sel], LEVELS);
     } else if (byHour) fig__brightness_words(s, sizeof s);

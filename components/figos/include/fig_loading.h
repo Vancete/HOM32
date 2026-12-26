@@ -27,5 +27,8 @@ bool fig_loading_box(float cx, float cy, float size, int box[4]);
 
 /// The same wait as a ring of radius r round something that stays (Wear's indeterminate CircularProgressIndicator): an arc that
 /// runs round its track, growing and shrinking. For a screen given to one wait with a word or a picture in its middle.
-void fig_loading_ring(const fig_xf_t *f, float a, float cx, float cy, float r);
-bool fig_loading_ring_box(float cx, float cy, float r, int box[4]);
+/// t: the frame's time, fig_now() as the screen's .step saw it.
+void fig_loading_ring(const fig_xf_t *f, float a, float cx, float cy, float r, double t);
+/// What of it moves between two times, for .moving_boxes: its two ends alone, so a big ring costs no more than a small one.
+/// before: the time it was last drawn with.
+int fig_loading_ring_boxes(float cx, float cy, float r, double before, double t, int b[][4], int max);

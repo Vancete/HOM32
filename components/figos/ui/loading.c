@@ -106,17 +106,45 @@ bool fig_loading_box(float cx, float cy, float size, int box[4])
 
 static float eased(float u) { u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * (3 - 2 * u); }
 
-void fig_loading_ring(const fig_xf_t *f, float a, float cx, float cy, float r)
+/// Its arc's ends at a time, degrees clockwise from 3 o'clock.
+static void ring_ends(double t, float *tail, float *head)
+{
+    const double k = floor(t / RING_S);
+    const float u = (float)(t - k * RING_S) / RING_S;
+    const float base = (float)fmod(k * RING_RUN, 360) + (float)(360 * fmod(t, RING_TURN_S) / RING_TURN_S) - 90;
+    *tail = base + RING_RUN * eased((u - 0.4f) / 0.6f);
+    *head = base + RING_RUN * eased(u / 0.6f) + RING_LEAST;
+}
+static float ring_gap(float r) { return (RING_GAP + FIG_STROKE_INDICATOR) / r * 180 / FIG_PI; }     // (the caps are round: half a stroke past each end)
+
+void fig_loading_ring(const fig_xf_t *f, float a, float cx, float cy, float r, double t)
 {
     const fig_theme_t *th = fig_theme();
-    const float w = FIG_STROKE_INDICATOR, deg = FIG_PI / 180;
-    const double now = fig_now();
-    const double k = floor(now / RING_S);
-    const float u = (float)(now - k * RING_S) / RING_S;
-    const float base = (float)fmod(k * RING_RUN, 360) + (float)(360 * fmod(now, RING_TURN_S) / RING_TURN_S) - 90;
-    const float tail = base + RING_RUN * eased((u - 0.4f) / 0.6f), head = base + RING_RUN * eased(u / 0.6f) + RING_LEAST;
-    const float gap = (RING_GAP + w) / r / deg;              // (the caps are round: half a stroke past each end)
+    const float w = FIG_STROKE_INDICATOR, deg = FIG_PI / 180, gap = ring_gap(r);
+    float tail, head;
+    ring_ends(t, &tail, &head);
     if (head - tail < 360 - 2 * gap) fig_gfx_arc(FIG_X(f, cx), FIG_Y(f, cy), r * f->k, w * f->k, (head + gap) * deg, (tail + 360 - gap) * deg, th->surfaceContainer, a);
     fig_gfx_arc(FIG_X(f, cx), FIG_Y(f, cy), r * f->k, w * f->k, tail * deg, head * deg, th->primary, a);
 }
-bool fig_loading_ring_box(float cx, float cy, float r, int box[4]) { return fig_loading_box(cx, cy, 2 * r + FIG_STROKE_INDICATOR, box); }
+int fig_loading_ring_boxes(float cx, float cy, float r, double before, double t, int b[][4], int max)
+{
+    float e0[2], e1[2];
+    ring_ends(before, &e0[0], &e0[1]); ring_ends(t, &e1[0], &e1[1]);
+    const float gap = ring_gap(r);
+    if (max < 2 || !(t > before) || t - before > 0.4) return fig_loading_box(cx, cy, 2 * r + FIG_STROKE_INDICATOR, b[0]);
+    for (int i = 0; i < 2; i++) {
+        // the arc's end and the track's beside it, from where they were to where they are (both turn clockwise)
+        float go = fmodf(e1[i] - e0[i], 360);
+        if (go < 0) go += 360;
+        const float a0 = e0[i] - (i ? 0 : gap), a1 = e0[i] + go + (i ? gap : 0);
+        float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+        const int n = 1 + (int)((a1 - a0) / 8);
+        for (int k = 0; k <= n; k++) {
+            const float q = (a0 + (a1 - a0) * k / n) * FIG_PI / 180, x = cx + r * cosf(q), y = cy + r * sinf(q);
+            x0 = fminf(x0, x); x1 = fmaxf(x1, x); y0 = fminf(y0, y); y1 = fmaxf(y1, y);
+        }
+        const float m = FIG_STROKE_INDICATOR / 2 + 2;        // (half the stroke, and what the curve leaves between two of these points)
+        b[i][0] = (int)floorf(x0 - m); b[i][1] = (int)floorf(y0 - m); b[i][2] = (int)ceilf(x1 + m); b[i][3] = (int)ceilf(y1 + m);
+    }
+    return 2;
+}

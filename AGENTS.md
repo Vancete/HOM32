@@ -188,7 +188,7 @@ minute untouched the clock comes back from any page or dialog, and it moves by u
 sake (`rest()` in `os.c`).
 **The brightness is what the user chose** and nothing changes it by itself, neither a rest nor the last seconds before the
 screen goes off: don't dim it from anywhere. It goes by the hour only when they turn that on (Settings › Display › By the
-hour, `sys/bright.c`): a curve of twelve points they draw with a finger. `expect brightness PCT` checks it in a scenario.
+hour, `sys/bright.c`): a curve of eight points they draw with a finger. `expect brightness PCT` checks it in a scenario.
 A screen that must stay on says so every frame with the condition (`fig_screen_keep_on(&APP, pairing)`), and the OS turns
 it off anyway 10 minutes after the last touch. The lint fails a constant `true`.
 
@@ -300,7 +300,7 @@ the hub has none.
 | Pill slider, rim slider, split card | `fig_pill_t`, `fig_rim_slider_t`, `fig_split` (`fig_pill.h`; below) |
 | Carousel, dot dial, twin wheels, mode dial, thermostat, completing ring, slice chart, cross pad | `fig_carousel_t`, `fig_dot_dial_t`, `fig_wheels_t`, `fig_mode_dial_t`, `fig_thermo_t`, `fig_ring_t`, `fig_slices_t`, `fig_pad_t` (`fig_circular.h`; below) |
 | ScrollIndicator, PageIndicator, LevelIndicator | `fig_scroll_indicator`, `fig_page_indicator`, `fig_level_indicator` (lists draw their own) |
-| LoadingIndicator (`fig_loading.h`) | every wait over about 0.5 s whose length isn't known: `fig_loading(f, a, cx, cy, FIG_LOADING_S/M/L, contained)` in `.draw_moving` only (never in `.draw`), `.moving_box` returning `fig_loading_box(cx, cy, size, b)`; words beside it say what it waits for ("Joining Home"), never "Loading"; contained in place of an icon's disc. A screen given to one wait, with a word or a picture in its middle: the ring, `fig_loading_ring(f, a, cx, cy, r)` and `fig_loading_ring_box` (`sys/splash.c`) |
+| LoadingIndicator (`fig_loading.h`) | every wait over about 0.5 s whose length isn't known: `fig_loading(f, a, cx, cy, FIG_LOADING_S/M/L, contained)` in `.draw_moving` only (never in `.draw`), `.moving_box` returning `fig_loading_box(cx, cy, size, b)`; words beside it say what it waits for ("Joining Home"), never "Loading"; contained in place of an icon's disc. A screen given to one wait, with a word or a picture in its middle: the ring, `fig_loading_ring(f, a, cx, cy, r, t)` and `fig_loading_ring_boxes` (`sys/splash.c`) |
 | AlertDialog | `fig_alert_open(&(fig_alert_t){ .app = &NAME_APP, .icon = FIG_ICON_CLOSE, .title = "…", .text = "…", .on_confirm = yes, .on_dismiss = no })` |
 | ConfirmationDialog | `fig_confirm_show(true, "Done", &NAME_APP)` (replaces an open alert; 4 s or a tap) |
 | Close an app's alert unanswered | `fig_alert_put_away()` (its `.on_swiped` runs) |

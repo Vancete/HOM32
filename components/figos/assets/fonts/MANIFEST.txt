@@ -38,4 +38,5 @@ GoogleSansFlex-w760-wd100-op86-tnum-digits.ttf  2968  17  1  c0665715fbe8a26005a
 GoogleSansFlex-w520-wd100-op59-tnum-r50-digits.ttf  2992  17  1  683e52bb40cc0d54a7c0695521db34af66e1eed344452d1333c2bc3117e5b89c
 GoogleSansFlex-w520-wd100-op52-tnum-r0-digits.ttf  2764  17  1  052b1623b249f9f8b7ee4700d004f0ac676892df758bb29696a44c49d8307c1c
 GoogleSansFlex-w400-wd25-op144-tnum-values.ttf  3372  23  4  cfb72becb84b92f616b2cc8f4d125f8d0977902579e7d58ff3c34fc5521287d0
-# total 1000228 bytes in 36 instances
+GoogleSansFlex-w600-wd100-op46-r0-name.ttf  1996  7  3  3c261fc6b01b8174853f4f56b00b44a40909b97c0da5c8b270a4d213bdd14336
+# total 1002224 bytes in 37 instances

@@ -46,6 +46,8 @@ extern const fig_text_style_t FIG_TYPE_NUMERAL_EXTRA_LARGE, FIG_TYPE_NUMERAL_EXT
 extern const fig_text_style_t FIG_TYPE_NUMERAL_DISPLAY;
 // The watch faces' times (face.c; digits, the colon and the hyphen only): Modular 134 px, Bold 172, Companion 118, Card 104.
 extern const fig_text_style_t FIG_TYPE_FACE_MODULAR, FIG_TYPE_FACE_BOLD, FIG_TYPE_FACE_COMPANION, FIG_TYPE_FACE_CARD, FIG_TYPE_FACE_TALL;
+// The product's name on the first screen (sys/splash.c): 92 px, straight ends; it has the letters of HOM32 and no other.
+extern const fig_text_style_t FIG_TYPE_WORDMARK;
 
 /// The same style k times as large (size, line height and tracking; the font stays: its optical size doesn't change).
 fig_text_style_t fig_text_scaled(const fig_text_style_t *st, float k);

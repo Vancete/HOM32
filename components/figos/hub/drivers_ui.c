@@ -98,7 +98,7 @@ static void listed(const fig_files_result_t *r, void *ctx)
     for (int i = 0; !r->error && i < r->n; i++) {
         const fig_file_t *x = &r->files[i];
         const size_t n = strlen(x->name);
-        if (x->folder || x->name[0] == '.' || n < 5 || strcasecmp(x->name + n - 4, ".txt")) continue;
+        if (x->folder || x->name[0] == '.' || n < 5 || strcasecmp(x->name + n - 4, ".hom")) continue;
         if (G->n == FILES || n >= sizeof G->f[0].file) { G->more = true; continue; }
         found_t *f = &G->f[G->n++];
         memset(f, 0, sizeof *f);

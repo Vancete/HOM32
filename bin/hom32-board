@@ -164,6 +164,7 @@ def driver(rest):
         return
     texts = []
     for p in rest:
+        if not p.lower().endswith('.hom'): sys.exit(f"hom32-board: {p}: a driver's name ends in .hom")
         try: t = open(p, encoding='utf-8-sig').read()
         except (OSError, UnicodeDecodeError) as e: sys.exit(f'hom32-board: {p}: {e}')
         if len(t.encode()) > 3072: sys.exit(f'hom32-board: {p}: longer than 3 KB')

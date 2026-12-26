@@ -19,4 +19,4 @@
 OFL.txt -text
 apps/weather/scenarios/data/*.json -text
 # a driver as Windows' Notepad writes it, on purpose (h12-drivers.scn)
-"tools/host/scenarios-480/card/drivers/Radiator valve.txt" -text
+"tools/host/scenarios-480/card/drivers/Radiator valve.hom" -text

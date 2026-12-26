@@ -266,9 +266,9 @@ static void drv_cases(void)
         d->off != FIG_THING_HUMIDITY || d->n != 3 || d->r[0].dp != 2 || d->r[0].type != 2 || d->r[0].scale != 0.1f) FAIL("drivers: a valve isn't read as it's written");
     free(d);
     char n[DRV_NAME];
-    if (!drv_name("Tuya  Valve (2).txt", n) || strcmp(n, "tuya-valve-2")) FAIL("drivers: a name: %s", n);
-    if (drv_name("....txt", n) || drv_name("", n)) FAIL("drivers: no name is one");
-    if (!drv_name("a-name-that-is-longer-than-fits.txt", n) || strlen(n) >= sizeof n) FAIL("drivers: a long name");
+    if (!drv_name("Tuya  Valve (2).hom", n) || strcmp(n, "tuya-valve-2")) FAIL("drivers: a name: %s", n);
+    if (drv_name("....hom", n) || drv_name("", n)) FAIL("drivers: no name is one");
+    if (!drv_name("a-name-that-is-longer-than-fits.hom", n) || strlen(n) >= sizeof n) FAIL("drivers: a long name");
 }
 static void fuzz_drivers(int runs)
 {

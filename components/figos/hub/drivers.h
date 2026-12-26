@@ -41,7 +41,7 @@ typedef struct { int line; const char *why; } drv_error_t;       // line 0: the 
 
 /// A file's text read: the driver (heap_caps_free it), or NULL and why.
 drv_t *drv_read(const char *text, int len, drv_error_t *e);
-/// A file's name made a driver's ("Tuya valve.txt" → "tuya-valve"). False: nothing is left of it.
+/// A file's name made a driver's ("Tuya valve.hom" → "tuya-valve"). False: nothing is left of it.
 bool drv_name(const char *file, char out[DRV_NAME]);
 
 /// Those installed, by name.

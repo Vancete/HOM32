@@ -4,7 +4,6 @@ console wifi sim joining
 wait 0.4
 expect screen splash
 expect text HOM32
-expect text Joining Wi-Fi
 shot joining
 film ring 40 3
 wait 3

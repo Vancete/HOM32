@@ -41,26 +41,26 @@ shot drivers-none
 card card
 touch Look again
 wait 2
-find Radiator valve.txt
+find Radiator valve.hom
 shot drivers-files
-find wrong-number.txt
+find wrong-number.hom
 expect text Line 3: A number out of range
 shot drivers-wrong
-find for-nobody.txt
+find for-nobody.hom
 expect text No model
-touch Radiator valve.txt
+touch Radiator valve.hom
 wait 1.5
 expect dialog
 shot installed
 wait 4
 expect no-dialog
-touch plug-tenths.txt
+touch plug-tenths.hom
 wait 5
-touch dimmer.txt
+touch dimmer.hom
 wait 5
-touch curtain.txt
+touch curtain.hom
 wait 5
-touch own.txt
+touch own.hom
 wait 5
 find radiator-valve
 expect text TS0601, 1 device
@@ -179,5 +179,5 @@ shot zigbee-es
 touch Drivers
 wait 2
 shot drivers-es
-find wrong-number.txt
+find wrong-number.hom
 shot drivers-wrong-es

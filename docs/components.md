@@ -893,8 +893,8 @@ static bool box(int b[4]) { return waiting && fig_loading_box(FIG_REF_C, 200, FI
 // in the fig_screen_t: .draw_moving = moving, .moving_box = box
 ```
 
-**The ring** is the same wait round something that stays: `fig_loading_ring(f, a, cx, cy, r)`, with `fig_loading_ring_box` as its
-box. An arc runs round its track, growing and shrinking. Use it for a whole screen given to one wait with a word or a picture in
+**The ring** is the same wait round something that stays: `fig_loading_ring(f, a, cx, cy, r, t)`, with `fig_loading_ring_boxes` as
+its `.moving_boxes`: only the arc's two ends are sent, so a big one costs no more than a small one. An arc runs round its track, growing and shrinking. Use it for a whole screen given to one wait with a word or a picture in
 its middle, as the start does (`sys/splash.c`); everywhere else the shape above.
 
 **In use.** None now: the hub's waits say in words what they wait for, and count.

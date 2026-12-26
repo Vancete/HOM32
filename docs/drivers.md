@@ -2,7 +2,7 @@
 
 Most sensors, lights and plugs say what they are and need nothing. Some don't: a plug whose watts are ten times too many, a
 battery kept where only its maker looks, a radiator valve that speaks Tuya's own protocol (model `TS0601`). A **driver** is a
-text file that tells the hub how to read one of those. It is data, not a program: nothing in it runs, and it touches only the
+text file, its name ending in `.hom`, that tells the hub how to read one of those. It is data, not a program: nothing in it runs, and it touches only the
 devices of its own model.
 
 ```text
@@ -17,7 +17,7 @@ dp 13 battery
 
 ## Installing one
 
-- **From the memory card.** Copy the file (its name ending in `.txt`) into a folder called `drivers`, put the card in the hub,
+- **From the memory card.** Copy the file into a folder called `drivers`, put the card in the hub,
   and open Settings › Zigbee › Drivers. Each file is read and checked there: a tap installs it, and one with a mistake says its
   line. The card can be taken out afterwards.
 - **Over USB**, without taking the card out: `bin/hom32-board driver FILE`.

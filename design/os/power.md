@@ -85,7 +85,7 @@ Two presses of the bottom button still turn the screen off. `h7-always-on.scn` p
 ## The brightness
 
 It is what the user chose (`bright`, 1…8) and nothing changes it by itself. **By the hour** (Settings › Display, off at
-first; `sys/bright.c`) it follows a curve over the day: a point every two hours, 1…8, straight lines between them, midnight at
+first; `sys/bright.c`) it follows a curve over the day: a point every three hours, 1…8, straight lines between them, midnight at
 both ends the same point (`bright.day`, a digit a point; `bright.hours` while it is on).
 
 - **The page** is the curve. A finger draws it: the point under it takes its height, and so do the ones it passes; a tap sets

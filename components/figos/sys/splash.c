@@ -15,10 +15,11 @@
 
 #define LEAST 2.2f                       // it stays this long, s: long enough to be read
 #define MOST 10.0f                       // Wi-Fi and the time take 7 s beside Zigbee (measured)
-#define RING_R 132.0f
+#define RING_R 205.0f                    // near the glass: its middle is the name's
 
 extern const fig_screen_t FIG_SCREEN_SPLASH;
 static double since;                     // 0: it isn't up
+static double at, drawn, from;           // the ring's time in this frame, in the last one drawn, and in the one this frame's changes count from
 static bool tourNext;
 
 /// Nothing more to wait for: the time has come, or there is no network it could come by.
@@ -27,15 +28,10 @@ static bool ready(const net_status_t *st)
     if (st->state == NET_NONE || st->state == NET_WAITING) return true;
     return st->state == NET_UP && fig__clock_source() == FIG_CLOCK_WIFI && !fig__clock_kept();
 }
-static const char *words(void)
-{
-    net_status_t st;
-    net_status(&st);
-    return ready(&st) ? TR("Starting") : st.state == NET_UP ? TR("Getting the time") : TR("Joining Wi-Fi");
-}
 static void step(float dt)
 {
     (void)dt;
+    from = drawn; at = fig_now();
     const float t = (float)(fig_now() - since);
     net_status_t st;
     net_status(&st);
@@ -43,14 +39,12 @@ static void step(float dt)
 }
 static void draw(const fig_xf_t *f, float a)
 {
-    const fig_theme_t *th = fig_theme();
-    fig_text_mid(&FIG_TYPE_DISPLAY_MEDIUM, "HOM32", f, FIG_REF_C, FIG_REF_C, th->onBackground, a);
-    fig_text_mid(&FIG_TYPE_BODY_MEDIUM, words(), f, FIG_REF_C, 408, th->onSurfaceVariant, a);
+    fig_text_mid(&FIG_TYPE_WORDMARK, "HOM32", f, FIG_REF_C, FIG_REF_C, fig_theme()->onBackground, a);
 }
-static void ring(const fig_xf_t *f, float a) { fig_loading_ring(f, a, FIG_REF_C, FIG_REF_C, RING_R); }
-static bool ring_box(int b[4]) { return fig_loading_ring_box(FIG_REF_C, FIG_REF_C, RING_R, b); }
+static void ring(const fig_xf_t *f, float a) { drawn = at; fig_loading_ring(f, a, FIG_REF_C, FIG_REF_C, RING_R, at); }
+static int ring_boxes(int b[][4], int max) { return fig_loading_ring_boxes(FIG_REF_C, FIG_REF_C, RING_R, from, at, b, max); }
 static void tap(float x, float y) { (void)x; (void)y; fig_nav_home(); }
-const fig_screen_t FIG_SCREEN_SPLASH = { .name = "splash", .step = step, .draw = draw, .draw_moving = ring, .moving_box = ring_box, .tap = tap };
+const fig_screen_t FIG_SCREEN_SPLASH = { .name = "splash", .step = step, .draw = draw, .draw_moving = ring, .moving_boxes = ring_boxes, .tap = tap };
 
 /// At boot, once the watch face is there: over it, and the gesture tour after it when it is still to be given.
 void fig__splash_start(bool tour)
@@ -64,7 +58,7 @@ void fig__splash_start(bool tour)
     if (settings_get("splash", v, sizeof v)) on = atoi(v);
     if (!on) { if (tour) fig_tour_start(); return; }
     tourNext = tour;
-    since = fig_now();
+    since = at = drawn = from = fig_now();
     fig_nav_jump(&FIG_SCREEN_SPLASH);
 }
 /// Each frame: what comes after it, however it was left.
