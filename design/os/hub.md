@@ -2,7 +2,7 @@
 
 Status: runs on the board (Waveshare ESP32-C6-Touch-AMOLED-2.16) and in the simulator. On the board it has formed its
 Zigbee network, paired **one real device** (a Sonoff SNZB-02DR2 thermometer, 2026-12-25: ready six seconds after it joined) and
-found both again after a restart. Values aren't kept on flash: after a restart the hub asks for them, one on a battery every 30 s for ten minutes at most
+found both again after a restart. A device's value of now isn't kept on flash: after a restart the hub asks for it, one on a battery every 30 s for ten minutes at most
 (the thermometer answered within 20 s), and until a device answers it says "Nothing heard yet". What
 follows about other kinds was tested with made-up ones in the simulator, which send the bytes that real ones send.
 
