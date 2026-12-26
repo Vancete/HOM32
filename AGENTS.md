@@ -33,7 +33,7 @@ figOS, except where it is credited (README, NOTICE, TRADEMARKS).
 
 | Path | What |
 | --- | --- |
-| `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the water and smoke alarm), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `drivers.c` with `drivers_read.c` and `drivers_ui.c` (drivers: text files that say how a device strays), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
+| `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the water and smoke alarm), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `drivers.c` with `drivers_read.c` and `drivers_ui.c` (drivers: `.hom` text files that say how a device strays), `history.c` and `history_ui.c` (what the devices measured, and its charts), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
 | `components/figos/sys/` | the system: `os.c` (the frame loop), `nav.c` (screens), `face.c`, `home.c`, `settings_app.c`, `bright.c` (the brightness and its curve), `buttons.c` (what the buttons do), `wifi_ui.c`, `lang_ui.c` (the language), `keyboard.c`, `qs.c` (quick settings), `recovery.c`, `splash.c` (HOM32 and a ring while Wi-Fi brings the time), `tour.c` … |
 | `components/figos/ui/` | the toolkit: lists, dialogs, sliders, the circular controls, the top bar, the glass's outline |
 | `components/figos/core/` | the boards, drawing (`gfx_bands.c` on the C6), text, theme, audio, settings, store, Wi-Fi, the things (`things.c`), the radio's scan (`radio.c`), the words' Spanish (`lang_es.c`), the console |
@@ -104,12 +104,20 @@ typed never does.
   flash (`fig_store.h`, keys `zb/` and its address).
 - **A new kind of device**: its cluster in `slot_from()` of `zigbee.c`, which turns clusters into `FIG_THING_*` bits; how it is
   read and reports in `VALUES[]`; what its report means in `heard_attr()`; what it can be told in `zb_set()`; a made-up one in `zb_fake.c`; a line in `h1-devices.scn`.
-- **A driver** ([docs/drivers.md](docs/drivers.md)) is a text file for a device that strays from the standard: a scale, a maker's
+- **A driver** ([docs/drivers.md](docs/drivers.md)) is a text file (`.hom`) for a device that strays from the standard: a scale, a maker's
   attribute, Tuya's data points (cluster 0xEF00). `d->k` stays what the device said; `kind_of()`, `fn_of()` and `got()` lay the
   driver over it, so use those and not `d->k.s[i].kind` or `.fn`. A new word goes in `drivers_read.c`, its cases in `drv_cases()` of
   `tools/host/src/fuzz.c`, and in the manual. `bin/hom32 driver FILE` checks one, `bin/hom32-board driver FILE` installs it.
 - The stack starts at boot only when a network exists. The first pairing scans the channels (`fig_radio_scan`), picks the
   quietest (`fig_radio_best`) and forms a network on it. Devices may join for 180 s, and only while the pairing page shows.
+
+### What the devices measured (`hub/history.h`)
+
+`history.c` keeps each temperature, humidity and watts of the list (`fig_things.h`, no Zigbee) on flash: a mean every ten minutes for
+24 hours, each hour's lowest and highest for 7 or 30 days ([design/os/hub.md](design/os/hub.md#what-the-devices-measured)). **Another value
+to keep** is a row of `WHAT[]` there and of `WHATS[]` in `history_ui.c`, with its words in `what_name()` and `hist_words()`. The hub's app has
+one wake time (`fig_wake_at` keeps the last one asked for), so `fig__hub_frame` asks for the earlier of `zb_frame()`'s and `hist_frame()`'s: a
+new thing that needs the loop with the screen off returns its time there too.
 
 `fig_radio.h` is the scan alone: `fig_radio_scan()`, `fig_radio_last()`, `fig_radio_best()`. Once the network is up the
 radio is the stack's, and a scan answers `FIG_ERR_BUSY`.
@@ -616,9 +624,10 @@ board (`--target board`).
 | `zb asks NAME time`, `expect device NAME clock 0` | a Tuya device asks what time it is; what it was told is right |
 | `expect device NAME WHAT V` | what the made-up device was last told |
 | `radio net CHANNEL KIND PAN RSSI [NAME\|-] [join]`, `radio noise CHANNEL DBM` | what a scan finds |
-| `expect screen NAME`, `text WORDS`, `no-text WORDS`, `target WORDS`, `dialog`, `no-dialog`, `still`, `setting KEY VALUE`, `brightness PCT` | what must be true now. One after each tap that opens something: a missed tap then fails the run |
+| `expect screen NAME`, `text WORDS`, `no-text WORDS`, `target WORDS`, `dialog`, `no-dialog`, `still`, `setting KEY VALUE` (`home/KEY`: the hub's), `brightness PCT` | what must be true now. One after each tap that opens something: a missed tap then fails the run |
 | `set KEY VALUE`, `set home/KEY VALUE`, `console CMD ARGS` | a setting, the hub's, a console command |
 | `boot set KEY VALUE` | a setting as it was kept before the start (the others of `boot`: how the last run ended) |
+| `console history sim HOURS` | measurements made up for the devices there are, up to now |
 | `console wifi sim up\|joining\|wrong-password\|not-found\|lost` | the network |
 | `card FOLDER`, `card out`, `battery N [charging]\|out`, `tilt G`, `accel X Y Z`, `knob +N\|press`, `leds` | the board's inputs |
 | `http reply MATCH STATUS FILE\|-`, `http fail MATCH`, `http offline on\|off` | the HTTPS client's answers |
@@ -639,7 +648,7 @@ bin/hom32-board log 40                       # the last log lines
 FIGOS_BOARD=waveshare-c6-amoled-2.16 idf.py -B build-waveshare-c6-amoled build      # by hand
 ```
 
-The console (`bin/hom32 dev --target board console CMD`): `zb` (the network and its devices), `zb open [S]`, `zb close`, `driver` (those installed), `driver watch` (what every device says),
+The console (`bin/hom32 dev --target board console CMD`): `zb` (the network and its devices), `zb open [S]`, `zb close`, `driver` (those installed), `driver watch` (what every device says), `history` (what is kept),
 `heap`, `info`, `wifi`, `radio`, `gfxprof` (where drawing's time goes), `power`, `store`, `boot`, `logs [N]`, `imu`, `card`,
 `tone`, `time`, `lang en\|es`, `safe`, `reset network|appdata|factory`, `crash …` (tests).
 

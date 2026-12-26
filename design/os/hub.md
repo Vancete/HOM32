@@ -17,10 +17,12 @@ follows about other kinds was tested with made-up ones in the simulator, which s
 | Settings › Language | English or Spanish, there and then on every screen; the usual rooms and the names the hub gave follow it, the user's own don't | `sys/lang_ui.c`, `core/lang_es.c` |
 | Home | the devices by room. A tap switches what switches, opens what has only a value; holding one opens its page. The rooms are in the blind of the top bar's button; Settings is a row, Add device the bottom button | `hub/hub.c` |
 | A device | its state, name, room, brightness, how well it is heard, its battery, maker and model, Remove | `hub/device.c` |
+| A device › History | what it measured: the last 24 hours, 7 days, 30 days; a finger on the curve reads it, the bottom button is its next value | `hub/history_ui.c` |
 | A light, blinds, a thermostat | the value as the whole screen | `hub/control.c` |
 | Add a device | a search of three minutes; the devices as they come, to be named with a tap | `hub/pair.c` |
 | Settings › Zigbee | the network, the radio's channels, Start over | `hub/pair.c` |
 | Settings › Zigbee › Drivers | the files that say how a device strays from the standard: those installed, those on the memory card | `hub/drivers_ui.c`, `hub/drivers.c` |
+| Settings › History | how long the measurements are kept (nothing, 24 hours, 7 days, 30 days), of which devices, and Erase | `hub/history_ui.c` |
 
 A swipe up on the face or the left or the right button opens Home; what each button does is the user's (Settings › Buttons,
 `sys/buttons.c`), and one of them can switch a light or a plug, also with the screen off. Water or smoke
@@ -82,6 +84,23 @@ Every length in a frame is checked before it is read. `h4-chance.scn` sends ten 
 under AddressSanitizer (`make asan`), and half a million were sent once, with eight seeds. One that came and never answered
 keeps its place among the 40 only until a real device needs it.
 
+## What the devices measured
+
+Temperatures, humidities and watts are kept on flash (`hub/history.c`), 7 days of every device's until the user says otherwise.
+
+- **Two rings a value**, in a store of their own (`history`), apart from the devices': the last 24 hours, **a mean every ten
+  minutes** (144 numbers of 16 bits, 296 bytes); and, when more is kept, **each hour's lowest and highest** for 7 or 30 days
+  (0.7 or 2.9 KB). The mean is over time, not over reports: a sensor that said 20° for a third of the ten minutes and 26° for the
+  rest gives 24°, however often it spoke. A short peak of watts is therefore lower in the day's line than in the week's band.
+- **Written whole** each time, a value a frame and never during a transition. A thermometer with humidity writes about 0.2 MB a
+  day at 30 days, on a store of 1.2 MB that spreads its writes over its sectors.
+- **30 values at most**, two keys each: the C6's store has 64 keys for one app. Past them Settings › History says there is no room.
+- **With the screen off** the loop wakes when the ten minutes are over (`hist_frame()` says when, beside Zigbee's next step). It takes
+  the clock's word for the time: without it nothing is kept, and with the clock put back what was later goes.
+- **A power cut** loses ten minutes at most. The hours it cut are made again from the day's ring.
+- **Where nothing was heard the line is cut.** Up to half an hour is joined: a battery sensor may be silent that long after a restart.
+- **A device removed** takes its history with it. One not kept any more leaves what there was, until it is older than what is kept or erased.
+
 ## What it doesn't do
 
 - **Colour.** A colour bulb has its brightness and its white, not its hues.
@@ -117,7 +136,7 @@ firmware, and a slot has 1.5 MB free. What is short is RAM (about 150 KB free wi
 50 KB while it runs), and a card doesn't change that. What isn't used costs no RAM now either: the stack starts only
 when there is a network.
 
-Good uses of the card: drivers (it is where they come from today), a copy of the devices' names and rooms, a record of temperatures, and whole firmwares to
+Good uses of the card: drivers (it is where they come from today), a copy of the devices' names and rooms, a longer record of what they measured, and whole firmwares to
 install from it. If Thread or Matter ever don't fit beside Zigbee, that last one is the way: a firmware for each, on the
 card, one installed at a time.
 
@@ -125,5 +144,6 @@ card, one installed at a time.
 
 `zb` lists the network and its devices, `zb open [S]` and `zb close` let devices in. The simulator's words (`zb add bulb
 lamp`, `zb say`, `zb mute` …) are in AGENTS.md; `tools/host/scenarios-480/h1-devices.scn`, `h2-network.scn`,
-`h3-forget.scn`, `h4-chance.scn`, `h5-real.scn` and `h12-drivers.scn` play all of the above; `h5` with the descriptors of real
-devices. `driver` lists the drivers, and `driver watch` prints what every device says.
+`h3-forget.scn`, `h4-chance.scn`, `h5-real.scn`, `h12-drivers.scn` and `h13-history.scn` play all of the above; `h5` with the descriptors of real
+devices. `driver` lists the drivers, and `driver watch` prints what every device says; `history` says what is
+kept of each value (in the simulator `history sim HOURS` makes some up).

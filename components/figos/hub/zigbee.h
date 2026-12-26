@@ -25,7 +25,8 @@ typedef struct {
 /// Once, with the app: the devices it knows, and the network when there is one.
 void zb_init(void);
 /// The services phase of every frame.
-void zb_frame(void);
+/// When (fig_now()) it wants the next one, with the screen off too; 1e30: when something is heard.
+double zb_frame(void);
 const zb_net_t *zb_net(void);
 /// Bumps with the state, the devices, and how far a new one is.
 uint32_t zb_version(void);

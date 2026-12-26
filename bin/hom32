@@ -674,7 +674,7 @@ def lint(quiet=False):
             for i, line in enumerate(code):
                 if 'figos-lint: allow' in raw[i]: continue
                 for level, pat, fix in LINT:
-                    if fix.startswith('logs:') and os.path.basename(path) == 'drivers.c': continue      # (no screen: they are the console's answers)
+                    if fix.startswith('logs:') and os.path.basename(path) in ('drivers.c', 'history.c'): continue      # (no screen: they are the console's answers)
                     if re.search(pat, line):
                         if level == 'error': errors += 1
                         else: warns += 1

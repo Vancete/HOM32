@@ -44,7 +44,8 @@ simulator. [docs/known-issues.md](docs/known-issues.md) lists what isn't verifie
 | --- | --- |
 | Swipe up from the clock, or the left or the right button | the devices |
 | Tap a device | switches it, or opens its value |
-| Hold a device | its page: brightness, name, room, Remove |
+| Hold a device | its page: brightness, history, name, room, Remove |
+| A device › History | its temperature, humidity or watts over the last 24 hours, 7 days or 30 days; a finger on the curve reads it |
 | The button at the top of the devices | the rooms |
 | Add device | lets devices in for three minutes, while the page shows |
 | Swipe right or down from the clock | the notifications, quick settings |
@@ -52,6 +53,7 @@ simulator. [docs/known-issues.md](docs/known-issues.md) lists what isn't verifie
 | Swipe right | back |
 | Middle button | the clock, and from the clock the devices |
 | Settings › Buttons | what each button does, pressed, pressed twice or held: a light or a plug on and off too |
+| Settings › History | how long the measurements are kept, and of which devices |
 | Settings › Language | English or Spanish |
 
 Wi-Fi is only for the time. It is joined in Settings › Wi-Fi, by typing the password on the screen, or from a computer over USB.

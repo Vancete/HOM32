@@ -146,6 +146,6 @@ buffer by its content.
 ## Flash
 
 `partitions-c6-16mb.csv`: two firmware slots of 5 MB (the firmware takes 3.4 MB), the core dump, `glyphs` 2 MB, the store
-(`figstore`: the devices, their names and rooms), `zb_storage` (Zigbee's network and keys), and room for later: `spare` 1.9 MB
+(`storage`: the devices, their drivers, what they measured), `zb_storage` (Zigbee's network and keys), and room for later: `spare` 1.9 MB
 (it held Notes' recordings) and `fctry` for Matter's factory data. A new firmware keeps all of them; Settings › System ›
 Factory reset erases them.

@@ -5,8 +5,10 @@
 //   device.c   one device: its state, name, room, what it is, Remove
 //   pair.c     Add a device; the Zigbee network's page and the radio's channels
 //   drivers_ui.c  the drivers: those installed and those on the memory card
+//   history_ui.c  a device's values over time, and Settings › History
 //   rows.c     the rows those pages are made of
-// and what's under them: zigbee.c (the devices as Zigbee knows them, a driver of fig_things.h) over zb_port.h (the stack).
+// and what's under them: zigbee.c (the devices as Zigbee knows them, a driver of fig_things.h) over zb_port.h (the stack),
+// and history.c (what the devices measured, kept on flash).
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
@@ -16,7 +18,7 @@
 #include "fig_things.h"
 
 extern const fig_app_t HUB_APP;
-extern const fig_screen_t FIG_SCREEN_HUB, FIG_SCREEN_PAIR, FIG_SCREEN_ZIGBEE, FIG_SCREEN_DRIVERS;
+extern const fig_screen_t FIG_SCREEN_HUB, FIG_SCREEN_PAIR, FIG_SCREEN_ZIGBEE, FIG_SCREEN_DRIVERS, FIG_SCREEN_HISTORY_SET;
 
 // ----- hub.c -----
 
@@ -68,6 +70,7 @@ int hub_rows_hit(hub_rows_t *R, float x, float y);
 void hub_rows_sweep(hub_rows_t **R, const fig_screen_t *s);
 
 // each file's own sweep, called by fig__hub_frame
+void hub_control_frame(void);
 void hub_device_frame(void);
 void hub_pair_frame(void);
 void hub_drivers_frame(void);

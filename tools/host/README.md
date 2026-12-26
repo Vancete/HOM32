@@ -76,7 +76,7 @@ the fake clock.
 | `expect text WORDS`, `expect no-text WORDS` | text containing WORDS is (is not) on the screen in the last frame drawn: any text the toolkit drew (`fig_text`, a layer, curved text such as TimeText or the top bar's labels) |
 | `expect dialog`, `expect no-dialog`, `expect still` | a dialog is up / none is / no screen transition is running |
 | `expect brightness PCT` | what the panel was last told, 0 to 100 |
-| `expect setting KEY VALUE` | a system setting (`bright`, `vol`, …) has that value now |
+| `expect setting KEY VALUE` | a system setting (`bright`, `vol`, …), or an app's (`home/hist`), has that value now |
 | `expect target WORDS` | a touch target labelled with WORDS is on the screen (a button's label, a list row is `row N`) |
 | `expect leds lit N`, `expect leds dark` | exactly N of the board's LEDs (`host_leds`, what `sys/leds.c` sent this frame) are lit (a channel over 2) / none is; the failure lists each LED's RGB |
 | `knob +N\|-N [S]`, `knob press\|hold [S]\|down\|up` | a board with a knob (caps `"knob"`): N detents (spread over S s, 0.03 s each) / its press (the top button), 80 ms, held 0.8 s (or S), by hand |
@@ -362,6 +362,7 @@ Each file's first lines say what it covers. The hub's own, in `scenarios-480/`:
 | `h10-safe-mode` | safe mode in the user's language from its first screen |
 | `h11-start` | the start: HOM32 and its ring while Wi-Fi joins, then the clock (`boot set splash 1`: the other scenarios begin on the clock) |
 | `h12-drivers` | drivers from the card and over the console: tenths of a watt, Tuya's data points (a valve, a dimmer, a curtain), a maker's own attribute; wrong files, a power cut, one removed, the page in Spanish |
+| `h13-history` | what the devices measured: ten minutes with the screen off and their mean, the chart of 24 hours, 7 and 30 days read with a finger, a gap, watts; how long and of which devices, a power cut, one removed, the clock put back, Erase |
 | `p15-tour`, `p15-memory-card` | the gesture tour on the square glass, with its third button; Settings › Memory card |
 
 The system's, in `scenarios/`:

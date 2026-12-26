@@ -8,12 +8,13 @@
 #include <string.h>
 
 #include "../sys/keyboard.h"
+#include "history.h"
 #include "zigbee.h"
 
-enum { T_NAME = 1, T_ROOM, T_CONTROL, T_REMOVE, T_OTHER, T_NONE, T_FIRST };
+enum { T_NAME = 1, T_ROOM, T_HISTORY, T_CONTROL, T_REMOVE, T_OTHER, T_NONE, T_FIRST };
 static char id[24];
 static hub_rows_t *Dv, *Rm;
-static uint32_t ver;
+static uint32_t ver, kept;
 extern const fig_screen_t FIG_SCREEN_DEVICE;
 static const fig_screen_t ROOM;
 static const fig_thing_t *shown(void) { return fig_thing(id); }
@@ -23,7 +24,7 @@ static void build(bool keep)
 {
     const fig_thing_t *t = shown();
     if (!Dv || !t) return;
-    ver = fig_things_version();
+    ver = fig_things_version(); kept = hist_version();
     fig_thing_about_t about;
     char words[40], more[120] = "", b[60];
     fig_thing_about(id, &about);
@@ -40,6 +41,7 @@ static void build(bool keep)
     const int c = hub_row(Dv, HUB_CARD, -1, -1, words, more);
     if (!t->reachable || (t->active && (t->kind == FIG_THING_LEAK || t->kind == FIG_THING_SMOKE))) Dv->r[c].b.sub_role = 2;
     if (hub_opens(t) && t->reachable) hub_row(Dv, HUB_BUTTON, T_CONTROL, fig_thing_icon(t), t->kind == FIG_THING_BLINDS ? TR("Position") : t->kind == FIG_THING_THERMOSTAT ? TR("Temperature") : TR("Brightness"), NULL);
+    if (hub_history_line(t, b, sizeof b)) hub_row(Dv, HUB_BUTTON, T_HISTORY, FIG_ICON_BAR_CHART, TR("History"), b);
     hub_row(Dv, HUB_BUTTON, T_NAME, FIG_ICON_EDIT, TR("Name"), t->name);
     hub_row(Dv, HUB_BUTTON, T_ROOM, FIG_ICON_HOME, TR("Room"), t->room[0] ? t->room : TR("None"));
     if (t->driver && t->driver->forget) hub_row(Dv, HUB_BUTTON, T_REMOVE, FIG_ICON_CLOSE, TR("Remove"), NULL);
@@ -51,12 +53,12 @@ static void build(bool keep)
     if (about.file[0]) { snprintf(b, sizeof b, TR("With the driver %s"), about.file); hub_row(Dv, HUB_NOTE, -1, -1, NULL, b); }
     hub_rows_end(Dv, keep);
 }
-static void enter(void) { if (!Dv) Dv = hub_rows_new(8); build(false); }
+static void enter(void) { if (!Dv) Dv = hub_rows_new(9); build(false); }
 static void step(float dt)
 {
     if (!shown()) { if (fig_nav_top() == &FIG_SCREEN_DEVICE && !fig_nav_moving() && !fig_dialog_any()) fig_nav_back(); return; }     // (removed, or gone)
     if (!Dv) return;
-    if (ver != fig_things_version()) build(true);
+    if (ver != fig_things_version() || kept != hist_version()) build(true);
     fig_list_step(&Dv->L, dt);
 }
 static void draw(const fig_xf_t *f, float a) { if (Dv) fig_list_draw(&Dv->L, f, a); }
@@ -77,6 +79,7 @@ static void tap(float x, float y)
     if (!t || k < 1) return;
     fig_sfx(FIG_SFX_CLICK);
     if (k == T_CONTROL) hub_control(id);
+    else if (k == T_HISTORY) hub_history(id);
     else if (k == T_NAME) fig_keyboard_open(&(fig_keyboard_t){ .title = t->room[0] ? t->room : TR("Name"), .hint = TR("Name"), .action = TR("Save"), .text = t->name, .min = 1, .max = 28,
                                                                 .too_short = TR("A letter or more"), .submit = name_done });
     else if (k == T_ROOM) fig_nav_push(&ROOM, FIG_ENTER_PUSH);

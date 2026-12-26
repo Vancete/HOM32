@@ -21,6 +21,7 @@
 
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "history.h"
 #include "hub.h"
 #include "zb_port.h"
 
@@ -1027,11 +1028,11 @@ static double tick(device_t *d, double t)   // when it next wants one
 static volatile int conOpen = -1;
 static volatile bool conSay;
 static void say(void);
-void zb_frame(void)
+double zb_frame(void)
 {
     static zb_event_t e;
     const double t = fig_now();
-    if (net.state == ZB_NONE) return;
+    if (net.state == ZB_NONE) return 1e30;
     if (conOpen >= 0) { const int s = conOpen; conOpen = -1; const fig_err_t r = zb_open(s); printf(r ? "@ERR zb: %s\n" : "@OK zb open\n", fig_err_str(r)); }
     if (conSay) { conSay = false; say(); }
     drv_frame();
@@ -1044,7 +1045,7 @@ void zb_frame(void)
     if (net.open_until > 0 && t >= net.open_until) { net.open_until = 0; ver++; }
     double when = net.open_until > 0 ? net.open_until : 1e30;
     for (int i = 0; i < nd; i++) when = fmin(when, tick(D[i], t));
-    if (when < 1e29) fig_wake_at(&HUB_APP, when);             // (with the screen off too)
+    return when;
 }
 
 // ----- the driver -----
@@ -1115,7 +1116,7 @@ static fig_err_t zb_forget(const char *id)
     if (net.state == ZB_ON) zbp_leave(d->k.ieee, d->k.nwk);
     key_of(d->k.ieee, k);
     fig_store_delete(&HUB_APP, k);
-    for (int i = 0; i < d->k.n; i++) if (owner(d, i) == i) { id_of(d, i, k); fig_thing_gone(k); }
+    for (int i = 0; i < d->k.n; i++) if (owner(d, i) == i) { id_of(d, i, k); hist_forget(k); fig_thing_gone(k); }
     drop(d);
     return FIG_OK;
 }
@@ -1168,7 +1169,7 @@ void zb_reset(void)
         if (net.state == ZB_ON) zbp_leave(d->k.ieee, d->k.nwk);
         key_of(d->k.ieee, k);
         fig_store_delete(&HUB_APP, k);
-        for (int i = 0; i < d->k.n; i++) if (owner(d, i) == i) { id_of(d, i, k); fig_thing_gone(k); }
+        for (int i = 0; i < d->k.n; i++) if (owner(d, i) == i) { id_of(d, i, k); hist_forget(k); fig_thing_gone(k); }
         drop(d);
     }
     fig_settings_set(&HUB_APP, "zb", "");
@@ -1286,7 +1287,10 @@ void zb__restart(void)
     openFor = 0;
     extern void drv__forget(void);
     drv__forget();
+    extern void hist__forget(void);
+    hist__forget();
     zb_init();
+    hist_init();
 }
 #endif
 void zb_init(void)

@@ -18,5 +18,5 @@ glyphs,   data, 0x45,     0xa60000,  0x200000
 spare,    data, 0x46,     0xc60000,  0x1e0000
 storage,  data, 0x44,     0xe40000,  0x120000
 figstore, data, 0x40,     0xf60000,  0x80000
-# the Zigbee stack's own (hub/zb_port.c): the network, its keys, who is in it. The devices themselves are in figstore
+# the Zigbee stack's own (hub/zb_port.c): the network, its keys, who is in it. The devices themselves are in storage
 zb_storage, data, nvs,    0xfe0000,  0x20000

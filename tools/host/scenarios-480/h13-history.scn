@@ -1,0 +1,249 @@
+# What the devices measured (hub/history.c, hub/history_ui.c): a mean every ten minutes, every hour's lowest and highest, the
+# chart of 24 hours, 7 and 30 days, and what is kept: of which devices, how long, and nothing of one that left.
+# (--profile waveshare-c6-amoled-2.16; the time: a Sunday, 10:49:35)
+seed 7
+set tour.done 1
+radio noise 13 -48
+console clock 1798368575 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
+wait 1
+zb quick on
+zb add climate probe
+zb add plug kettle
+open home
+wait 1
+tap 233 420
+wait 17
+swipe back
+wait 1
+zb say probe temp 20
+zb say probe humidity 50
+wait 1
+# its page: a row, with nothing kept yet; and the chart says so
+touch Climate
+wait 1.5
+expect screen device
+expect text Nothing yet
+touch History
+wait 1.5
+expect screen history
+expect text 20.0°
+expect text Nothing yet: a value is kept every ten minutes.
+shot nothing-yet
+swipe back
+wait 1
+# the screen off: the loop wakes by itself when the ten minutes are over. From 10:50, a third at 20 and the rest at 26: 24
+button bottom double
+wait 197
+zb say probe temp 26
+wait 420
+press top
+wait 1
+open home
+wait 1
+touch Climate
+wait 1.5
+expect text 21.0° – 26.0° in 24 h
+touch History
+wait 1.5
+expect text 21.0° – 26.0°
+shot two-values
+tap 428 240
+wait 0.3
+expect text 24.0°
+expect text 10:50
+wait 2
+# a day and a half made up, two hours of it missing: the line is cut there, and a finger reads it
+zb say probe temp 20
+console history sim 40
+wait 1
+expect text 16.8° – 22.5°
+expect still
+shot day
+down 180 240
+wait 0.3
+expect text 21.8°
+expect text 17:40
+shot day-read
+move 330 240
+wait 0.3
+expect text 16.9°
+expect text 04:00
+up
+wait 0.5
+expect text 04:00
+wait 1.5
+expect no-text 04:00
+expect text 20.0°
+# drawing along it isn't back; the glass's edge is
+drag 120 240 380 240 0.4
+wait 2
+expect screen history
+# its other value
+tap 233 420
+wait 1
+expect text 50 %
+expect target Temperature
+shot day-humidity
+# a sensor that stopped answering: what it said is still there, without a value now
+zb mute probe
+swipe back
+wait 1
+swipe back
+wait 1
+# how long, in Settings: 7 days at first
+push settings
+wait 1
+touch History
+wait 1
+expect screen history-set
+expect text History
+shot settings
+touch 30 days
+wait 1
+expect setting home/hist 30
+find Climate
+wait 1
+shot settings-devices
+console history sim 720
+wait 2
+swipe back
+wait 1
+swipe back
+wait 1
+open home
+wait 1
+touch Climate
+wait 1.5
+touch History
+wait 1.5
+# the periods, in the bar's blind
+tap 233 30
+wait 1
+shot periods
+touch 7 days
+wait 1
+expect text 7 days
+shot week
+tap 300 240
+wait 0.3
+expect text Thu 24 Dec, 20:00
+shot week-read
+wait 2
+tap 233 30
+wait 1
+touch 30 days
+wait 1
+shot month
+tap 300 240
+wait 0.3
+expect text Wed 16 Dec
+shot month-read
+wait 2
+# a power cut: it is all on flash
+zb restart
+wait 3
+expect screen history
+expect still
+swipe back
+wait 1
+expect screen device
+swipe back
+wait 1
+# watts are an amount from zero: filled
+hold 233 200 0.8
+wait 1.5
+expect text Plug
+touch History
+wait 1.5
+shot power
+tap 233 30
+wait 1
+touch 30 days
+wait 1
+shot power-month
+console lang es
+wait 1
+expect text 30 días
+shot power-month-es
+swipe back
+wait 1
+shot page-es
+swipe back
+wait 1
+console lang en
+wait 1
+# a device not kept: what there was stays
+push settings
+wait 1
+touch History
+wait 1
+touch Climate
+wait 1
+shot settings-one-off
+# back to 24 hours: the hours' rings go, the day's stay
+touch 24 hours
+wait 1
+expect setting home/hist 1
+swipe back
+wait 1
+swipe back
+wait 1
+open home
+wait 1
+touch Climate
+wait 1.5
+expect text 16.8° – 22.5° in 24 h
+touch History
+wait 1.5
+expect no-text 7 days
+expect text 24 hours
+shot only-a-day
+swipe back
+wait 1
+# removed: nothing of it stays. Paired again it starts anew
+touch Remove
+wait 1
+tap 320 390
+wait 3
+open home
+wait 1
+expect no-text Climate
+# the clock put back two hours: what was later goes, and the ten minutes go on
+console clock 1798361400 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
+wait 2
+button bottom double
+wait 700
+press top
+wait 1
+open home
+wait 1
+hold 233 200 0.8
+wait 1.5
+touch History
+wait 1.5
+expect screen history
+shot clock-back
+swipe back
+wait 1
+swipe back
+wait 1
+# erased, and off
+push settings
+wait 1
+touch History
+wait 1
+touch Erase
+wait 1
+expect dialog
+shot erase
+tap 320 390
+wait 1
+expect text Erased
+wait 5
+touch Off
+wait 1
+expect setting home/hist 0
+shot settings-off
+swipe back
+wait 1
+expect text Off

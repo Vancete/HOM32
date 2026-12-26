@@ -7,7 +7,11 @@
 #include <stdio.h>
 #include <string.h>
 
-static struct { char id[24]; float v[2], was; int n; fig_pill_t pill[2]; fig_thermo_t thermo; uint32_t ver; } one;      // the thing the page is about
+#include "esp_heap_caps.h"
+
+typedef struct { char id[24]; float v[2], was; int n; fig_pill_t pill[2]; fig_thermo_t thermo; uint32_t ver; } one_t;
+static one_t *One;                       // the thing the page is about, while there is one
+#define one (*One)
 static const fig_thing_t *shown(void) { return fig_thing(one.id); }
 static const fig_top_bar_t *name_bar(void)
 {
@@ -140,7 +144,12 @@ bool hub_opens(const fig_thing_t *t) { return (t->can & (FIG_THING_LEVEL | FIG_T
 void hub_control(const char *id)
 {
     const fig_thing_t *t = fig_thing(id);
-    if (!t) return;
+    if (!t || (!One && !(One = heap_caps_calloc(1, sizeof *One, MALLOC_CAP_SPIRAM)))) return;
     snprintf(one.id, sizeof one.id, "%s", id);
     fig_nav_push(t->can & FIG_THING_TARGET ? &HEAT : &LEVEL, FIG_ENTER_PUSH);
+}
+void hub_control_frame(void)
+{
+    if (!One || fig_nav_has(&LEVEL) || fig_nav_has(&HEAT) || fig_nav_moving()) return;     // (one leaving is still drawn)
+    heap_caps_free(One); One = NULL;
 }

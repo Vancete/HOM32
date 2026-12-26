@@ -510,10 +510,12 @@ static void run_line(char *line)
         else if (!strcmp(what, "dialog")) { ok = fig_dialog_any(); snprintf(got, sizeof got, "no dialog is up"); }
         else if (!strcmp(what, "no-dialog")) { ok = !fig_dialog_any(); snprintf(got, sizeof got, "a dialog is up"); }
         else if (!strcmp(what, "still")) { ok = !fig_nav_moving(); snprintf(got, sizeof got, "a transition is running"); }
-        else if (!strcmp(what, "setting")) {      // expect setting KEY VALUE: a system setting's value now
+        else if (!strcmp(what, "setting")) {      // expect setting KEY VALUE: a system setting's value now, or APP/KEY: that app's
             char key[40] = "", want[100] = "", have[100] = "(not set)";
             if (sscanf(v, "%39s %99[^\n]", key, want) < 1) bad(line);
-            if (!settings_get(key, have, sizeof have)) strcpy(have, "(not set)");
+            char *const sl = strchr(key, '/'), ns[16] = "";
+            if (sl) { extern void fig__settings_ns(const char *, char *); *sl = 0; fig__settings_ns(key, ns); *sl = '/'; }
+            if (!(sl ? settings_get_in(ns, sl + 1, have, sizeof have) : settings_get(key, have, sizeof have))) strcpy(have, "(not set)");
             ok = !strcmp(have, want); snprintf(got, sizeof got, "%s is %s", key, have);
         }
         else if (!strcmp(what, "brightness")) {  // expect brightness PCT: what the panel was last told, 0…100
