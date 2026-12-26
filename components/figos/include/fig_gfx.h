@@ -30,6 +30,13 @@
 #ifndef FIG_GLASS_CORNER
 #define FIG_GLASS_CORNER 0
 #endif
+/// The height of the one button at the bottom of a screen (the EdgeButton, fig_widgets.h), and with .compact_edge. On a round
+/// glass it is Wear's Small: the bowl narrows downward, so it needs the height. On a square one it is a bar, as wide all the
+/// way down, and the screen gets the rest.
+#define FIG_EDGE_ACTION_H (FIG_GLASS_CORNER ? 72.0f : 112.0f)
+#define FIG_EDGE_COMPACT_H (FIG_GLASS_CORNER ? 72.0f : 92.0f)
+/// Its top: what a screen has above it ends here, less some room.
+#define FIG_EDGE_TOP (FIG_REF_H - 6 - FIG_EDGE_ACTION_H)
 /// Panel pixels per reference pixel: 1 on the 466 board, 240 / 466 = 0.515 on the 240 one.
 #define FIG_REF_K ((float)FIG_W / (float)FIG_REF_W)
 

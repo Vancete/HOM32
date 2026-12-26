@@ -20,8 +20,13 @@ static double now(void) { return esp_timer_get_time() / 1e6; }
 
 fig_list_t *fig_list_alloc(void) { return heap_caps_calloc(1, sizeof(fig_list_t), MALLOC_CAP_SPIRAM); }
 
-#define FOOT_H 112.0f                // EdgeButton Small (56 dp)
-#define FOOT_ROOM (8 + FOOT_H + 36)  // under the last item: the spacing, the button, its margin
+static float foot_h(const fig_list_t *L) { return L->footer.stacked ? 112 : FIG_EDGE_ACTION_H; }
+/// Under the last item, with the footer. On a round glass the last row stops where the chord is still wide, far over the
+/// button; on a square one, right over it.
+static float foot_room(const fig_list_t *L, float pad)
+{
+    return FIG_GLASS_CORNER ? fmaxf(pad, 6 + foot_h(L) + FIG_SPACE_L) : pad + 8 + foot_h(L) + 36;
+}
 
 static void footer_set(fig_list_t *L, int icon, const char *label, bool tonal, bool stacked)
 {
@@ -33,14 +38,14 @@ void fig_list_footer_stacked(fig_list_t *L, int icon, const char *label, bool to
 void fig_list_footer_off(fig_list_t *L) { L->footer.on = false; L->footer.h = 0; }
 
 /// The footer's height for where the list is: the room under the last item, less 26 px (as ScreenScaffold reveals an
-/// EdgeButton), up to Small; 0 while the last item is off the bottom.
+/// EdgeButton), up to its whole height; 0 while the last item is off the bottom.
 static float footer_target(fig_list_t *L)
 {
     if (!L->footer.on || L->n <= 0) return 0;
     for (int k = 0; k < L->sl.nvis; k++)
         if (L->sl.vis[k].index == L->n - 1) {
             float t = FIG_REF_H - (L->sl.vis[k].y + L->sl.vis[k].h) - 26;
-            return t < 0 ? 0 : t > FOOT_H ? FOOT_H : t;
+            return t < 0 ? 0 : fminf(t, foot_h(L));
         }
     return 0;
 }
@@ -48,7 +53,7 @@ static bool footer_hit(fig_list_t *L, float x, float y) { return L->footer.on &&
 
 void fig_list_reset(fig_list_t *L, float pad_top, float pad_bottom, bool atEnd)
 {
-    if (L->footer.on) pad_bottom += FOOT_ROOM;
+    if (L->footer.on) pad_bottom = foot_room(L, pad_bottom);
     if (L->n > FIG_LIST_MAX) { ESP_LOGE("list", "%d items: a list holds %d, the rest are left out", L->n, FIG_LIST_MAX); L->n = FIG_LIST_MAX; }
     if (L->n < 0) L->n = 0;
     sl_init(&L->sl, L->n, height_of, L, 414, 8, pad_top, pad_bottom);

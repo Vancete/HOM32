@@ -15,19 +15,20 @@ static enum { PW_NONE, PW_RESTART, PW_OFF } pending;
 static double at;
 static bool open_;
 
-// the buttons: 340 px wide stadiums, centred between y 64 and 308 (their round ends inside the glass), above the
-// EdgeButton: two of 96 px, or safe mode's three of 76
+// the buttons: 340 px wide stadiums, centred between y 64 and FOOT (their round ends inside the glass), above the
+// EdgeButton: two or safe mode's three of 96 px (76 on a round glass, which hasn't the room)
 enum { B_LEAVE, B_RESTART, B_OFF };
 #define BX 63
 #define BW 340
 #define GAP FIG_SPACE_XS
+#define FOOT (FIG_EDGE_TOP - 40)
 extern bool fig_safe_mode(void);
 static int first(void) { return fig_safe_mode() ? B_LEAVE : B_RESTART; }
-static float btn_h(void) { return fig_safe_mode() ? 76 : FIG_TARGET_MIN; }
+static float btn_h(void) { return fig_safe_mode() && !FIG_GLASS_CORNER ? 76 : FIG_TARGET_MIN; }
 static float btn_y(int i)
 {
     const int n = B_OFF + 1 - first();
-    return (64 + 308 - n * btn_h() - (n - 1) * GAP) / 2 + (i - first()) * (btn_h() + GAP);
+    return (64 + FOOT - n * btn_h() - (n - 1) * GAP) / 2 + (i - first()) * (btn_h() + GAP);
 }
 static int btn_at(float x, float y)
 {
@@ -73,7 +74,7 @@ void fig_power_menu(void)
     if (!open_) fig_alert_put_away();
     fig_dialogs_close_now();
     open_ = true;
-    fig_alert_t A = { .app = NULL, .icon = -1, .content_h = 308 - 64, .draw_content = draw_content, .dismiss_only = true,
+    fig_alert_t A = { .app = NULL, .icon = -1, .content_h = FOOT - 64, .draw_content = draw_content, .dismiss_only = true,
                       .on_content_tap = content_tap, .on_dismiss = close_menu, .on_swiped = close_menu };
     fig_alert_open(&A);
 }

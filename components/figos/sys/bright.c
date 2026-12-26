@@ -157,8 +157,8 @@ void fig__brightness_words(char *out, size_t n)
 #define COLS (POINTS + 1)                // midnight at both ends, the same point
 #define DX 45.0f
 #define X0 (C - DX * POINTS / 2)
-#define BASE 306.0f                      // the curve's foot
-#define DY 23.0f                         // a level
+#define BASE (FIG_EDGE_TOP - 42)         // the curve's foot
+#define DY ((BASE - 122) / LEVELS)       // a level
 #define TOP (BASE - DY * LEVELS)
 #define WORDS_Y 62.0f
 #define DOT 6.0f

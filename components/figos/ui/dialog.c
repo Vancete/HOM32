@@ -245,7 +245,7 @@ void fig_dialog_parent(fig_xf_t *f, float *a, float *time_a)
 }
 
 // ----- the alert's layout: the column (icon, then the title and text or the app's block) centred in y 6 (48 without
-// an icon) … 264; the pair pinned to the bottom (AlertDialogContentFixedWithConfirmationButtons) -----
+// an icon) … 264, or lower over a lone Cancel; the pair pinned to the bottom (AlertDialogContentFixedWithConfirmationButtons) -----
 
 typedef struct { float iconTop, top, titleH, textH; const fig_text_layer_t *title; } lay_t;
 
@@ -253,10 +253,11 @@ static lay_t layout(void)
 {
     lay_t L = { 0 };
     bool icon = A.icon > 0 || A.draw_icon;
+    const float foot = A.dismiss_only ? FIG_EDGE_TOP - 84 : 264;
     if (A.draw_content) {
         float h = A.content_h;
-        if (icon) { L.iconTop = 6 + (258 - (74 + h)) / 2; L.top = L.iconTop + 74; }
-        else L.top = 48 + (216 - h) / 2;
+        if (icon) { L.iconTop = 6 + (foot - 6 - (74 + h)) / 2; L.top = L.iconTop + 74; }
+        else L.top = 48 + (foot - 48 - h) / 2;
         return L;
     }
     const fig_text_layer_t *t = A.title ? fig_text_layer(&FIG_TYPE_TITLE_MEDIUM, A.title, 302, 3, FIG_TEXT_CENTER) : NULL;
@@ -264,7 +265,7 @@ static lay_t layout(void)
     const fig_text_layer_t *x = A.text ? fig_text_layer(&FIG_TYPE_BODY_MEDIUM, A.text, 374, 4, FIG_TEXT_CENTER) : NULL;
     L.textH = x ? x->box_h + 8 : 0;
     float top0 = icon ? 6 : 48, h = (icon ? 56 + 8 : 0) + L.titleH + (L.textH ? 8 + L.textH : 0);
-    L.iconTop = top0 + (264 - top0 - h) / 2;
+    L.iconTop = top0 + (foot - top0 - h) / 2;
     L.top = L.iconTop + (icon ? 64 : 0);
     return L;
 }
@@ -286,7 +287,7 @@ static void draw_alert(const fig_xf_t *f, float a)
         if (A.text) fig_layer(fig_text_layer(&FIG_TYPE_BODY_MEDIUM, A.text, 374, 4, FIG_TEXT_CENTER), f, 46, L.top + L.titleH + 16, th->onBackground, a);
     }
     if (A.dismiss_only) {                // the dismiss alone: at the bottom edge, so an EdgeButton ("Cancel")
-        fig_edge_button(f, a, 112, FIG_ICON_CLOSE, TR("Cancel"), true, pressed < 0);
+        fig_edge_button(f, a, FIG_EDGE_ACTION_H, FIG_ICON_CLOSE, TR("Cancel"), true, pressed < 0);
         return;
     }
     // the pair: dismiss (CornerMedium 120 × 120) and confirm (a 126 × 108 stadium turned −45°)
@@ -347,7 +348,7 @@ void fig_dialog_draw(void)
 
 static int hit(float x, float y)
 {
-    if (A.dismiss_only) return fig_edge_button_hit(112, x, y) ? -1 : y < 290 ? 2 : 0;
+    if (A.dismiss_only) return fig_edge_button_hit(FIG_EDGE_ACTION_H, x, y) ? -1 : y < FIG_EDGE_TOP ? 2 : 0;
     if (x >= 108 && x < 228 && y >= 298 && y < 418) return -1;
     // the confirm stadium: 18 px long, 54 px round, turned −45° about (305, 357)
     float dx = x - 305, dy = y - 357, along = (dx - dy) * 0.70710678f;

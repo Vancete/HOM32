@@ -106,7 +106,8 @@ The EdgeButton has a flat top and a bottom that follows the round display [S7]. 
   between 38 and 30 dp.
 - The label is `labelMedium`.
 - figOS: `FIG_EDGE_ACTION_H` (112 px, Small) for a screen's `.edge_action`, `FIG_EDGE_M` (140 px, Medium) for the stacked
-  form, `FIG_EDGE_ICON` (48 px) beside a label and `FIG_EDGE_ICON_ALONE` (64 px) alone (`fig_widgets.h`, `fig_nav.h`).
+  form, `FIG_EDGE_ICON` (48 px) beside a label and `FIG_EDGE_ICON_ALONE` (64 px) alone (`fig_widgets.h`, `fig_gfx.h`). On a
+  square glass 72 px, 36 and 48: a departure from Wear, to leave the height to the content.
 
 ### 1.6 TimeText
 - Text follows the top arc. The default sweep cap is 70°, the angular padding 4 dp [W:TimeText.kt].

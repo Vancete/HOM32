@@ -161,8 +161,8 @@ own taps.
 
 A button at the bottom edge is always an EdgeButton, the bowl concentric with the glass. It keeps one geometry under
 every transform (a push's scale, a sheet's slide, a page's offset, a dialog's shrink) and in every state, and it is
-hit-tested from the same outline grown 12 px. Use the screen's `.edge_action` and `.edge_tap` (the OS draws, presses and
-hit-tests it, Small, `FIG_EDGE_ACTION_H` 112 px), or a list's `fig_list_footer`. A pill as wide as a button in the last
+hit-tested from the same outline grown 12 px (18 on a square glass). Use the screen's `.edge_action` and `.edge_tap` (the OS draws, presses and
+hit-tests it, `FIG_EDGE_ACTION_H` tall: 112 px, 72 on a square glass), or a list's `fig_list_footer`. A pill as wide as a button in the last
 50 px of a screen at rest is logged as an error at run time, so `hom32 check` fails on it. A list's ordinary last row
 needn't be an EdgeButton. Its action is the footer. The content rules are in AGENTS.md ("Buttons and gestures").
 

@@ -110,6 +110,11 @@ EdgeButton, lists' shrinking rows) asks `ui/glass.c` where the rim is (`fig_rim_
 `FIG_GLASS_CORNER` it is a rounded square's; without it, the circle's own maths as before. Dials keep their circle, in the
 middle of the glass.
 
+The EdgeButton is a bar there, 300 × 72 px (`FIG_EDGE_ACTION_H`): 112 px, as on the round glass, took a quarter of the height
+for one word. What was laid out over it grew by those 40 px: the charts of a device's history and the brightness's curve, the
+keyboard's keys (60 px tall, 56 before), safe mode's three power buttons (96, 76 before), and a list's last row now rests
+24 px over the button, so three rows show with it instead of two. Its target is still 96 px (it reaches 18 px over the bar).
+
 ## Memory
 
 On the board, 2026-12-24, with Wi-Fi's driver running, no network joined, and the Zigbee network up with no devices:

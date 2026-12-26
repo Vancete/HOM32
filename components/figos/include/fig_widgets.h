@@ -105,12 +105,12 @@ int fig_stepper_hit(float x, float y);
 /// An EdgeButton (EdgeButton.kt) h px tall at the bottom edge, with an icon and/or a label (labelMedium, centred).
 void fig_edge_button(const fig_xf_t *f, float a, float h, int icon, const char *label, bool tonal, bool pressed);
 bool fig_edge_button_hit(float h, float x, float y);
-/// The EdgeButton's content rules (Wear's EdgeButton): an icon alone (64 px), or a short label alone (labelMedium, one
-/// line), or the icon (48 px), FIG_SPACE_S and the label only when the three fit the content window (Compose's: the
-/// bowl's side padding + 20 dp, inset by its corner radius; 189 px for Small). When the pair doesn't fit the OS drops the
+/// The EdgeButton's content rules (Wear's EdgeButton): an icon alone (64 px; on a square glass 48), or a short label alone
+/// (labelMedium, one line), or the icon (48 px; 36), FIG_SPACE_S and the label only when the three fit the content window
+/// (Compose's: the bowl's side padding + 20 dp, inset by its corner radius; 189 px for Small; 236 on a square glass). When the pair doesn't fit the OS drops the
 /// icon; a label that doesn't fit alone is cut with an ellipsis and logged as an error (so hom32 check fails).
-#define FIG_EDGE_ICON FIG_ICON_SIZE_L
-#define FIG_EDGE_ICON_ALONE FIG_ICON_SIZE_XL
+#define FIG_EDGE_ICON (FIG_GLASS_CORNER ? FIG_ICON_SIZE_M : FIG_ICON_SIZE_L)
+#define FIG_EDGE_ICON_ALONE (FIG_GLASS_CORNER ? FIG_ICON_SIZE_L : FIG_ICON_SIZE_XL)
 typedef struct { int icon; float icon_size, label_w, w, window; bool fits; } fig_edge_content_t;
 /// The content window's width for a button h px tall (measured at Small at least).
 float fig_edge_content_width(float h);

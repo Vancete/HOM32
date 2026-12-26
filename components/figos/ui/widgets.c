@@ -376,7 +376,7 @@ static void edge_bowl(const fig_xf_t *f, float a, float h, fig_color_t bg, fig_c
 
 // ----- the EdgeButton's content (EdgeButton.kt): an icon alone, or a label alone, or both only when they fit -----
 // Compose's content window: the bowl's side padding + 20 dp, inset by its corner radius (the prototype's
-// edgeContentWidth): 189 px for Small (112), 204 for Medium (140). Measured at the button's full size (at least Small),
+// edgeContentWidth): 189 px for Small (112), 204 for Medium (140); a square glass's bar: 236. Measured at the button's full size (at least Small),
 // so the content doesn't change while the bowl is revealed.
 float fig_edge_content_width(float h)
 {
@@ -403,17 +403,18 @@ void fig_edge_layout(float h, int icon, const char *label, fig_edge_content_t *o
     else { out->icon = -1; out->icon_size = 0; out->w = lw < win ? lw : win; }
 }
 
+#define EDGE_PAD (FIG_GLASS_CORNER ? FIG_TARGET_MIN - 6 - FIG_EDGE_ACTION_H : 12.0f)      // a finger's room round it: a bar this low is made a whole target
 void fig_edge_button(const fig_xf_t *f, float a, float h, int icon, const char *label, bool tonal, bool pressed)
 {
     if (h <= 1 || fig__edge_hidden) return;
     const fig_theme_t *th = fig_theme();
-    const float ca = a * clamp01((h - 50) / 50);                    // revealed (h growing): the content fades in
+    const float ca = a * clamp01(FIG_GLASS_CORNER ? (h - 40) / 32 : (h - 50) / 50);      // revealed (h growing): the content fades in
     fig_color_t bg = tonal ? th->surfaceContainer : th->primary, on = tonal ? th->onSurface : th->onPrimary;
     float top = FIG_REF_H - 6 - h;
-    // its target: the bowl's top chord to the glass's bottom, grown 12 px as fig_edge_button_hit is (the reference space)
-    FIG_SEM({ float dy = top - C, half = FIG_GLASS_CORNER ? 150 : sqrtf(fmaxf(0, C * C - dy * dy)); if (a > 0.5f && h >= FIG_EDGE_COMPACT_H - 1) host_sem_target(label && label[0] ? label : "EdgeButton", FIG_X(f, C - half - 12), FIG_Y(f, top - 12), FIG_X(f, C + half + 12), FIG_Y(f, FIG_REF_H)); });
+    // its target: the bowl's top chord to the glass's bottom, grown as fig_edge_button_hit is (the reference space)
+    FIG_SEM({ float dy = top - C, half = FIG_GLASS_CORNER ? 150 : sqrtf(fmaxf(0, C * C - dy * dy)); if (a > 0.5f && h >= FIG_EDGE_COMPACT_H - 1) host_sem_target(label && label[0] ? label : "EdgeButton", FIG_X(f, C - half - EDGE_PAD), FIG_Y(f, top - EDGE_PAD), FIG_X(f, C + half + EDGE_PAD), FIG_Y(f, FIG_REF_H)); });
     edge_bowl(f, a, h, bg, on, pressed);
-    float cy = top + h / 2 - 4;
+    float cy = top + h / 2 - (FIG_GLASS_CORNER ? 0 : 4);           // (a bowl is wider above its middle)
     fig_edge_content_t L;
     fig_edge_layout(h, icon, label, &L);
     if (label && label[0] && !L.fits && !gfx_probing()) {          // too long for one line in the window: an error
@@ -446,8 +447,8 @@ void fig_edge_button_stacked(const fig_xf_t *f, float a, float h, int icon, cons
     if (icon > 0) fig_icon(f, icon, C, top + 26 + 40 + 22, 40, on, ca);
 }
 
-// from the same outline as the drawing, grown by 12 px (6 dp) for the finger
-bool fig_edge_button_hit(float h, float x, float y) { return !fig__edge_hidden && shape_edge_contains(h, 6, 12, x, y); }
+// from the same outline as the drawing, grown for the finger
+bool fig_edge_button_hit(float h, float x, float y) { return !fig__edge_hidden && shape_edge_contains(h, 6, EDGE_PAD, x, y); }
 
 float fig_compact_button(const fig_xf_t *f, float a, float x, float y, int icon, const char *label, bool outlined, bool pressed)
 {

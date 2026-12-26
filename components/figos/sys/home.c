@@ -36,7 +36,7 @@ extern const fig_screen_t FIG_SCREEN_FACE;
 
 // ----- the pager's state -----
 
-#define EDGE_S 112.0f                 // EdgeButton Small (56 dp): "Clear all", the tiles' buttons
+#define EDGE_S FIG_EDGE_ACTION_H      // the EdgeButton: "Clear all", the tiles' buttons
 
 static struct {
     fig_spring_t pos;                     // the page, fractional while it moves
@@ -363,6 +363,8 @@ static void home_draw(const fig_xf_t *f, float a)
         }
         draw_page(i, &g, pa, 1 - ind);
     }
+    // (on a square glass the notifications' button lies where the dots do: they go as it comes)
+    if (FIG_GLASS_CORNER && fig_notes_count() && NL && NL->footer.h > 1) ind *= clamp01(p - FIG_PAGE_NOTES);
     if (ind > 0.004f) fig_page_indicator(f, a * ind, n, p);
 }
 

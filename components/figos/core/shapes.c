@@ -1753,7 +1753,7 @@ static float edge_right(const edge_geo_t *g, float yy, float h)
 /// width of the bowl on a round one, which is what screens leave free. Revealed (h below its small size) it narrows.
 static void edge_bar(float h, float bp, float *x, float *y, float *w, float *r)
 {
-    const float full = 300, t = h < 92 ? h / 92 : 1;
+    const float full = 300, t = h < FIG_EDGE_ACTION_H ? h / FIG_EDGE_ACTION_H : 1;
     *w = full * (0.62f + 0.38f * t);
     *x = FIG_REF_C - *w / 2;
     *y = FIG_REF_H - bp - h;

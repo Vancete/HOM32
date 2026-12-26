@@ -104,7 +104,7 @@ static const step_t STEPS[] = {
 };
 #define NSTEPS (int)(sizeof STEPS / sizeof STEPS[0])
 #define SKIP_ARM_S 0.8f              // Skip answers only this long after a step begins
-#define SKIP_H 112.0f                // EdgeButton Small (56 dp), tonal: the only bottom button while a step shows
+#define SKIP_H FIG_EDGE_ACTION_H     // an EdgeButton, tonal: the only bottom button while a step shows
 #define BAND_THICK 44.0f             // the top bar's band (top_bar.c): 4 px in from the glass, 44 px thick
 #define BAND_MID (229.0f - BAND_THICK / 2)
 #if FIG_GLASS_CORNER

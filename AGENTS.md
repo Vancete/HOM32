@@ -173,12 +173,13 @@ gesture the OS took; a `.raw` screen sees samples while the OS hasn't decided, t
 **A button at the bottom of the screen is always an EdgeButton** (the bowl concentric with the glass), never a pill
 or rectangle clipped by the edge. Use, in this order:
 1. the screen's bottom action: `.edge_action = my_edge` (returns the label, sets `*icon` and `*tonal`; NULL: none now)
-   and `.edge_tap = my_tap`. The OS draws it (Small, 112 px) through the screen's transform, presses and hit-tests
-   it, and makes the click;
+   and `.edge_tap = my_tap`. The OS draws it (`FIG_EDGE_ACTION_H`: 72 px on the C6's square glass, 112 on a round one) through
+   the screen's transform, presses and hit-tests it, and makes the click. What a screen has over it is laid out from
+   `FIG_EDGE_TOP`, its top edge;
 2. a list's action at its end: `fig_list_footer(L, icon, "Label", tonal)` before `fig_list_reset`. The list reveals
    it as an EdgeButton at its end; `fig_list_hit` returns `FIG_LIST_FOOTER` for it ("Add device", "Clear all");
 3. by hand, only for something those can't do: `fig_edge_button(f, a, h, icon, "Label", tonal, pressed)` with
-   `fig_edge_button_hit(h, x, y)` (the same outline, grown 12 px), or `fig_edge_button_stacked`.
+   `fig_edge_button_hit(h, x, y)` (the same outline, grown to a finger's 96 px), or `fig_edge_button_stacked`.
 **Its content**: an icon alone, or a label of one or two words (11 characters at most: the lint fails more), or both when
 they fit. Pick one form and keep it in every state.
 The bowl keeps its shape under every transform (push, sheet, page, dialog) and state. A wide pill whose bottom reaches

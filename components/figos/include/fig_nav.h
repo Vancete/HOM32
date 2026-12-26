@@ -54,13 +54,13 @@ typedef struct fig_screen {
     /// Not taken: nothing happens. (Never offered on the face, the device list, quick settings or the power menu.)
     bool (*top_hold)(int event);
     void *ctx;                                     // the screen's own (a scaffold's rows); fig_nav_current() finds it
-    /// The screen's bottom action: the OS draws it as an EdgeButton (Small, 112 px) at the bottom edge, through the
+    /// The screen's bottom action: the OS draws it as an EdgeButton (FIG_EDGE_ACTION_H tall) at the bottom edge, through the
     /// screen's transform, with its pressed state, and hit-tests it from the same outline. Return its label (NULL: no
     /// action now) and set *icon (−1: none; it starts −1) and *tonal (it starts false).
     const char *(*edge_action)(int *icon, bool *tonal);
     /// The bottom action tapped (the OS has made the click).
     void (*edge_tap)(void);
-    /// Its bottom action lower (FIG_EDGE_COMPACT_H), for a screen that needs the room above it (the keyboard).
+    /// Its bottom action lower on a round glass (FIG_EDGE_COMPACT_H), for a screen that needs the room above it (the keyboard).
     bool compact_edge;
     /// How left-to-right swipes are read (FIG_SWIPE_*). 0 (FIG_SWIPE_BACK): back from anywhere. FIG_SWIPE_CONTENT:
     /// they are the screen's (its drag, or raw), but a swipe that starts in the left edge band (32 px in from the round
@@ -99,10 +99,6 @@ typedef struct fig_screen {
 #define FIG_MOVING_MAX 6
 
 enum { FIG_SWIPE_BACK = 0, FIG_SWIPE_CONTENT = 1 };
-/// The bottom action's height (EdgeButton Small).
-#define FIG_EDGE_ACTION_H 112.0f
-/// And with .compact_edge.
-#define FIG_EDGE_COMPACT_H 92.0f
 
 /// The screen whose callback is running (enter, step, draw, press, tap, drag, raw, top_press, top_hold), else the top
 /// one: lets one set of callbacks serve several screens (scaffolds), each with its own ctx.

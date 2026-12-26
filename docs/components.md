@@ -103,20 +103,23 @@ fig_button_draw(f, a, &b, 0, 0, w, h, r, 1, pressed);
 either. Those go in the top bar's blind.
 
 **Anatomy.**
-- Small is 112 px tall (`FIG_EDGE_ACTION_H`), the size the OS draws for `.edge_action` and for a list's footer. Medium
-  is 140 (`FIG_EDGE_M`). The bowl stops 6 px from the glass.
+- `FIG_EDGE_ACTION_H` is its height, for `.edge_action` and for a list's footer: 112 px on a round glass (Wear's Small), 72
+  on a square one, where it is a bar 300 px wide with round ends and needs no more. It stops 6 px from the glass.
+  `FIG_EDGE_TOP` is its top edge: lay out what is above it from there, so that it fits both glasses. Medium is 140
+  (`FIG_EDGE_M`), only for the stacked form.
 - Filled: `primary` with `onPrimary`. Tonal (`tonal = true`): `surfaceContainer` with `onSurface`.
 - Content, by Wear's rules (`fig_edge_layout`): an icon alone at `FIG_ICON_SIZE_XL` (64), or a label alone in
   `FIG_TYPE_LABEL_MEDIUM` on one line, or the icon at `FIG_ICON_SIZE_L` (48), `FIG_SPACE_S` and the label, only when the
-  three fit the content window. The window is 189 px for Small and 204 for Medium, about 11 characters.
+  three fit the content window. The window is 189 px for Small and 204 for Medium, about 11 characters. On a square glass
+  the icons are 48 alone and 36 beside a label, and the window 236.
 - When the pair doesn't fit, the OS drops the icon. A label that doesn't fit alone is cut with an ellipsis and logged as
   an error, so `hom32 check` fails. The lint fails a label literal over 11 characters.
-- The touch target is the same outline grown 12 px (`fig_edge_button_hit`).
+- The touch target is the same outline grown 12 px, 18 on a square glass, to 96 px in all (`fig_edge_button_hit`).
 
 **States.**
 - Rest: as above.
 - Pressed: the content colour over the bowl at `FIG_STATE_PRESSED`.
-- Revealed (a list's footer growing in): the content fades in while the height goes from 50 to 100 px.
+- Revealed (a list's footer growing in): the content fades in while the height goes from 50 to 100 px (40 to 72).
 - Hidden: `.edge_action` returns NULL, and the screen has no EdgeButton. There is no disabled look. Return NULL instead.
 - The bowl keeps its shape under every transform: a push, a sheet, a page, a dialog.
 
@@ -249,14 +252,14 @@ fig_list_subheader(f, a, "Today", 28, 20);
 
 ### List footer
 
-**For.** The list's one action, at its end: "Clear", "Clear all", "Add". The list reveals it as an EdgeButton (Small,
-112 px) as it reaches its end.
+**For.** The list's one action, at its end: "Clear", "Clear all", "Add". The list reveals it as an [EdgeButton](#edgebutton)
+as it reaches its end.
 
 **Not for.** An app's settings. Don't draw the list's action as its last row either. The footer is the list's action.
 A last row that opens a page, such as Settings, stays an ordinary row.
 
-**Anatomy.** As the [EdgeButton](#edgebutton). The list adds room for it under the last item (8 + 112 + 36 px). Its
-height follows the list's end while it moves and eases in after.
+**Anatomy.** As the [EdgeButton](#edgebutton). The list adds room for it under the last item (8 + 112 + 36 px on a
+round glass; on a square one the last row stops 24 px over the button). Its height follows the list's end while it moves and eases in after.
 
 **States.** Hidden until the end comes into view, revealed, pressed (`L->pressed == FIG_LIST_FOOTER`). No disabled state:
 `fig_list_footer_off(L)` removes it.
@@ -401,7 +404,7 @@ user is elsewhere (a [notification](#notification)), or a choice between more th
   4 lines, 16 px under the title. Both `onBackground`. The OS copies up to 191 bytes of title and 447 of text.
 - The pair pinned to the bottom: dismiss is a 120 × 120 square at (108, 298) with `FIG_RADIUS_M`, `surfaceContainer`, a
   56 px ×. Confirm is a stadium in `primary` turned −45° about (305, 357), with a 56 px ✓ in `onPrimary`.
-- `.dismiss_only = true` drops the confirm button and shows a tonal "Cancel" EdgeButton (112 px, ×).
+- `.dismiss_only = true` drops the confirm button and shows a tonal "Cancel" EdgeButton (×).
 - Motion: it scales from 1.25 to 1 on a spring of stiffness 1125 and damping 1, and fades in on (3150, 1) and out on
   (1400, 1). The screens behind shrink to 0.85.
 

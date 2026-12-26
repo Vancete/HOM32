@@ -36,7 +36,7 @@ console clock 1798408800 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
 wait 3
 expect brightness 42
 # a point tapped: its hour and level for a moment, and the screen that bright; then the curve again
-tap 238 260
+tap 238 290
 wait 0.5
 expect text 12:00 · 2 of 8
 expect brightness 25
@@ -46,11 +46,11 @@ expect text Now 3 of 8
 expect brightness 42
 expect setting bright.day 21372864
 # held and moved: the point follows, a level at a time
-down 368 250
+down 368 278
 wait 0.1
-move 368 275
+move 368 308
 wait 0.3
-move 368 298
+move 368 336
 wait 0.4
 expect text 21:00 · 1 of 8
 expect brightness 13
@@ -67,7 +67,7 @@ wait 3
 expect setting bright.day 21386421
 shot drawn-later
 # a swipe right on the curve draws, not back; from the left edge it is back
-drag 83 200 383 200 0.6
+drag 83 206 383 206 0.6
 wait 1
 expect screen by the hour
 expect setting bright.day 25555555
@@ -112,7 +112,7 @@ wait 1
 touch By the hour
 wait 1
 shot hours-12h
-tap 60 190
+tap 60 206
 wait 0.5
 expect text 12:00 AM · 5 of 8
 tap 233 415

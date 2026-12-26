@@ -22,12 +22,15 @@ static const char *const PAGE[PAGES][3] = {
 static const char *const ACCENTS[3] = { "áéíóúüñç", "àèìòùâêô", "äöåøãõß" };      // (each two bytes, 0xC3 first)
 
 enum { K_NONE = -1, K_PAGE = 30, K_SPACE, K_ERASE };
-#define ROW_Y 136.0f                     // the first row's middle
-#define ROW_H 62.0f                      // from a row's middle to the next one's
-#define KEY_H 56.0f
-#if FIG_GLASS_CORNER
+#if FIG_GLASS_CORNER                     // (as tall as the room over the button's target allows)
+#define ROW_Y 138.0f                     // the first row's middle
+#define ROW_H 66.0f                      // from a row's middle to the next one's
+#define KEY_H 60.0f
 static const float PITCH[3] = { 45, 49, 49 };
 #else
+#define ROW_Y 136.0f
+#define ROW_H 62.0f
+#define KEY_H 56.0f
 static const float PITCH[3] = { 40, 43, 47 };
 #endif
 #define SIDE_W 84.0f                     // the page key and the eraser

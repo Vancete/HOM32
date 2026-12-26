@@ -17,7 +17,7 @@
 #define X0 80.0f                         // the curve's box; its scale is written left of it
 #define X1 430.0f
 #define TOP 166.0f
-#define BASE 311.0f
+#define BASE (FIG_EDGE_TOP - 37)
 #define WORDS_Y 68.0f                    // the value, and under it when, or the lowest and highest
 #define UNDER_Y 114.0f
 #define DAY_S 86400
@@ -257,7 +257,8 @@ static void draw(const fig_xf_t *f, float a)
     if (!P->any) {
         const char *s = !hist_days() ? TR("Nothing is kept now. Settings, History.") : !hist_kept(P->id) ? TR("Its values aren\xE2\x80\x99t kept. Settings, History.")
                         : P->days == 1 ? TR("Nothing yet: a value is kept every ten minutes.") : TR("Nothing yet: the lowest and highest are kept every hour.");
-        fig_layer(fig_text_layer(&FIG_TYPE_BODY_MEDIUM, s, 320, 4, FIG_TEXT_CENTER), f, FIG_REF_C - 160, 176, th->onSurfaceVariant, a);
+        const fig_text_layer_t *l = fig_text_layer(&FIG_TYPE_BODY_MEDIUM, s, 320, 4, FIG_TEXT_CENTER);
+        if (l) fig_layer(l, f, FIG_REF_C - 160, (UNDER_Y + FIG_EDGE_TOP - l->box_h) / 2, th->onSurfaceVariant, a);
         return;
     }
     marks(f, a);
