@@ -30,7 +30,7 @@ simulator. [docs/known-issues.md](docs/known-issues.md) lists what isn't verifie
 
 | | |
 | --- | --- |
-| Swipe up from the clock, or the bottom button | the devices |
+| Swipe up from the clock, or the left or the right button | the devices |
 | Tap a device | switches it, or opens its value |
 | Hold a device | its page: brightness, name, room, Remove |
 | The button at the top of the devices | the rooms |
@@ -38,7 +38,8 @@ simulator. [docs/known-issues.md](docs/known-issues.md) lists what isn't verifie
 | Swipe right or down from the clock | the notifications, quick settings |
 | Settings › Clock shows | what takes turns with the time: the date, a thermometer's temperature or humidity, the lights that are on |
 | Swipe right | back |
-| Top button | the clock, and from the clock the devices |
+| Middle button | the clock, and from the clock the devices |
+| Settings › Buttons | what each button does, pressed, pressed twice or held: a light or a plug on and off too |
 
 Wi-Fi is only for the time. It is joined in Settings › Wi-Fi, by typing the password on the screen, or from a computer over USB.
 

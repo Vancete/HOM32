@@ -159,7 +159,7 @@ bool recovery_policy_apps_healthy(fig_sysrec_t *r)
 // the hub's (home/*, th*). A new system key belongs here, or that reset erases it. A product built with
 // figOS that keeps settings of its own there (a server's address, an account) keeps them with recovery_product_key.
 static const char *const SYSTEM_KEYS[] = { "ssid", "pass", "ssid.1", "pass.1", "ssid.2", "pass.2", "ssid.3", "pass.3", "name", "bright", "bright.day", "bright.hours", "vol", "face",
-    "face.app", "fc.col", "side.app", "scr.off", "pm", "pm.ps", "pm.listen", "tz", "tz.id", "clock.24", "clock.last", "place.lat", "place.lon",
+    "face.app", "fc.col", "scr.off", "pm", "pm.ps", "pm.listen", "tz", "tz.id", "clock.24", "clock.last", "place.lat", "place.lon",
     "place.name", "imu.axes", "seed", "pclk", "pio", "te", "fps", "dbg.grid", "tour.done", "leds", "knob.accel", "knob.cpd", "knob.dir",
     "lcd.mx", "tp.mx", "tp.my", NULL };
 // This weak definition keeps none; a product's own definition replaces it.
@@ -172,6 +172,7 @@ bool recovery_system_key(const char *key)
 {
     for (int i = 0; SYSTEM_KEYS[i]; i++) if (!strcmp(SYSTEM_KEYS[i], key)) return true;
     if (!strncmp(key, "fc.", 3)) return true;               // (what the faces' slots show: sys/face.c)
+    if (!strncmp(key, "btn.", 4)) return true;              // (what the buttons do: sys/buttons.c)
     return recovery_product_key(key);
 }
 

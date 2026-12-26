@@ -23,6 +23,8 @@ extern const fig_screen_t FIG_SCREEN_HUB, FIG_SCREEN_PAIR, FIG_SCREEN_ZIGBEE;
 void fig__hub_frame(void);
 /// The screen stays on: devices are being let in.
 bool fig__hub_keep_on(void);
+/// The lights that are on, off: all of them, or those of the room shown. How many there were; -1 when one wasn't told.
+int hub_lights_off(bool all);
 
 // ----- control.c, device.c -----
 

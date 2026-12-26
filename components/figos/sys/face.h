@@ -18,10 +18,8 @@ bool fig__face_editing(void);
 /// Long press: the picker. Leaves the picker or the editor (the top button, home).
 void fig__face_picker(void);
 void fig__face_leave(void);
-/// The picker from anywhere (Settings › Face, the power menu): home, then the picker, also when an app is the face.
+/// The picker from anywhere (the power menu): home, then the picker, also when an app is the face.
 void fig__face_change(void);
-/// The face's name (the app's when an app is the face).
-const char *fig__face_name(void);
 /// Tall is the face: Settings has a row for what it shows (sys/tall.h).
 bool fig__face_is_tall(void);
 /// The screen woke: the wake motion.

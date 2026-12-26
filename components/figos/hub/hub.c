@@ -30,16 +30,16 @@ static int lights_on(bool all)
     for (int i = 0; i < fig_things_count(); i++) n += lit(fig_things_at(i)) && (all || here(fig_things_at(i)));
     return n;
 }
-static int off(void)
+int hub_lights_off(bool all)
 {
     // (a change may move the list's order: the ids first)
     int n = 0, done = 0;
     char (*ids)[24] = heap_caps_malloc(FIG_THINGS_MAX * 24, MALLOC_CAP_SPIRAM);
-    if (!ids) return 0;
-    for (int i = 0; i < fig_things_count(); i++) { const fig_thing_t *t = fig_things_at(i); if (lit(t) && here(t)) memcpy(ids[n++], t->id, 24); }
+    if (!ids) return -1;
+    for (int i = 0; i < fig_things_count(); i++) { const fig_thing_t *t = fig_things_at(i); if (lit(t) && (all || here(t))) memcpy(ids[n++], t->id, 24); }
     for (int i = 0; i < n; i++) done += fig_thing_set(ids[i], FIG_THING_ON, 0) == FIG_OK;
     heap_caps_free(ids);
-    return done;
+    return done == n ? n : -1;
 }
 /// The rooms there are, in the list's order.
 static int rooms(const char *out[ROOMS])
@@ -118,7 +118,7 @@ static void tap(float x, float y)
     if (k == -1 || listVer != fig_things_version()) return;    // (it changed since it was drawn: that row may be another's)
     if (k == HUB_FOOTER) { fig_sfx(FIG_SFX_CLICK); fig_nav_push(&FIG_SCREEN_PAIR, FIG_ENTER_PUSH); return; }
     if (k == T_SETTINGS) { fig_sfx(FIG_SFX_CLICK); fig_nav_push(&FIG_SCREEN_SETTINGS, FIG_ENTER_PUSH); return; }
-    if (k == T_LIGHTS) { fig_sfx(off() ? FIG_SFX_CLICK : FIG_SFX_FAILURE); return; }
+    if (k == T_LIGHTS) { fig_sfx(hub_lights_off(false) > 0 ? FIG_SFX_CLICK : FIG_SFX_FAILURE); return; }
     const fig_thing_t *t = fig_things_at(k);
     if (!t) return;
     if (!t->can || !t->reachable) { fig_sfx(FIG_SFX_CLICK); hub_device(t->id); return; }

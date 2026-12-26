@@ -12,13 +12,15 @@ follows about other kinds was tested with made-up ones in the simulator, which s
 | --- | --- | --- |
 | The watch face | the time as large as the glass, taking turns with what the user picked: the date, the lights that are on, a temperature, a humidity | `sys/tall.c`, `sys/face.c` |
 | Settings › Clock shows | what takes turns with the time, and how often | `sys/tall.c` |
+| Settings › Buttons | what each button does: pressed, pressed twice, held | `sys/buttons.c` |
 | Home | the devices by room. A tap switches what switches, opens what has only a value; holding one opens its page. The rooms are in the blind of the top bar's button; Settings is a row, Add device the bottom button | `hub/hub.c` |
 | A device | its state, name, room, brightness, how well it is heard, its battery, maker and model, Remove | `hub/device.c` |
 | A light, blinds, a thermostat | the value as the whole screen | `hub/control.c` |
 | Add a device | a search of three minutes; the devices as they come, to be named with a tap | `hub/pair.c` |
 | Settings › Zigbee | the network, the radio's channels, Start over | `hub/pair.c` |
 
-A swipe up on the face or the bottom button opens Home, and the side button too (Settings › Side button). Water or smoke
+A swipe up on the face or the left or the right button opens Home; what each button does is the user's (Settings › Buttons,
+`sys/buttons.c`), and one of them can switch a light or a plug, also with the screen off. Water or smoke
 turns the screen on, says where, and rings until it is answered.
 
 Rows are built when the list of things changes, and a page's memory is made when it opens and freed once it has left.

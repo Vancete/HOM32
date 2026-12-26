@@ -29,7 +29,7 @@ ESP32-S3 boards still build; they have no 802.15.4 radio, so their hub has no de
 | Path | What |
 | --- | --- |
 | `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the water and smoke alarm), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
-| `components/figos/sys/` | the system: `os.c` (the frame loop), `nav.c` (screens), `face.c`, `home.c`, `settings_app.c`, `bright.c` (the brightness and its curve), `wifi_ui.c`, `keyboard.c`, `qs.c` (quick settings), `recovery.c`, `tour.c` … |
+| `components/figos/sys/` | the system: `os.c` (the frame loop), `nav.c` (screens), `face.c`, `home.c`, `settings_app.c`, `bright.c` (the brightness and its curve), `buttons.c` (what the buttons do), `wifi_ui.c`, `keyboard.c`, `qs.c` (quick settings), `recovery.c`, `tour.c` … |
 | `components/figos/ui/` | the toolkit: lists, dialogs, sliders, the circular controls, the top bar, the glass's outline |
 | `components/figos/core/` | the boards, drawing (`gfx_bands.c` on the C6), text, theme, audio, settings, store, Wi-Fi, the things (`things.c`), the radio's scan (`radio.c`), the console |
 | `components/figos/include/` | the public headers; `figos.h` brings them all |
@@ -124,15 +124,21 @@ design/round-shell/nav-model.md has the reasoning.
 
 | Input | What it does |
 | --- | --- |
-| Top button (PWR) | over a dialog, quick settings or the power menu: puts it away; else the screen's `.top_press`, else the app's `.on_top_press` (a light's page switches it); not taken: the watch face, and from the face the devices. Held 10 s it always cuts the power (the PMU does it) |
-| Bottom button (BOOT) | the devices, from everywhere; two presses within 250 ms: the screen off; held 500 ms: the power menu (Change face, Restart, Turn off, Cancel) |
-| Side button | what the user chose in Settings › Side button: the devices (at first) or quick settings; also with the screen off |
+| Top button (PWR; the middle one of the C6's three) | "Clock": over a dialog, quick settings or the power menu: puts it away; else the screen's `.top_press`, else the app's `.on_top_press` (a light's page switches it); not taken: the watch face, and from the face the devices. Held 10 s it always cuts the power (the PMU does it) |
+| Bottom button (BOOT; the left one) | "Devices", from everywhere, and from them the watch face; two presses within 250 ms: the screen off; held 500 ms: the power menu (Change face, Restart, Turn off, Cancel) |
+| Side button (the right one) | "Devices" too, at once, also with the screen off |
 | Swipe down from the top edge (56 px) | on the face, its notifications and tiles: quick settings. Inside the hub: the top bar's blind |
 | Swipe right | back, from anywhere; under `FIG_SWIPE_CONTENT` only from the left edge band (32 px) |
 | Swipe up on the face | the devices |
 | Swipe right on the face | the notifications (a swipe left: the tiles of apps that have one; the hub has none) |
 | Tap on the Tall face | the next of the values that take turns with the time |
-| Any press or tap with the screen off | turns it on, and does nothing else |
+| Any press or tap with the screen off | turns it on, and does nothing else (but a button that switches a device does that too) |
+
+**What a button does is the user's** (Settings › Buttons, `sys/buttons.c`): the table is how they come. Each one's press, two
+presses and hold is Devices, Clock, Quick settings, Screen off, Power menu, Nothing, All lights off or a device switched. The
+screens' `.top_press` belongs to "Clock", on whichever button that is; `.top_hold` stays the top button's. **A new action** is a
+`DO_*` in `sys/buttons.h`, its word and its row in `buttons.c`, what it does in `button_do()` of `os.c` and a line in
+`h9-buttons.scn`. Safe mode, five presses at boot and the tour don't look at the choices.
 
 **How a drag is read** (one recogniser for every screen; design/round-shell/nav-model.md §4): past the 16 px slop the
 OS first decides whether the gesture is its own. Its own gestures are the top edge's pull down (the blind, or quick

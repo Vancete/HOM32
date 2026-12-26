@@ -1,0 +1,49 @@
+# The gesture tour on the ESP32-C6 2.16's square glass, with its steps for the third button (the round one's: p2-tour).
+#   make test BOARD=waveshare-c6-amoled-2.16, or build-c6/os-test/figos-host run scenarios-480/p15-tour.scn --out OUT
+wait 1
+# whatever the buttons do now, the tour teaches them as they come
+set btn.side.press qs
+set btn.bot.press none
+tour
+wait 1.5
+swipe up
+wait 1.5
+swipe back
+wait 1.5
+button bottom press
+wait 1.5
+press top
+wait 1.5
+expect text Press this button
+shot tour-side
+press side
+wait 1.5
+expect screen home
+shot tour-side-back
+press side
+wait 1.5
+expect screen face
+shot tour-goes-on
+# the rest of the tour on the square glass (p2-tour has no step for this button)
+drag 233 10 233 330 0.3
+wait 1.5
+shot tour-close-qs
+drag 233 380 233 60 0.3
+wait 1.5
+shot tour-notifications
+swipe right
+wait 1.5
+swipe left
+wait 1.5
+shot tour-tiles
+swipe left
+wait 1.5
+shot tour-lock
+button bottom double
+wait 1.0
+press bottom
+wait 1.5
+shot tour-power
+button bottom hold
+wait 1.5
+shot tour-cancel

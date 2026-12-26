@@ -24,7 +24,7 @@ hub follows them. [AGENTS.md](../AGENTS.md) is the API reference. **Do** and **D
 
 ## How the hub is laid out
 
-- **One screen over the face: the devices.** The face, the bottom button and the side button all lead there.
+- **One screen over the face: the devices.** The face and the buttons all lead there, as they come.
 - **Pages are pushed from the content.** A row or a button pushes the next page with `FIG_ENTER_PUSH`, and the page leaves
   with a swipe right. The top bar never pushes a page.
 - **One blind.** The top bar's button is the room shown, and its blind the rooms. Settings is a row at the end of the

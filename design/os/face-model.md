@@ -210,7 +210,7 @@ phase (`same_as = "pomodoro.left"`, status "Focus %T" or "Break %T").
 - **The provider list.** A list screen of the providers that share a type with the slot, the current one checked, and
   "Nothing" last.
 - The picker and the editor zoom on `FIG_SPRING_WEAR_STANDARD_DEFAULT_SPATIAL`.
-- The picker is also reached from the power menu's Change face and from Settings › Face. Both work when an app is the face.
+- The picker is also reached from the power menu's Change face, also when an app is the face. Settings has no row for it.
 
 **Settings** (keys at most 15 characters)
 - `face`: `tl`, `md`, `bd`, `co` or `cd`.
@@ -247,8 +247,8 @@ At rest a face draws nothing new: the frame loop's probe finds the frame unchang
   answer (setting `fa.<app id>`), so a later request gets the stored answer without a dialog.
 - Its screen becomes the root of the stack: home, the top button from an app and the launcher's back go there.
   `fig_face_app()` returns the app that is the face, or NULL.
-- The app's face takes every touch, including a long press. The power menu's Change face and Settings › Face are the two
-  ways back to the picker that the app cannot take. Put away without a choice, the app stays the face; a watch face
+- The app's face takes every touch, including a long press. The power menu's Change face is the way back to the
+  picker that the app cannot take. Put away without a choice, the app stays the face; a watch face
   picked or edited there replaces it.
 - No app in `apps/` sets `face_screen`. Timer leaves it NULL on purpose, because its screens show a task and the face
   shows the time.

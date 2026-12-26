@@ -337,7 +337,7 @@ tools/host/
   stubs/, stubs-net/ ESP-IDF headers
   scenarios/         the system's 20 scenarios (below), on every board
   scenarios-240/     p9-knob, run on the CrowPanel's profile
-  scenarios-480/     the hub's five, p15-side-button and p15-memory-card: BOARD=waveshare-c6-amoled-2.16
+  scenarios-480/     the hub's ten, p15-tour and p15-memory-card: BOARD=waveshare-c6-amoled-2.16
   mistakes/          the mistakes the harness must catch
   golden/            reference PNGs
 ```
@@ -356,7 +356,9 @@ Each file's first lines say what it covers. The hub's own, in `scenarios-480/`:
 | `h6-clock` | the Tall face: the colon, the minute, what takes turns with the time and the page that picks it, a value that changes, one that doesn't fit, a device that goes, no time |
 | `h7-always-on` | Screen off after: Never: the clock back after a minute from a page, a blind, a dialog and the picker, as bright, its small moves, a leak meanwhile; the battery, none fitted, put in and taken out |
 | `h8-brightness` | the brightness: the user's, by the hour (the curve tapped, held, drawn along, over the day, by hand meanwhile, over a screen that was off), never dimmed before the screen goes off |
-| `p15-side-button`, `p15-memory-card` | the C6's third button and what it opens; Settings › Memory card |
+| `h9-buttons` | the three buttons as they come, Settings in its order, Settings › Buttons and each thing a button can do |
+| `h9-switch` | a light and a plug switched by a press, two or a hold, from the dark, under an alert, on the light's page; one that doesn't answer, one removed |
+| `p15-tour`, `p15-memory-card` | the gesture tour on the square glass, with its third button; Settings › Memory card |
 
 The system's, in `scenarios/`:
 
@@ -367,9 +369,9 @@ The system's, in `scenarios/`:
 | `p2-gestures` | the gesture recogniser: quick settings over an app, closing them, curved strokes, reversals, a fling, a cancel |
 | `p2-home` | the home pager: notifications left of the face, tiles right of it, the page indicator, Clear all, the empty state |
 | `p2-system` | quick settings, volume, brightness, battery, the devices, the stopwatch, Settings, Wi-Fi, About, TimeText scrolling away |
-| `p2-tour` | the gesture tour started from Settings › Gestures, each step, Skip |
+| `p2-tour` | the gesture tour, each step, Skip |
 | `p3-face-edit` | the face picker, the editor, a slot's provider list |
-| `p3-face-escape` | the way back to the picker when an app is the face: the power menu's Change face and Settings › Face |
+| `p3-face-escape` | the way back to the picker when an app is the face: the power menu's Change face |
 | `p3-faces` | the faces with slots with every data set, Tall on a round glass, the digit roll on the minute |
 | `p4-open-then-slide` | a page opened from a quick settings tile takes a finger at once |
 | `p4-quick-settings` | who owns the pull down from the top: the system's screens, a screen that opts in, one that doesn't |

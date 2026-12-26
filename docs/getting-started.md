@@ -146,7 +146,7 @@ By hand: `FIGOS_BOARD=waveshare-c6-amoled-2.16 idf.py -B build-waveshare-c6-amol
 `idf.py -B build-waveshare-c6-amoled -p PORT flash`. In PowerShell set `$env:FIGOS_BOARD = "waveshare-c6-amoled-2.16"`
 first.
 
-PWR is the top button, BOOT the bottom one, and the third opens what Settings › Side button says. The first time a letter
+PWR is the middle one of the three buttons, BOOT the left one; Settings › Buttons says what each does. The first time a letter
 or an icon shows it is made and kept in flash, so the first minutes are a little slower;
 [design/os/esp32-c6.md](../design/os/esp32-c6.md) says how to fill that store beforehand.
 

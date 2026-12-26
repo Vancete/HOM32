@@ -1195,7 +1195,7 @@ void fig__face_leave(void)
     }
 }
 
-/// The picker from anywhere (Settings › Face, the power menu's Change face): home, then the picker. When an app is the
+/// The picker from anywhere (the power menu's Change face): home, then the picker. When an app is the
 /// face, the face screen stands in as the root while the picker shows; put away without a choice, the app is back.
 void fig__face_change(void)
 {
@@ -1209,13 +1209,6 @@ void fig__face_change(void)
 }
 
 bool fig__face_is_tall(void) { init(); return curFace == F_TALL && !fig_face_app(); }
-/// The face's name as the picker says it (an app's name when it is the face): Settings › Face.
-const char *fig__face_name(void)
-{
-    init();
-    const fig_app_t *fa = fig_face_app();
-    return fa ? fa->name : FACES[curFace].name;
-}
 
 /// A watch face chosen in the picker or its editor: no app is the face any more.
 static void face_chosen(void)

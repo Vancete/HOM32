@@ -1,0 +1,196 @@
+# A light and a plug switched by the buttons (Settings › Buttons): a press, two, a hold; with the screen off, under an alert, on
+# the light's own page; a long name; one that doesn't answer, one removed.
+#   make test BOARD=waveshare-c6-amoled-2.16, or build-c6/os-test/figos-host run scenarios-480/h9-switch.scn --out OUT
+seed 7
+set tour.done 1
+wait 1
+zb quick on
+zb add bulb lamp
+zb add plug kettle
+zb add leak sink
+open home
+wait 1
+tap 233 420
+wait 20
+home
+wait 1
+open home
+wait 1
+expect text Light
+expect text Plug
+shot devices
+home
+wait 1
+# the right one: its press the lamp, two the plug
+push settings
+wait 1
+touch Buttons
+wait 1
+find Held for 10 s
+drag 233 160 233 290 0.6
+wait 1
+tap 233 110
+wait 1
+expect text Press
+find Plug
+shot does-devices
+touch Light
+wait 0.5
+shot does-lamp
+swipe back
+wait 1
+expect text Light, on or off
+shot buttons-lamp
+tap 233 230
+wait 1
+expect text Press twice
+touch Plug
+wait 0.5
+find One press waits
+shot does-twice
+home
+wait 1
+expect device lamp on 0
+press side
+wait 0.15
+expect device lamp on 0
+wait 1
+expect device lamp on 1
+expect text Light on
+shot switched
+# again, over what it said; then two presses: only the plug
+press side
+wait 1
+expect device lamp on 0
+expect text Light off
+button side double
+wait 1
+expect device lamp on 0
+expect device kettle on 0
+expect text Plug off
+wait 4
+expect no-dialog
+expect screen face
+# with the screen off it switches at once, and says so on the clock
+console lock
+wait 1
+press side
+wait 1.2
+expect device lamp on 1
+expect screen face
+shot switched-from-dark
+console lock
+wait 1
+button side double
+wait 1.2
+expect device lamp on 1
+expect device kettle on 1
+wait 4
+# in the devices' list nothing covers it: the row shows it
+open home
+wait 1
+press side
+wait 1
+expect device lamp on 0
+expect no-dialog
+press side
+wait 1
+expect device lamp on 1
+# held: all the lights off
+set btn.top.hold lights
+button top hold
+wait 1
+expect device lamp on 0
+home
+wait 1
+button top hold
+wait 1
+expect text No lights on
+wait 4
+# water: the alert stays while a button switches
+zb say sink alarm 1
+wait 1
+expect dialog
+press side
+wait 1
+expect device lamp on 1
+expect text Water leak
+tap 305 357
+wait 1
+expect no-dialog
+zb say sink alarm 0
+# the left one made the clock's: on a light's page it switches it, as the middle one does
+set btn.bot.press clock
+set btn.bot.twice none
+open home
+wait 1
+expect screen home
+# (held for its page: letting go doesn't switch it)
+hold 233 200 0.8
+wait 1
+expect screen device
+expect device lamp on 1
+touch Brightness
+wait 1
+press bottom
+wait 1
+expect device lamp on 0
+shot light-page
+swipe back
+wait 1
+# a long name, in what is said of it
+expect screen device
+touch Name
+wait 1
+expect screen keyboard
+type  above the kitchen table
+wait 0.3
+tap 233 420
+wait 1
+expect screen device
+press bottom
+wait 1
+expect screen face
+press side
+wait 1
+expect device lamp on 1
+shot long-name
+wait 4
+# no power: told so once the hub knows
+zb mute lamp
+press side
+wait 6
+press side
+wait 6
+press side
+wait 1
+expect text Not answering
+shot no-answer
+wait 4
+zb unmute lamp
+wait 10
+# the lamp leaves the home: its button says so
+open home
+wait 1
+hold 233 200 0.8
+wait 1
+touch Remove
+wait 1
+tap 305 357
+wait 5
+home
+wait 1
+press side
+wait 1
+expect text Device removed
+shot removed
+wait 4
+push settings
+wait 1
+touch Buttons
+wait 1
+find Held for 10 s
+drag 233 160 233 290 0.6
+wait 1
+expect text Device removed
+shot buttons-removed

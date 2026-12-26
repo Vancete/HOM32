@@ -21,14 +21,20 @@ frames 2
 shot press-pending
 wait 0.8
 shot press-devices
-# a press on them: they stay
-button bottom press
-wait 0.8
-shot press-devices-again
+wait 0.4
 # back from the devices reached that way is the face (not the stopwatch it left)
 swipe back
-wait 0.8
+wait 1.2
+expect screen face
 shot devices-back-face
+# there again, and a press on them: the face too
+button bottom press
+wait 1.2
+expect screen home
+button bottom press
+wait 1.2
+expect screen face
+shot press-devices-again
 # two presses: the screen off, no devices on the way
 open stopwatch
 wait 0.8
@@ -110,7 +116,8 @@ wait 0.5
 shot bottom-550ms-power
 tap 233 420
 wait 0.8
-# two presses 200 ms apart (the second inside the 250 ms window): locked; 300 ms apart: the devices, still on
+# two presses 200 ms apart (the second inside the 250 ms window): locked; 300 ms apart: two
+# single presses, the devices and then the face, still on
 button bottom down
 wait 0.05
 button bottom up
@@ -133,5 +140,5 @@ wait 0.3
 button bottom down
 wait 0.05
 button bottom up
-wait 0.8
-shot bottom-presses-300ms-devices
+wait 1.2
+shot bottom-presses-300ms-face

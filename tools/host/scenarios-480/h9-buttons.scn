@@ -1,0 +1,95 @@
+# What the three buttons do (Settings › Buttons, sys/buttons.c): as they come, and chosen (a device
+# switched by one: h9-switch).
+#   make test BOARD=waveshare-c6-amoled-2.16, or build-c6/os-test/figos-host run scenarios-480/h9-buttons.scn --out OUT
+wait 1
+# as they come: the left one's press is the devices (250 ms later: two are the screen off), again the clock
+press bottom
+wait 1
+expect screen home
+press bottom
+wait 1
+expect screen face
+# the right one's, the same, at once
+press side
+wait 1
+expect screen home
+press side
+wait 1
+expect screen face
+# the middle one's: the clock, and from it the devices
+press top
+wait 1
+expect screen home
+press top
+wait 1
+expect screen face
+# ===== Settings: its rows, in their order =====
+push settings
+wait 1
+shot settings
+find Buttons
+expect no-text Gestures
+shot settings-middle
+find About
+expect no-text Gestures
+shot settings-end
+touch Buttons
+wait 1
+expect screen buttons
+expect text Left button
+shot buttons
+find Held for 10 s
+wait 0.5
+shot buttons-end
+drag 233 160 233 290 0.6
+wait 1
+expect text Right button
+shot buttons-right
+# its press: there is nothing to switch yet
+tap 233 110
+wait 1
+expect screen button does
+expect text Right button
+expect text Press
+shot does
+find A light or a plug
+shot does-no-devices
+# quick settings, from the clock and back
+touch Quick settings
+wait 0.5
+expect setting btn.side.press qs
+shot does-quick
+home
+wait 1
+press side
+wait 1
+expect screen quick settings
+press side
+wait 1
+expect screen face
+# the power menu and the screen off by a press
+set btn.bot.press power
+press bottom
+wait 1
+expect dialog
+press bottom
+wait 1
+expect no-dialog
+set btn.bot.press off
+press bottom
+wait 1
+shot off
+press bottom
+wait 1
+expect screen face
+shot on-again
+# nothing at all: it wakes the screen, and that's all
+set btn.bot.press none
+press bottom
+wait 1
+expect screen face
+console lock
+wait 1
+press bottom
+wait 1
+expect screen face

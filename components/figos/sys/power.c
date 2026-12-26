@@ -1,6 +1,6 @@
-// The power menu (nav-model §1: the bottom button's hold): an AlertDialog with three buttons in its content block,
+// The power menu (nav-model §2: the bottom button's hold, as it comes): an AlertDialog with three buttons in its content block,
 // Change face, Restart and Turn off (the Material icons), and Cancel as the EdgeButton at the bottom. Change face is the
-// way out that always works: the bottom button is the OS's, so the picker is reached even when an app is the face and
+// way out that always works: the buttons are the OS's, so the picker is reached even when an app is the face and
 // takes every touch (fig__face_change). A choice shows a ConfirmationDialog ("Restarting",
 // "Turning off") for a moment, then esp_restart() or the AXP2101's power-off (board_power_off). Turned off, the board
 // comes back with a press of the top (PWR) key.

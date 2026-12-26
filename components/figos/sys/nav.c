@@ -90,6 +90,7 @@ static void enter(const fig_screen_t *s, fig_enter_t how)
 static const fig_screen_t *snapS;
 static void finish(void) { T.k = T_NONE; T.interactive = false; snapS = NULL; }
 static void touch_drop(void);         // (gestures, below) a finger's gesture ends where it is: the stack is changing
+static void touch_held(void);         // (below) the same for one held still till it opened a screen: letting go is no tap
 
 // ----- screens change only on the frame loop -----
 //
@@ -157,6 +158,7 @@ void fig_nav_push(const fig_screen_t *s, fig_enter_t how)
 {
     if (wrong_task("fig_nav_push", (defer_t){ .op = D_PUSH, .s = s, .how = how })) return;
     if (T.k != T_NONE || depth == MAXDEPTH || fig_nav_top() == s) return;
+    touch_held();
     if (how == FIG_ENTER_PUSH && openR > 0) how = FIG_ENTER_OPEN;
     if (how == FIG_ENTER_OPEN && openR <= 0) how = FIG_ENTER_PUSH;
     const fig_screen_t *prev = fig_nav_top();
@@ -664,6 +666,7 @@ void fig_nav_touch_cancel(void)
 }
 
 static void touch_drop_root(void) { touch_drop(); }
+static void touch_held(void) { if (G.down && !G.moved && !G.raw) touch_drop(); }
 
 // the stack changes under a finger (home, the device list, a jump): its gesture ends there, as a cancel; the rest of the
 // touch is ignored (no later screen gets samples it never saw begin)

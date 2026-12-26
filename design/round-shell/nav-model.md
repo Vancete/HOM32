@@ -30,11 +30,16 @@ roles in your own code.
 The Waveshare board has a top button and a bottom button. Times are measured from the press, except the double press,
 which is measured from the first release.
 
+**On the hub what a press, two presses and a hold do is the user's** (Settings › Buttons, `sys/buttons.c`). The table is how they
+come. An action means the same on every button, so "Devices" pressed on the devices is now the watch face, where the bottom
+button used to leave them. A gesture with nothing to do costs nothing: a button with no second press acts without the
+250 ms, and one with no hold either acts as it goes down (not the top one, whose hold an app may take).
+
 | Input | What it does | Owner |
 | --- | --- | --- |
 | Top button, press | A running transition ends first, where it was going. Over the power menu, quick settings, a dialog or an open blind it puts that away and goes no further. Otherwise the screen's `.top_press`, else the app's `.on_top_press`. Not taken: on the face (and its notifications and tiles pages) it opens the launcher; on the launcher it shows the face; on an app's screen or a system setting it shows the face. | the app, then the OS |
-| Top button, hold (360 ms) | The screen's `.top_hold`, else the app's `.on_hold`, with `FIG_HOLD_DOWN` and later `FIG_HOLD_UP`. Not taken, it does nothing. It never reaches an app on the face, the launcher, quick settings, the power menu or under an open blind. | the app |
-| Bottom button, one press | The launcher, 250 ms after the release (the wait for a second press), from every screen. It is a shell switch. The stack becomes the face plus the launcher, so back from the launcher is the face and never the app that was left. Dialogs close on the way. If the launcher already shows, it stays. | the OS |
+| Top button, hold (360 ms) | The screen's `.top_hold`, else the app's `.on_hold`, with `FIG_HOLD_DOWN` and later `FIG_HOLD_UP`. Not taken, the user's own for a hold (nothing, as it comes) at 500 ms. It never reaches an app on the face, the launcher, quick settings, the power menu or under an open blind. | the app |
+| Bottom button, one press | The launcher, 250 ms after the release (the wait for a second press), from every screen. It is a shell switch. The stack becomes the face plus the launcher, so back from the launcher is the face and never the app that was left. Dialogs close on the way. If the launcher already shows, the watch face. | the OS |
 | Bottom button, two presses | Lock. A second press that goes down within 250 ms of the first's release turns the screen off at once. The launcher never shows. | the OS |
 | Bottom button, hold (500 ms) | The power menu: Change face, Restart, Turn off, and Cancel as the EdgeButton. No launcher or lock follows it. On a board without power off (the CrowPanel) Turn off is Lock. | the OS |
 | Any single press of either button, or a tap, while locked | Wakes the screen on the watch face. Dialogs and menus are put away and the stack goes down to its root, then the face's wake motion plays. If an app is the face, its screen shows. The press or tap does nothing else. | the OS |
@@ -57,12 +62,9 @@ the power menu. The BOOT button on the board's back acts as the bottom button.
 ### 2.2 The way out when an app is the face
 
 An app made the watch face (`fig_app_t.face_screen`) is the root of the stack and takes every touch on it, its long
-press included, so the face's long press can't open the picker there. Two ways back exist that no app can take:
-
-- The power menu's **Change face** (hold the bottom button). It works on every screen, whatever the app does with touch.
-- **Settings › Face**. Its row shows the current face, a face's name or the app's.
-
-Both close any dialog, go home and open the face picker on the current entry. While the picker shows, the system face
+press included, so the face's long press can't open the picker there. The way back that no app can take
+is the power menu's **Change face** (hold the bottom button). It works on every screen, whatever the app does with touch.
+It closes any dialog, goes home and opens the face picker on the current entry. While the picker shows, the system face
 stands in as the root. Put away without a choice (the top button, a swipe right, a tap off the face), the app is the
 face again. A watch face picked there, or opened in Edit, replaces the app (the setting `face.app` is cleared). Another
 app picked becomes the face. Settings › Apps › the app › Use as face also turns it off. A long press on the app face's
@@ -262,7 +264,7 @@ to the notifications.
 5. The face shows a tertiary dot at 9 o'clock while notifications are unread (they are to its left).
 6. A press always does something visible. Going home while already on the face nudges the face from 0.94 to 1.
 7. TimeText shows on the system's screens. In apps it shows only in time-related apps (`top-bar-pattern.md`).
-8. The gesture tour runs on first start and from Settings › Gestures. It draws only on the rim: each step is one line
+8. The gesture tour runs once, on the first start. It draws only on the rim: each step is one line
    of curved text in a `primary` capsule at 12 o'clock, in the top bar's band, with a ghost finger for a gesture or a
    pulsing arc on the rim beside the button. The tour moves on only after the user does it, and ends on the face. Skip
    is a tonal EdgeButton, shown only on the face and the launcher. The knob board has its own shorter tour

@@ -27,6 +27,7 @@
 #include "net.h"
 #include "pm.h"
 #include "fig_device.h"
+#include "buttons.h"
 #include "fig_store.h"
 #include "store.h"
 #include "logring.h"
@@ -220,22 +221,37 @@ static void wake(double tn)
 /// The screen on now, on the watch face (the frame loop: an alarm of the home's).
 void fig__wake(void) { wake(now()); }
 
-// ----- buttons (nav-model §1.1). Top: the foreground app's while one of its screens is on top; on the system's own
-// surfaces it switches between the watch face and the device list; over quick settings or a dialog it puts them away and
-// goes no further. Bottom: the system's (2026-10-24): one press shows the device list 250 ms after its release
-// (unless a second press comes: then the device list never shows); a second press within those 250 ms locks, as it goes
-// down; a 500 ms hold opens the power menu. While locked, any press of either button (or a tap) wakes the screen on the watch face and is
-// used up. -----
+// ----- buttons (nav-model §2). What a press, two presses and a hold of each do is the user's (Settings › Buttons,
+// buttons.c); as they come: the top one's press switches between the watch face and the devices, after the app in front has
+// had it; the bottom one's shows the devices, two turn the screen off, and held it is the power menu; the side one's shows
+// the devices. Two presses: the second goes down within 250 ms of the first's release, and does it as it goes down; where
+// two do something, one waits for those 250 ms. While locked a press wakes the screen on the watch face and is used up,
+// unless the button switches a device, or opens the devices with the side one: that it does at once. -----
 
-#define TOP_HOLD 0.36
-#define BOTTOM_HOLD 0.5
+#define TOP_HOLD 0.36           // the app's turn (its .top_hold, .on_hold); then the user's
+#define HOLD 0.5
 #define KNOB_POWER_HOLD 0.8
 #define DOUBLE_WINDOW 0.25      // from the first release to the second press. Android's multi-press timeout is 300 ms
                                 // (ViewConfiguration); a deliberate double press of a device button comes back down
                                 // in ~100-200 ms, and the device list should feel at once: 250 ms
 
-static struct { bool was, held, taken, used, power; double t0; const fig_screen_t *s; const fig_app_t *app; int by; } top;
-static struct { bool was, held, used; int presses; double t0, up; } bot;   // presses: 1 after a first press's release
+// was: down in the last frame; held: its hold is over; used: this press is; once: one press, a second may still come;
+// dark: it began with the screen off; asked: the app has been offered the hold; twice, holds: those do something
+typedef struct { bool was, held, used, once, dark, asked, twice, holds; double t0, up; } button_t;
+static button_t bt[SB_COUNT];
+static struct { bool taken; const fig_screen_t *s; const fig_app_t *app; int by; } hold;   // the top button's, an app's
+static bool button_down(int b)
+{
+#ifdef BOARD_BTN_SIDE_DEG
+    if (b == SB_SIDE) return board_side();
+#endif
+    return b == SB_TOP ? board_top() : b == SB_BOTTOM && board_bottom();
+}
+static bool button_any(bool was)
+{
+    for (int b = 0; b < SB_COUNT; b++) if (was ? bt[b].was : button_down(b)) return true;
+    return false;
+}
 
 /// show_face (nav-model §1, §4.7): screens above the face go with the home motion; with none, from another page of the
 /// home the face zooms in; on the face, a nudge (a press always does something visible).
@@ -296,18 +312,18 @@ static void top_press(void)
 static bool top_hold_to_app(int ev)
 {
     if (ev == FIG_HOLD_DOWN) {
-        top.s = fig_nav_top(); top.app = top.s->app; top.by = 0;
-        if (fig_power_menu_up() || top.s == &FIG_SCREEN_QS || system_surface(top.s) || fig_menu_up()) return false;   // (nor under a blind)
-        if (top.s->top_hold && top.s->top_hold(ev)) { top.by = 1; return true; }
-        if (top.app && top.app->on_hold) {
-            const void *b = fig__blame_push(top.app); bool t = top.app->on_hold(ev); fig__blame_pop(b);
-            if (t) { top.by = 2; return true; }
+        hold.s = fig_nav_top(); hold.app = hold.s->app; hold.by = 0;
+        if (fig_power_menu_up() || hold.s == &FIG_SCREEN_QS || system_surface(hold.s) || fig_menu_up()) return false;   // (nor under a blind)
+        if (hold.s->top_hold && hold.s->top_hold(ev)) { hold.by = 1; return true; }
+        if (hold.app && hold.app->on_hold) {
+            const void *b = fig__blame_push(hold.app); bool t = hold.app->on_hold(ev); fig__blame_pop(b);
+            if (t) { hold.by = 2; return true; }
         }
         return false;
     }
-    if (top.by == 1) top.s->top_hold(ev);
-    else if (top.by == 2) { const void *b = fig__blame_push(top.app); top.app->on_hold(ev); fig__blame_pop(b); }
-    return top.by != 0;
+    if (hold.by == 1) hold.s->top_hold(ev);
+    else if (hold.by == 2) { const void *b = fig__blame_push(hold.app); hold.app->on_hold(ev); fig__blame_pop(b); }
+    return hold.by != 0;
 }
 
 // ----- the screen-off timer (Settings › Display › Screen off after; API 1.18): after N seconds with no touch or press
@@ -399,110 +415,98 @@ static void screen_timer(double tn, bool input)
     if (idle >= after) { ESP_LOGI(TAG, "screen off after %d s", after); lock(tn); }
 }
 
-// ----- the side button (FIG_HW_SIDE_BUTTON), the user's: it opens the app picked for it (Settings › Side button), from
-// anywhere and with the screen off too; pressed in that app, home. With none picked it is Home's, and where that isn't
-// installed, quick settings' (which it opens and closes). -----
+// ----- what a button does, done (Settings › Buttons) -----
 
-static bool sideWas;
-void fig__side_app_set(const char *id) { settings_set("side.app", id); }
-/// The app it opens (NULL: quick settings).
-const fig_app_t *fig__side_app(void)
+static bool in_the_dark(int b, int what) { return what == DO_THING || what == DO_LIGHTS || (what == DO_HUB && b == SB_SIDE); }
+static void button_do(int b, int gesture, double tn)
 {
-    char id[24];
-    if (!settings_get("side.app", id, sizeof id) || !id[0]) strcpy(id, "home");
-    for (int i = 0; i < napps; i++) if (!strcmp(apps[i]->id, id) && apps[i]->on_open) return apps[i];
-    return NULL;
-}
-static void side_press(double tn)
-{
-    const bool dark = locked;
-    if (dark) wake(tn);
-    if (fig_nav_moving()) fig_nav_settle();
-    if (fig_power_menu_up()) { fig_power_menu_close(); return; }
-    const fig_app_t *app = fig__side_app();
+    const button_does_t d = fig__button_does(b, gesture);
+    const bool dark = bt[b].dark;
+    if (dark && !in_the_dark(b, d.what)) return;                            // (it only woke it)
+    if (fig_nav_moving() && d.what != DO_NOTHING) fig_nav_settle();         // mid-motion: where it was going decides
     const fig_screen_t *s = fig_nav_top();
-    if (!app) {
-        if (dark) return;                                                   // (it only woke it: quick settings over the face says nothing)
+    switch (d.what) {
+    case DO_HUB:
+        if (dark) { fig_nav_hub(); return; }                                // (over the face, where it woke)
+        if (s == &FIG_SCREEN_HUB && !fig_dialog_any() && !fig_menu_up()) show_face(); else show_hub();
+        return;
+    case DO_CLOCK: top_press(); return;
+    case DO_QS:
         fig_sfx(FIG_SFX_CLICK);
         fig_dialogs_close_now();
         if (s == &FIG_SCREEN_QS) fig_nav_back(); else fig_nav_push(&FIG_SCREEN_QS, FIG_ENTER_SHEET);
         return;
+    case DO_OFF: lock(tn); return;
+    case DO_POWER:
+        if (fig_power_menu_up()) { fig_power_menu_close(); return; }
+        fig_sfx(FIG_SFX_CLICK);
+        fig_power_menu();
+        return;
+    case DO_LIGHTS: case DO_THING: fig__button_switch(&d, dark); return;
+    default: return;
     }
-    if (s->app == app && !dark) { show_face(); return; }
-    if (!dark) fig_sfx(FIG_SFX_CLICK);
-    fig_dialogs_close_now();
-    fig_nav_jump(NULL);
-    fig__home_reset();
-    if (fig_nav_root() == app->face_screen && app->face_screen) return;     // (it is the face)
-    const void *b = fig__blame_push(app); app->on_open(); fig__blame_pop(b);
+}
+
+/// One button's frame: which of the three it is.
+static void button_step(int b, double tn)
+{
+    const bool on = button_down(b);
+    button_t *k = &bt[b];
+    if (on && !k->was) {
+        const bool second = k->once && !locked && tn - k->up <= DOUBLE_WINDOW;
+        k->t0 = tn; k->held = k->asked = k->once = k->used = false;
+        k->twice = fig__button_does(b, SB_TWICE).what != DO_NOTHING;
+        k->holds = fig__button_does(b, SB_HOLD).what != DO_NOTHING;
+        if (!second) k->dark = locked;
+        if (b == SB_BOTTOM) recovery_press(esp_timer_get_time() / 1e6);      // five presses in the first 10 s after boot: safe mode (recovery.h)
+        if (locked) {
+            wake(tn);
+            k->used = true;                                                 // (used up, unless something of it is for the dark)
+            for (int g = 0; g < SB_GESTURES; g++) if (in_the_dark(b, fig__button_does(b, g).what)) k->used = false;
+        }
+        if (second) { k->used = true; button_do(b, SB_TWICE, tn); }
+        // nothing else can come of it: at once (but the top button's hold may be the app's)
+        else if (!k->used && b != SB_TOP && !k->twice && !k->holds) { k->used = true; button_do(b, SB_PRESS, tn); }
+    }
+    if (on && !k->used && !k->held) {
+        if (b == SB_TOP && !k->asked && tn - k->t0 >= TOP_HOLD) { k->asked = true; k->held = hold.taken = top_hold_to_app(FIG_HOLD_DOWN); }
+        const bool knob = b == SB_TOP && fig_has(FIG_HW_KNOB);
+        if (!k->held && tn - k->t0 >= (knob ? KNOB_POWER_HOLD : HOLD)) { k->held = true; hold.taken = false; button_do(b, SB_HOLD, tn); }
+    }
+    if (!on && k->was && !k->used) {
+        if (k->held) { if (b == SB_TOP && hold.taken) top_hold_to_app(FIG_HOLD_UP); }
+        else if (k->twice) { k->once = true; k->up = tn; }                     // one press: a second may still come
+        else button_do(b, SB_PRESS, tn);
+    }
+    if (!on && k->once && tn - k->up > DOUBLE_WINDOW) { k->once = false; if (!locked) button_do(b, SB_PRESS, tn); }   // it didn't
+    k->was = on;
 }
 
 static void buttons(double tn)
 {
-#ifdef BOARD_BTN_SIDE_DEG
-    const bool sideNow = board_side();
-    if (sideNow && !sideWas) {
-        if (!fig_resetting() && !fig_safe_mode()) side_press(tn);
-        else if (locked) wake(tn);
+    if (!fig_resetting() && !fig_safe_mode()) {
+        for (int b = 0; b < SB_COUNT; b++) button_step(b, tn);
+        return;
     }
-    sideWas = sideNow;
-#endif
+    bool now[SB_COUNT];
+    for (int b = 0; b < SB_COUNT; b++) { now[b] = button_down(b); bt[b].once = false; }
+    button_t *bot = &bt[SB_BOTTOM];
     if (fig_resetting()) {                            // a reset runs: a press only turns the screen on
-        bool t = board_top(), b = board_bottom();
-        if (((t && !top.was) || (b && !bot.was)) && locked) wake(tn);
-        top.was = t; bot.was = b;
-        return;
-    }
-    if (fig_safe_mode()) {
-        // no face, no devices. A press turns the screen on; the top button puts a dialog away; the bottom
+        for (int b = 0; b < SB_COUNT; b++) if (now[b] && !bt[b].was && locked) wake(tn);
+    } else {
+        // safe mode: no face, no devices. A press turns the screen on; the top button puts a dialog away; the bottom
         // button's press too, and its hold is the power menu, as everywhere (Leave safe mode, Restart, Turn off)
-        bool t = board_top(), b = board_bottom();
-        if (t && !top.was) { if (locked) wake(tn); else if (fig_dialog_any()) fig_dialogs_close_now(); }
-        if (b && !bot.was) {
+        if (now[SB_SIDE] && !bt[SB_SIDE].was && locked) wake(tn);
+        if (now[SB_TOP] && !bt[SB_TOP].was) { if (locked) wake(tn); else if (fig_dialog_any()) fig_dialogs_close_now(); }
+        if (now[SB_BOTTOM] && !bot->was) {
             recovery_press(esp_timer_get_time() / 1e6);
-            bot.t0 = tn; bot.held = false; bot.used = locked;
-            if (locked) wake(tn); else if (fig_dialog_any() && !fig_power_menu_up()) { fig_dialogs_close_now(); bot.used = true; }
+            bot->t0 = tn; bot->held = false; bot->used = locked;
+            if (locked) wake(tn); else if (fig_dialog_any() && !fig_power_menu_up()) { fig_dialogs_close_now(); bot->used = true; }
         }
-        if (b && !bot.used && !bot.held && tn - bot.t0 >= BOTTOM_HOLD) { bot.held = true; fig_sfx(FIG_SFX_CLICK); fig_power_menu(); }
-        if (!b && bot.was) bot.used = false;
-        top.was = t; bot.was = b;
-        return;
+        if (now[SB_BOTTOM] && !bot->used && !bot->held && tn - bot->t0 >= HOLD) { bot->held = true; fig_sfx(FIG_SFX_CLICK); fig_power_menu(); }
+        if (!now[SB_BOTTOM] && bot->was) bot->used = false;
     }
-    // top
-    bool on = board_top();
-    if (on && !top.was) { top.t0 = tn; top.held = top.taken = top.power = false; top.used = locked; if (locked) wake(tn); }
-    if (on && !top.used && !top.held && tn - top.t0 >= TOP_HOLD) { top.held = true; top.taken = top_hold_to_app(FIG_HOLD_DOWN); }
-    // a knob's long press (its board has no reachable bottom button: the CrowPanel's BOOT is on its back): the power
-    // menu, when the app in front didn't take the hold
-    if (on && top.held && !top.taken && !top.power && fig_has(FIG_HW_KNOB) && tn - top.t0 >= KNOB_POWER_HOLD) {
-        top.power = true; fig_sfx(FIG_SFX_CLICK); fig_power_menu();
-    }
-    if (!on && top.was && !top.used) {
-        if (top.held) { if (top.taken) top_hold_to_app(FIG_HOLD_UP); }
-        else top_press();
-    }
-    top.was = on;
-
-    // bottom
-    on = board_bottom();
-    if (on && !bot.was) {
-        recovery_press(esp_timer_get_time() / 1e6);    // five presses in the first 10 s after boot: safe mode (recovery.h)
-        bot.t0 = tn; bot.held = false; bot.used = locked;
-        if (locked) { wake(tn); bot.presses = 0; }
-        else if (bot.presses == 1 && tn - bot.up <= DOUBLE_WINDOW) {           // the second press: the screen off now
-            bot.presses = 0; bot.used = true;
-            lock(tn);
-        } else bot.presses = 0;
-    }
-    if (on && !bot.used && !bot.held && tn - bot.t0 >= BOTTOM_HOLD) {
-        bot.held = true; bot.presses = 0;
-        fig_sfx(FIG_SFX_CLICK);
-        fig_power_menu();
-    }
-    if (!on && bot.was && !bot.used && !bot.held) { bot.presses = 1; bot.up = tn; }   // one press: a second may still come
-    if (!on && bot.presses == 1 && tn - bot.up > DOUBLE_WINDOW) { bot.presses = 0; show_hub(); }   // it didn't
-    if (!on && bot.was) bot.used = false;
-    bot.was = on;
+    for (int b = 0; b < SB_COUNT; b++) bt[b].was = now[b];
 }
 
 // ----- the developer kit's board commands (the simulator's words): info, open APP, home -----
@@ -719,7 +723,7 @@ static void frame(float dt, double tn)
     }
     if (swallowTouch) { if (!on) swallowTouch = false; on = false; }
     static bool was_on, was_on_led;
-    bool edge = on != was_on || board_top() != top.was || board_bottom() != bot.was;   // input changed: draw for real
+    bool edge = on != was_on || board_top() != bt[SB_TOP].was || board_bottom() != bt[SB_BOTTOM].was;   // input changed: draw for real
     if (on && !was_on) { extern volatile int64_t gfx_mark_t0; gfx_mark_t0 = esp_timer_get_time(); }   // touch-to-photon: this frame's send is timed
     was_on = on;
     phase = "input";
@@ -736,15 +740,12 @@ static void frame(float dt, double tn)
     int detents = board_knob_take();
     if (detents && locked) { wake(tn); detents = 0; }
     { extern void fig__rotary_input(int d); if (!locked) fig__rotary_input(detents); }
-    if ((on && !was_on_led) || (board_top() && !top.was) || detents) { extern void fig__leds_input(void); fig__leds_input(); }
+    if ((on && !was_on_led) || (board_top() && !bt[SB_TOP].was) || detents) { extern void fig__leds_input(void); fig__leds_input(); }
     { extern void fig__touch_finger(bool on); fig__touch_finger(on && !taken); }   // (a pager's light: rotary.c)
     was_on_led = on;
-#ifdef BOARD_BTN_SIDE_DEG
-    detents |= sideWas;                                          // (held: the user is here)
-#endif
-    screen_timer(tn, on || board_top() || board_bottom() || detents);
+    screen_timer(tn, on || button_any(false) || detents);
     if (!locked) fig__brightness_step(tn);
-    fig__brightness_sweep();
+    fig__brightness_sweep(); fig__buttons_sweep();
     dev_requests(tn);
     if (lockReq) { lockReq = false; lock(tn); }
     fig_power_step();
@@ -961,7 +962,7 @@ static void sleep_locked(void)
 {
     if (!pm_enabled()) { vTaskDelay(pdMS_TO_TICKS(30)); return; }   // "pm" "off": the buttons polled, as before
     double fn = fig_now(), due = next_due(fn);
-    bool held = touchOn || swallowTouch || top.was || bot.was;
+    bool held = touchOn || swallowTouch || button_any(true);
     // at least 20 ms: a due time that stays in the past (a bug somewhere) can't turn the loop into a spin
     int ms = isinf(due) ? -1 : (int)fmax(20, (due - fn) * 1000 + 1);
     if (held && (ms < 0 || ms > 30)) ms = 30;
@@ -1115,7 +1116,7 @@ void fig_run(void)
         }
         esp_task_wdt_reset();
         { extern void fig__face_boot(void); fig__face_boot(); }   // an app the user made the face: the root
-        // the gesture tour, once, on the first start (Settings › Gestures starts it again)
+        // the gesture tour, once, on the first start
         { char tv[4]; if (!settings_get("tour.done", tv, sizeof tv)) fig_tour_start(); }
         if (regError[0]) fig_notify(NULL, "An app wasn't added", regError, NULL, NULL);
     }

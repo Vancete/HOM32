@@ -1,13 +1,7 @@
-# The gesture tour (nav-model §4.8; prototype captures launcher/screens/21–28): started from Settings › Gestures (it
-# also runs once on the first start), each step goes on after you do it; Skip ends it.
+# The gesture tour (nav-model §4.8; prototype captures launcher/screens/21–28): as it runs once on the first start
+# (here with the console's word), each step goes on after you do it; Skip ends it.
 wait 1.0
-drag 233 60 233 360 0.3
-wait 1.0
-tap 233 270
-wait 1.0
-expect screen settings
-shot settings-from-qs
-touch Gestures
+tour
 wait 1.5
 expect text Swipe up for devices
 shot tour-1-swipe-up

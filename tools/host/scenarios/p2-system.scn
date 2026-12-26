@@ -57,18 +57,6 @@ expect screen display
 shot display
 swipe back
 wait 0.8
-touch Gestures
-wait 1.5
-expect text Swipe up for devices
-tap 233 420
-wait 1.0
-tap 304 356
-wait 1.0
-expect screen face
-swipe up
-wait 1.0
-touch Settings
-wait 1.0
 touch About
 wait 1.0
 expect screen about

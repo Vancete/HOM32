@@ -18,6 +18,7 @@
 #include "widgets.h"
 #include "../hub/hub.h"
 #include "../hub/zigbee.h"
+#include "buttons.h"
 #include "tall.h"
 
 #define C 233.0f
@@ -119,26 +120,31 @@ const char *fig__device_name(void)
     return name;
 }
 
-// The rows this board shows (fig_hw.h): Zigbee only with its radio; Volume is Lights on a board with LEDs and no speaker; Battery only with one.
-// sRow[k] is the row shown k-th (1…), sN how many with the header.
-static int sRow[15], sN;
+// The rows, in their order, and those this board shows (fig_hw.h): Zigbee only with its radio; Volume is Lights on a board
+// with LEDs and no speaker; Battery only with one. sRow[k] is the row shown k-th (1…), sN how many with the header.
+enum { ROW_WIFI, ROW_ZIGBEE, ROW_VOLUME, ROW_DISPLAY, ROW_SHOWS, ROW_BATTERY, ROW_BUTTONS, ROW_CARD, ROW_SYSTEM, ROW_TIME, ROW_ABOUT, NROWS };
+extern const fig_screen_t FIG_SCREEN_BUTTONS, FIG_SCREEN_CARD, FIG_SCREEN_DATETIME, FIG_SCREEN_LIGHTS, FIG_SCREEN_SYSTEM;
+static const struct { int icon; const char *label; const fig_screen_t *to; } ROWS[NROWS] = {
+    [ROW_WIFI] = { FIG_ICON_WIFI, "Wi-Fi", &FIG_SCREEN_WIFI }, [ROW_ZIGBEE] = { FIG_ICON_HUB, "Zigbee", &FIG_SCREEN_ZIGBEE },
+    [ROW_VOLUME] = { FIG_ICON_VOLUME, "Volume", &FIG_SCREEN_VOLUME }, [ROW_DISPLAY] = { FIG_ICON_LIGHT_MODE, "Display", &FIG_SCREEN_DISPLAY },
+    [ROW_SHOWS] = { FIG_ICON_TIMELAPSE, "Clock shows", &FIG_SCREEN_CLOCK_SHOWS }, [ROW_BATTERY] = { FIG_ICON_BATTERY, "Battery", &FIG_SCREEN_BATTERY },
+    [ROW_BUTTONS] = { FIG_ICON_TARGET, "Buttons", &FIG_SCREEN_BUTTONS }, [ROW_CARD] = { FIG_ICON_SD_CARD, "Memory card", &FIG_SCREEN_CARD },
+    [ROW_SYSTEM] = { FIG_ICON_SETTINGS, "System", &FIG_SCREEN_SYSTEM }, [ROW_TIME] = { FIG_ICON_SCHEDULE, "Date & time", &FIG_SCREEN_DATETIME },
+    [ROW_ABOUT] = { FIG_ICON_INFO, "About", &FIG_SCREEN_ABOUT } };
+static int sRow[NROWS + 1], sN;
 static bool lightsRow(void) { return !fig_has(FIG_HW_SPEAKER) && fig_has(FIG_HW_LEDS); }
-static void settings_rows(void)
+static bool row_here(int i)
 {
-    sN = 1;
-    for (int i = 1; i < 11; i++) {
-        if (i == 9 || (i == 2 && !fig_has(FIG_HW_RADIO))) continue;
-        if (i == 3 && !fig_has(FIG_HW_SPEAKER) && !fig_has(FIG_HW_LEDS)) continue;
-        if (i == 5 && !fig_has(FIG_HW_BATTERY)) continue;
-        sRow[sN++] = i;
-        if (i == 8 && fig__face_is_tall()) sRow[sN++] = 14;
-        if (i == 6 && fig_has(FIG_HW_SIDE_BUTTON)) sRow[sN++] = 12;
-        if (i == 6 && fig_has(FIG_HW_CARD)) sRow[sN++] = 13;
+    switch (i) {
+    case ROW_ZIGBEE: return fig_has(FIG_HW_RADIO);
+    case ROW_VOLUME: return fig_has(FIG_HW_SPEAKER) || fig_has(FIG_HW_LEDS);
+    case ROW_SHOWS: return fig__face_is_tall();
+    case ROW_BATTERY: return fig_has(FIG_HW_BATTERY);
+    case ROW_BUTTONS: return fig__buttons_page();
+    case ROW_CARD: return fig_has(FIG_HW_CARD);
+    default: return true;
     }
-    sRow[sN++] = 11;                                     // Date & time, last (sys/datetime_ui.c)
 }
-extern const fig_app_t *fig__side_app(void);
-static const char *side_name(void) { const fig_app_t *a = fig__side_app(); return a ? a->name : "quick settings"; }
 static void card_line(char *out, size_t n);
 static const char *const LIGHTS_NAME[4] = { "Off", "Low", "Medium", "High" };
 extern int fig__leds_strength(void);
@@ -153,38 +159,40 @@ static void zigbee_line(char *out, size_t n)
 
 static void settings_fill(void)
 {
-    char ssid[40] = "";
-    settings_get("ssid", ssid, sizeof ssid);
-    int bat = board_battery(NULL, NULL);
+    extern void fig__datetime_row_line(char *out, size_t n);
     memset(S.kind, 0, sizeof S.kind);
     S.head = "Settings";
-    snprintf(S.sub[1], sizeof S.sub[1], "%s", net_up() ? (ssid[0] ? ssid : "Connected") : "Not connected");
-    zigbee_line(S.sub[2], sizeof S.sub[2]);
-    snprintf(S.sub[3], sizeof S.sub[3], volume ? "%d of 10" : "Muted", volume);
-    char off[12];
-    off_after_name(off, sizeof off, fig_screen_off_after());
-    if (fig_screen_off_after() > 0) snprintf(S.sub[4], sizeof S.sub[4], "%d of 8 · off after %s", fig_brightness(), off);
-    else snprintf(S.sub[4], sizeof S.sub[4], "%d of 8 · always on", fig_brightness());
-    snprintf(S.sub[5], sizeof S.sub[5], "%d%%", bat < 0 ? 0 : bat);
-    const struct { int icon; const char *label; } rows[] = { { 0 }, { FIG_ICON_WIFI, "Wi-Fi" }, { FIG_ICON_HUB, "Zigbee" },
-        { FIG_ICON_VOLUME, "Volume" }, { FIG_ICON_LIGHT_MODE, "Display" }, { FIG_ICON_BATTERY, "Battery" }, { FIG_ICON_PLAY, "Gestures" },
-        { FIG_ICON_INFO, "About" }, { FIG_ICON_WATCH, "Face" }, { 0 }, { FIG_ICON_SETTINGS, "System" },
-        { FIG_ICON_SCHEDULE, "Date & time" }, { FIG_ICON_BOLT, "Side button" }, { FIG_ICON_SD_CARD, "Memory card" },
-        { FIG_ICON_TIMELAPSE, "Clock shows" } };
-    if (fig_has(FIG_HW_SIDE_BUTTON)) snprintf(S.sub[12], sizeof S.sub[12], "Opens %s", side_name());
-    if (fig_has(FIG_HW_CARD)) card_line(S.sub[13], sizeof S.sub[13]);
-    { extern void fig__datetime_row_line(char *out, size_t n); fig__datetime_row_line(S.sub[11], sizeof S.sub[11]); }
-    snprintf(S.sub[6], sizeof S.sub[6], "Take the tour");
-    snprintf(S.sub[8], sizeof S.sub[8], "%s", fig__face_name());            // Face: the current one (an app's name too)
-    fig__tall_line(S.sub[14], sizeof S.sub[14]);
-    snprintf(S.sub[10], sizeof S.sub[10], "Safe mode, reset");
-    if (lightsRow()) snprintf(S.sub[3], sizeof S.sub[3], "%s", LIGHTS_NAME[fig__leds_strength()]);
-    settings_rows();
-    for (int k = 1; k < sN; k++) {
-        int i = sRow[k];
-        bool lights = i == 3 && lightsRow();
-        S.b[k] = (fig_button_t){ .icon = lights ? FIG_ICON_LIGHTBULB : rows[i].icon, .label = lights ? "Lights" : rows[i].label,
-                                 .sub = i != 7 ? S.sub[i] : NULL, .trailing = FIG_TRAIL_NONE };
+    sN = 1;
+    for (int i = 0; i < NROWS; i++) {
+        if (!row_here(i)) continue;
+        char *const sub = S.sub[sN], off[12];
+        const size_t n = sizeof S.sub[0];
+        const bool lights = i == ROW_VOLUME && lightsRow();
+        switch (i) {
+        case ROW_WIFI: {
+            char ssid[40] = "";
+            settings_get("ssid", ssid, sizeof ssid);
+            snprintf(sub, n, "%s", net_up() ? (ssid[0] ? ssid : "Connected") : "Not connected");
+            break;
+        }
+        case ROW_ZIGBEE: zigbee_line(sub, n); break;
+        case ROW_VOLUME: if (lights) snprintf(sub, n, "%s", LIGHTS_NAME[fig__leds_strength()]); else snprintf(sub, n, volume ? "%d of 10" : "Muted", volume); break;
+        case ROW_DISPLAY:
+            off_after_name(off, sizeof off, fig_screen_off_after());
+            if (fig_screen_off_after() > 0) snprintf(sub, n, "%d of 8 · off after %s", fig_brightness(), off);
+            else snprintf(sub, n, "%d of 8 · always on", fig_brightness());
+            break;
+        case ROW_SHOWS: fig__tall_line(sub, n); break;
+        case ROW_BATTERY: { const int bat = board_battery(NULL, NULL); snprintf(sub, n, "%d%%", bat < 0 ? 0 : bat); break; }
+        case ROW_BUTTONS: snprintf(sub, n, "What each one does"); break;
+        case ROW_CARD: card_line(sub, n); break;
+        case ROW_SYSTEM: snprintf(sub, n, "Safe mode, reset"); break;
+        case ROW_TIME: fig__datetime_row_line(sub, n); break;
+        default: sub[0] = 0;
+        }
+        S.b[sN] = (fig_button_t){ .icon = lights ? FIG_ICON_LIGHTBULB : ROWS[i].icon, .label = lights ? "Lights" : ROWS[i].label,
+                                  .sub = sub[0] ? sub : NULL, .trailing = FIG_TRAIL_NONE };
+        sRow[sN++] = i;
     }
 }
 static void settings_enter(void)
@@ -205,18 +213,11 @@ static void settings_draw(const fig_xf_t *f, float a) { fig_list_draw(&S.L, f, a
 static void settings_press(float x, float y, bool d) { fig_list_press(&S.L, x, y, d); }
 static void settings_tap(float x, float y)
 {
-    extern const fig_screen_t FIG_SCREEN_SYSTEM;
-    extern const fig_screen_t FIG_SCREEN_LIGHTS;
-    extern const fig_screen_t FIG_SCREEN_DATETIME, FIG_SCREEN_SIDE, FIG_SCREEN_CARD;
-    static const fig_screen_t *to[] = { NULL, &FIG_SCREEN_WIFI, &FIG_SCREEN_ZIGBEE, &FIG_SCREEN_VOLUME, &FIG_SCREEN_DISPLAY, &FIG_SCREEN_BATTERY, NULL, &FIG_SCREEN_ABOUT, NULL, NULL, &FIG_SCREEN_SYSTEM, &FIG_SCREEN_DATETIME, &FIG_SCREEN_SIDE, &FIG_SCREEN_CARD, &FIG_SCREEN_CLOCK_SHOWS };
-    int k = fig_list_hit(&S.L, x, y);
+    const int k = fig_list_hit(&S.L, x, y);
     if (k < 1 || k >= sN) return;
-    int i = sRow[k];
-    if (i == 3 && lightsRow()) { fig_sfx(FIG_SFX_CLICK); fig_nav_push(&FIG_SCREEN_LIGHTS, FIG_ENTER_PUSH); return; }
+    const int i = sRow[k];
     fig_sfx(FIG_SFX_CLICK);
-    if (i == 6) { fig_tour_start(); return; }            // Gestures: the tour, from the face
-    if (i == 8) { fig__face_change(); return; }          // Face: home and the picker (also when an app is the face)
-    fig_nav_push(to[i], FIG_ENTER_PUSH);
+    fig_nav_push(i == ROW_VOLUME && lightsRow() ? &FIG_SCREEN_LIGHTS : ROWS[i].to, FIG_ENTER_PUSH);
 }
 static bool settings_drag(int p, int axis, float dx, float dy, float v) { return fig_list_drag(&S.L, p, axis, dy); }
 const fig_screen_t FIG_SCREEN_SETTINGS = { .name = "settings", .time = true, .enter = settings_enter, .step = settings_step,
@@ -449,57 +450,6 @@ static void about_step(float dt) { fig_list_step(&ab, dt); }
 static void about_draw(const fig_xf_t *f, float a) { fig_list_draw(&ab, f, a); }
 static bool about_drag(int p, int axis, float dx, float dy, float v) { return fig_list_drag(&ab, p, axis, dy); }
 const fig_screen_t FIG_SCREEN_ABOUT = { .name = "about", .time = true, .enter = about_enter, .step = about_step, .draw = about_draw, .drag = about_drag };
-
-static void app_avatar(const fig_xf_t *f, float a, float cx, float cy, float size, void *ctx)
-{
-    const fig_app_t *app = ctx;
-    fig__set_theme(fig_theme_for_seed(fig_app_seed(app)));
-    const fig_theme_t *th = fig_theme();
-    if (app->icon_image || app->draw_icon) fig_app_icon(f, a, app, cx, cy, size);
-    else { fig_circle(f, cx, cy, size / 2, th->onPrimaryContainer, a); fig_icon(f, app->icon, cx, cy, size * 0.55f, th->primaryContainer, a); }
-    fig__set_theme(NULL);
-}
-
-// ----- Side button (a board with a third one): the devices, or quick settings; radio rows -----
-
-extern void fig__side_app_set(const char *id);
-static rows_t *Kp;
-static void side_fill(void)
-{
-    memset(Kp->kind, 0, sizeof Kp->kind);
-    Kp->head = "Side button";
-    Kp->kind[1] = 1; Kp->b[1].label = "A press opens";
-    const fig_app_t *now = fig__side_app();
-    int n = 2;
-    for (int i = -1; i < fig_app_count() && n < MAXROWS; i++) {
-        const fig_app_t *a = i < 0 ? NULL : fig_app_at(i);
-        if (a && !a->on_open) continue;
-        Kp->b[n++] = (fig_button_t){ .icon = a ? -1 : FIG_ICON_SETTINGS, .draw_avatar = a ? app_avatar : NULL, .ctx = (void *)a, .label = a ? a->name : "Quick settings",
-                                     .kind = a == now ? FIG_BTN_TONAL : FIG_BTN_CONTAINER, .trailing = a == now ? FIG_TRAIL_RADIO_ON : FIG_TRAIL_RADIO_OFF };
-    }
-    Kp->L.n = n;
-}
-static void side_enter(void)
-{
-    if (!Kp) Kp = heap_caps_calloc(1, sizeof(rows_t), MALLOC_CAP_SPIRAM);
-    if (!Kp) return;
-    side_fill(); rows_layout(Kp, Kp->L.n);
-}
-static void side_step(float dt) { if (Kp) fig_list_step(&Kp->L, dt); }
-static void side_draw(const fig_xf_t *f, float a) { if (Kp) fig_list_draw(&Kp->L, f, a); }
-static void side_press(float x, float y, bool d) { if (Kp) fig_list_press(&Kp->L, x, y, d); }
-static void side_tap(float x, float y)
-{
-    int i = Kp ? fig_list_hit(&Kp->L, x, y) : -1;
-    if (i < 2 || i >= Kp->L.n) return;
-    fig_sfx(FIG_SFX_CLICK);
-    const fig_app_t *a = Kp->b[i].ctx;                   // (none: quick settings)
-    fig__side_app_set(a ? a->id : "-");
-    side_fill();
-}
-static bool side_drag(int p, int axis, float dx, float dy, float v) { return Kp ? fig_list_drag(&Kp->L, p, axis, dy) : false; }
-const fig_screen_t FIG_SCREEN_SIDE = { .name = "side button", .time = true, .enter = side_enter, .step = side_step, .draw = side_draw,
-                                       .press = side_press, .tap = side_tap, .drag = side_drag };
 
 // ----- Memory card (a board with a microSD slot; fig_files.h): looked at when the page opens, and by a tap -----
 

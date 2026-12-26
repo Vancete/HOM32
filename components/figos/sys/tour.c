@@ -1,5 +1,5 @@
-// The gesture tour (nav-model §4.8; the prototype's `tour`): on the first start (setting "tour.done" unset) and from
-// Settings › Gestures. It goes on 0.5 s after you've done a step, and ends on the face. Skip (a tonal EdgeButton) asks
+// The gesture tour (nav-model §4.8; the prototype's `tour`): on the first start (setting "tour.done" unset), and with the
+// console's `tour`. The buttons do what they came with while it runs (buttons.c). It goes on 0.5 s after you've done a step, and ends on the face. Skip (a tonal EdgeButton) asks
 // "End the tour?" (an AlertDialog) and ends it on yes. Either way "tour.done" is set.
 //
 // It draws only on the rim, so the screen it teaches stays in view and in reach:
@@ -289,7 +289,7 @@ static void skip_ask(void)
 {
     T.asking = true;
     fig_alert_open(&(fig_alert_t){ .icon = FIG_ICON_CLOSE, .title = "End the tour?",
-                                   .text = "Settings \xE2\x80\xBA Gestures runs it again.",
+                                   .text = "It shows only on the first start.",
                                    .on_confirm = skip_yes, .on_dismiss = skip_no, .on_swiped = skip_no });
 }
 
