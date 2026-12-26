@@ -73,7 +73,7 @@ Type codes: RV is RANGED_VALUE, ST is SHORT_TEXT, SI is SMALL_IMAGE.
 ### The face colour
 - One face colour tints the date chip, the ranged arcs, the icons and Bold's numerals. Everything else is near-white on
   black.
-- The colour is the setting `fc.col`: `lavender` (the default), `sky`, `amber` or `coral`. Each is a fixed set of HCT tones
+- It is the one colour of every screen, the user's (Settings › Display › Colour; `seed`). Each is a fixed set of HCT tones
   of its hue (`face.c`, `PALS`): accent, bold, chip, text on the chip, track, disc, the ongoing chip's disc, ink and dim.
 - Error and attention colours come from the system seed's theme (`error`, `tertiary`).
 
@@ -207,7 +207,6 @@ for a test: `face CODE`, and `set fc.<face>.<slot> ID` with `face reload`.
   defaults, the first one present.
 - An assigned provider whose app is gone leaves its slot empty. It does not fall back to another app.
 - `fc.co.hero`: the hero's app id, or `none`.
-- `fc.col`: the face colour.
 
 ## 8. Motion
 
@@ -229,5 +228,5 @@ At rest a face draws nothing new: the frame loop's probe finds the frame unchang
 - No complication types beyond the six above (Wear's MONOCHROMATIC_IMAGE, PHOTO_IMAGE, GOAL_PROGRESS and WEIGHTED_ELEMENTS
   are not in the API).
 - No timeline of future data from a provider.
-- No settings screen for the face colour; `fc.col` is set from the console or a scenario (`set fc.col sky`).
+- No colour of the face's own: it takes the screens'.
 - No face draws an ongoing activity's status text.

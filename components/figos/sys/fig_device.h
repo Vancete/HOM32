@@ -24,6 +24,13 @@ void fig__brightness_init(void);
 void fig__brightness_step(double tn);
 void fig__brightness_wake(double tn);
 void fig__brightness_sweep(void);
+/// The one colour of what is on, chosen or to be pressed (colour_ui.c; Settings › Display › Colour), kept as its seed
+/// ("seed"): read at boot; its name (NULL: a seed that isn't one of the page's); a disc of it, of the seed ctx points to or
+/// of the one chosen; and the page's memory once it has left.
+void fig__colour_init(void);
+const char *fig__colour_name(void);
+void fig__colour_disc(const fig_xf_t *f, float a, float cx, float cy, float size, void *ctx);
+void fig__colour_sweep(void);
 /// Each frame, from the frame loop: a block that n screens share, given back once none of them is on the stack and nothing has
 /// moved there for half a second (the knob's and the lights' last frames still point into it).
 void fig__page_sweep(void **block, const fig_screen_t *const *of, int n);

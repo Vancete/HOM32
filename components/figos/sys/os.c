@@ -108,9 +108,6 @@ const fig_app_t *fig_app_at(int i) { return i >= 0 && i < napps ? apps[i] : NULL
 const fig_app_t *fig_app_foreground(void) { return fig_nav_depth() ? fig_nav_top()->app : NULL; }
 uint32_t fig_app_seed(const fig_app_t *app) { return !app ? fig_system_seed() : app->seed_now ? app->seed_now() : app->seed; }
 
-static uint32_t systemSeed = 0x8858F8;
-uint32_t fig_system_seed(void) { return systemSeed; }
-
 static double t0;
 double fig_now(void) { return esp_timer_get_time() / 1e6 - t0; }
 static double now(void) { return esp_timer_get_time() / 1e6; }
@@ -738,7 +735,7 @@ static void frame(float dt, double tn)
     was_on_led = on;
     screen_timer(tn, on || button_any(false) || detents);
     if (!locked) fig__brightness_step(tn);
-    fig__brightness_sweep(); fig__buttons_sweep(); fig__lang_frame();
+    fig__brightness_sweep(); fig__buttons_sweep(); fig__colour_sweep(); fig__lang_frame();
     fig__splash_frame(); fig__settings_sweep(); fig__datetime_sweep(); fig__system_sweep();     // (a page that has left gives its memory back)
     dev_requests(tn);
     if (lockReq) { lockReq = false; lock(tn); }
@@ -1031,8 +1028,7 @@ void fig_run(void)
 #if !FIG_NO_PSRAM                                     // (there the watchdog alone says it: 3 KB for a log line)
     xTaskCreatePinnedToCoreWithCaps(heartbeat, "beat", 3072, NULL, 10, NULL, tskNO_AFFINITY, MALLOC_CAP_SPIRAM);
 #endif
-    char b[16];
-    if (settings_get("seed", b, sizeof b)) { unsigned v; if (sscanf(b, "%x", &v) == 1) systemSeed = v; }
+    fig__colour_init();
     SemaphoreHandle_t up = xSemaphoreCreateBinary();
     ESP_LOGI(TAG, "internal RAM free %u, largest block %u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
              (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));

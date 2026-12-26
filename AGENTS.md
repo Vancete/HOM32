@@ -34,7 +34,7 @@ figOS, except where it is credited (README, NOTICE, TRADEMARKS).
 | Path | What |
 | --- | --- |
 | `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the water and smoke alarm), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `drivers.c` with `drivers_read.c` and `drivers_ui.c` (drivers: `.hom` text files that say how a device strays), `history.c` and `history_ui.c` (what the devices measured, and its charts), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
-| `components/figos/sys/` | the system: `os.c` (the frame loop), `nav.c` (screens), `face.c`, `home.c`, `settings_app.c`, `bright.c` (the brightness and its curve), `buttons.c` (what the buttons do), `wifi_ui.c`, `lang_ui.c` (the language), `keyboard.c`, `qs.c` (quick settings), `recovery.c`, `splash.c` (HOM32 and a ring while Wi-Fi brings the time), `tour.c` … |
+| `components/figos/sys/` | the system: `os.c` (the frame loop), `nav.c` (screens), `face.c`, `home.c`, `settings_app.c`, `bright.c` (the brightness and its curve), `buttons.c` (what the buttons do), `wifi_ui.c`, `lang_ui.c` (the language), `colour_ui.c` (the one colour of the screens), `keyboard.c`, `qs.c` (quick settings), `recovery.c`, `splash.c` (HOM32 and a ring while Wi-Fi brings the time), `tour.c` … |
 | `components/figos/ui/` | the toolkit: lists, dialogs, sliders, the circular controls, the top bar, the glass's outline |
 | `components/figos/core/` | the boards, drawing (`gfx_bands.c` on the C6), text, theme, audio, settings, store, Wi-Fi, the things (`things.c`), the radio's scan (`radio.c`), the words' Spanish (`lang_es.c`), the console |
 | `components/figos/include/` | the public headers; `figos.h` brings them all |
@@ -509,8 +509,11 @@ static const char *const K[] = { TRN("Plug"), TRN("Light") };  // in a table: ma
     no role);
   - the semantic colours `success … onInfoContainer` and the seed tones `toneField … vivid`, both below.
 
-  Background is black (draw nothing). figOS ships schemes for the seeds 0xD97757 0xF3AE07 0x9BC2E5 0xFACD35 0xE52B3F
-  0xFA674F (plus 0x8858F8, the system's, and two greys); any other seed gets the nearest by hue, so pick one of these.
+  Background is black (draw nothing). **One colour for every screen**: the user picks
+  it (Settings › Display › Colour, `sys/colour_ui.c`; lavender at first), `fig_system_seed()` is its seed, and the hub takes it
+  (`.seed_now = fig_system_seed`): never give a screen a seed of its own. Look at a new screen in lavender, green and cream
+  (`boot set seed 4caf50`). figOS ships schemes for the seeds 0xD97757 0xF3AE07 0x9BC2E5 0xFACD35 0xE52B3F
+  0xFA674F (plus 0x8858F8, the first one, and two greys), HOM32 adds 0x4CAF50 and 0xF06292; any other seed gets the nearest by hue, so pick one of these.
   Wear's dark schemes are muted on purpose, so that only your own art (a character, a chart) carries strong colour. A
   warm seed's (red, orange, yellow) surfaces, outlines, text and primaryContainer are plain grey, because at those
   dark tones its hue read brown.

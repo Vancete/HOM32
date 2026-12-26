@@ -14,6 +14,8 @@ typedef struct { uint32_t c[NROLES]; } row_t;   // the last value is the seed it
 // primary, primaryDim, onPrimary, primaryContainer, tertiary, surfaceContainerLow, surfaceContainer,
 // surfaceContainerHigh, onSurface, onSurfaceVariant, outline, error, onError, errorContainer, onErrorContainer, errorDim,
 // onBackground, onPrimaryContainer, outlineVariant, secondaryDim, and the seed (neutral scheme, generated with the prototype's material-color-utilities; see theme.h)
+// The last two (green and rose, which the page of colours offers) were worked out by the same recipe, and it gives the others
+// back to within a level; they have no vivid scheme.
 static const row_t ROWS[] = {
     { { 0xe7dff2, 0xd9d1e3, 0x423d4b, 0x494453, 0xfbc575, 0x272529, 0x323033, 0x3d3b3e, 0xece6eb, 0xd1cdd1, 0xa8a4a9, 0xffbeb7, 0x400002, 0x93000a, 0xffd7d2, 0xff8073, 0xffffff, 0xe5ddef, 0x888489, 0xd8d3d8, 0x8858f8 } },
     { { 0xfddbd2, 0xeecdc4, 0x503a34, 0x58423b, 0xfbc575, 0x2b2422, 0x362f2d, 0x413a38, 0xf2e5e2, 0xd8cbc8, 0xafa3a0, 0xffbeb7, 0x400002, 0x93000a, 0xffd7d2, 0xff8073, 0xffffff, 0xfad9cf, 0x8e8381, 0xded2ce, 0xd97757 } },
@@ -24,6 +26,8 @@ static const row_t ROWS[] = {
     { { 0xf3d2d1, 0xe5c5c3, 0x4a3534, 0x584140, 0xfbc575, 0x2b2424, 0x362f2e, 0x413a39, 0xf2e5e4, 0xd8cbca, 0xaea3a2, 0xffbeb7, 0x400002, 0x93000a, 0xffd7d2, 0xff8073, 0xffffff, 0xfad8d7, 0x8e8383, 0xded2d1, 0xe52b3f } },
     { { 0xd4e6e9, 0xc6d8db, 0x324245, 0x39494c, 0xfbc575, 0x232627, 0x2e3132, 0x393c3d, 0xe6e8e9, 0xcccecf, 0xa3a6a7, 0xffbeb7, 0x400002, 0x93000a, 0xffd7d2, 0xff8073, 0xffffff, 0xd2e3e7, 0x838687, 0xd2d5d5, 0xffffff } },
     { { 0xfddbd5, 0xeecdc7, 0x503a36, 0x58413d, 0xfbc575, 0x2b2423, 0x362f2d, 0x413a38, 0xf2e5e3, 0xd8cbc9, 0xafa3a1, 0xffbeb7, 0x400002, 0x93000a, 0xffd7d2, 0xff8073, 0xffffff, 0xfad9d3, 0x8e8381, 0xded2cf, 0xfa674f } },
+    { { 0xdae6d4, 0xccd8c6, 0x374235, 0x3f4a3c, 0xfbc575, 0x242623, 0x2f312d, 0x3a3c38, 0xe8e9e2, 0xcdcec9, 0xa5a6a1, 0xffbeb7, 0x400002, 0x93000a, 0xffd7d2, 0xff8073, 0xffffff, 0xd8e4d1, 0x848681, 0xd4d5cf, 0x4caf50 } },
+    { { 0xf7dbe5, 0xe9cdd7, 0x4d3a42, 0x554249, 0xfbc575, 0x2a2426, 0x352f31, 0x403a3c, 0xf1e5e8, 0xd6cbce, 0xada3a6, 0xffbeb7, 0x400002, 0x93000a, 0xffd7d2, 0xff8073, 0xffffff, 0xf5d9e3, 0x8c8386, 0xdcd2d4, 0xf06292 } },
 };
 
 // The same seeds' vivid schemes (FIG_SEED_VIVID: material-color-utilities' SchemeTonalSpot, dark, watch, spec 2025, the
@@ -54,6 +58,8 @@ static const uint32_t TONES[][7] = {
     { 0x221c1c, 0x30201f, 0x472e2e, 0x583b3a, 0x493130, 0xa9908f, 0xff6b6e },
     { 0x1b1e1f, 0x192628, 0x24383b, 0x2e464a, 0x263a3d, 0x8b989b, 0x00abbd },
     { 0x231c1b, 0x30201d, 0x472f2a, 0x583b36, 0x49312c, 0xa9908c, 0xff6d55 },
+    { 0x1c1e1b, 0x1e261c, 0x2b3829, 0x374634, 0x2d3a2b, 0x8f998b, 0x2db240 },
+    { 0x211c1e, 0x2d2026, 0x432f38, 0x543b46, 0x46313a, 0xa59198, 0xf965b5 },
 };
 
 #include "esp_heap_caps.h"
@@ -153,6 +159,13 @@ static bool warm_seed(uint32_t seed)
     return sat >= 0.1f && (h < 75 || h > 300);
 }
 
+/// A green's greys at chroma 4 read olive beside black: grey too, but its container keeps its hue, which reads clean.
+static bool green_seed(uint32_t seed)
+{
+    float sat, h = hue_of(seed, &sat);
+    return sat >= 0.1f && h >= 75 && h < 165;
+}
+
 static const fig_theme_t *made(size_t j)
 {
     if (themes[j]) return themes[j];
@@ -166,6 +179,9 @@ static const fig_theme_t *made(size_t j)
     th->toneKnobHi = fig__panel_true(TONES[i][3]); th->toneGhost = fig__panel_true(TONES[i][4]); th->toneTick = fig__panel_true(TONES[i][5]);
     if (!viv && warm_seed(ROWS[i].c[NROLES - 1])) {
         for (size_t r = 0; r < sizeof GREY_ROLES / sizeof GREY_ROLES[0]; r++) t[GREY_ROLES[r]] = grey_of(ROWS[i].c[GREY_ROLES[r]]);
+    }
+    if (!viv && green_seed(ROWS[i].c[NROLES - 1])) {
+        for (size_t r = 1; r < sizeof GREY_ROLES / sizeof GREY_ROLES[0]; r++) t[GREY_ROLES[r]] = grey_of(ROWS[i].c[GREY_ROLES[r]]);
     }
     if (!viv && warm_seed(ROWS[i].c[NROLES - 1])) {      // (a third of a warm hue still read olive: the
         th->toneField = grey_of(TONES[i][0]); th->toneBand = grey_of(TONES[i][1]);   // thermostat's knob)
@@ -192,15 +208,16 @@ static const fig_theme_t *made(size_t j)
     return themes[j] = th;
 }
 
-const fig_theme_t *fig_theme_for_seed(uint32_t seed)
+/// Which scheme: a row of ROWS, or NSCH and one of VIVID.
+static size_t scheme_of(uint32_t seed)
 {
-    const size_t set = seed & FIG_SEED_VIVID ? NSCH : 0;
+    const size_t set = seed & FIG_SEED_VIVID ? NSCH : 0, n = set ? sizeof VIVID / sizeof VIVID[0] : NSCH;
     seed &= 0xffffff;
     int best = 0;
     float bd = 1e9f, ss, hs = hue_of(seed, &ss);
-    for (size_t i = 0; i < sizeof ROWS / sizeof ROWS[0]; i++) {
+    for (size_t i = 0; i < n; i++) {
         uint32_t rs = ROWS[i].c[NROLES - 1];
-        if (rs == seed) return made(set + i);
+        if (rs == seed) return set + i;
         float sr, hr = hue_of(rs, &sr), dh = hs - hr;
         if (dh < 0) dh = -dh;
         if (dh > 180) dh = 360 - dh;
@@ -208,5 +225,11 @@ const fig_theme_t *fig_theme_for_seed(uint32_t seed)
         float d = ss < 0.1f ? (sr < 0.1f ? sr : 1e6f) : (sr < 0.1f ? 1e6f : dh);
         if (d < bd) { bd = d; best = (int)i; }
     }
-    return made(set + (size_t)best);
+    return set + (size_t)best;
+}
+const fig_theme_t *fig_theme_for_seed(uint32_t seed) { return made(scheme_of(seed)); }
+fig_color_t fig_theme_primary(uint32_t seed)
+{
+    const size_t j = scheme_of(seed);
+    return j < NSCH ? fig_hex(ROWS[j].c[0]) : fig__panel_true(VIVID[j - NSCH].c[0]);
 }

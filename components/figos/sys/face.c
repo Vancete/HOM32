@@ -37,27 +37,30 @@ extern const fig_screen_t FIG_SCREEN_FACE;
 static inline float clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 static inline float lerpf(float a, float b, float t) { return a + (b - a) * t; }
 
-// ===== the face colour (one per face: the date chip, arcs, icons, Bold's numerals; the rest near-white on black) =====
+// ===== the face's colour: the one of every screen (colour_ui.c) in the face's own tones, for the date chip, arcs, icons and
+// Bold's numerals; the rest near-white on black =====
 // Tones of the seed (material-color-utilities HCT, as faces.js applyColour): accent 80/40, bold 90/34, chip 24/14,
-// onChip 92/14, track 24/8, disk 12/6, disk2 17/8, ink 96/6, dim 70/8 (tone/chroma); generated with the prototype's MCU.
+// onChip 92/14, track 24/8, disk 12/6, disk2 17/8, ink 96/6, dim 70/8 (tone/chroma); generated with the
+// prototype's MCU, the green and the rose by the same recipe. A seed that isn't here: the first.
 enum { FC_ACCENT, FC_BOLD, FC_CHIP, FC_ONCHIP, FC_TRACK, FC_DISK, FC_DISK2, FC_INK, FC_DIM, FC_N };
-static const struct { const char *name; uint32_t c[FC_N]; } PALS[] = {
-    { "lavender", { 0xd0bcff, 0xe9ddff, 0x3c3747, 0xeee4fb, 0x3b3840, 0x211f24, 0x2b2931, 0xf8f2fa, 0xafa9b4 } },
-    { "sky", { 0x90cdff, 0xcce5ff, 0x2e3b46, 0xdceaf9, 0x343a40, 0x1c2024, 0x252b30, 0xf1f4f9, 0xa6acb3 } },
-    { "amber", { 0xf2be61, 0xffdea9, 0x443721, 0xfbe5c6, 0x40382c, 0x241f17, 0x30291e, 0xfdf2e5, 0xb6a999 } },
-    { "coral", { 0xffb4a6, 0xffdad4, 0x4c332f, 0xffe2dd, 0x443633, 0x271d1c, 0x342724, 0xfff0ee, 0xbca7a3 } },
+static const struct { uint32_t seed, c[FC_N]; } PALS[] = {
+    { 0x8858F8, { 0xd0bcff, 0xe9ddff, 0x3c3747, 0xeee4fb, 0x3b3840, 0x211f24, 0x2b2931, 0xf8f2fa, 0xafa9b4 } },
+    { 0x9BC2E5, { 0x90cdff, 0xcce5ff, 0x2e3b46, 0xdceaf9, 0x343a40, 0x1c2024, 0x252b30, 0xf1f4f9, 0xa6acb3 } },
+    { 0xF3AE07, { 0xf2be61, 0xffdea9, 0x443721, 0xfbe5c6, 0x40382c, 0x241f17, 0x30291e, 0xfdf2e5, 0xb6a999 } },
+    { 0xD97757, { 0xffb4a6, 0xffdad4, 0x4c332f, 0xffe2dd, 0x443633, 0x271d1c, 0x342724, 0xfff0ee, 0xbca7a3 } },
+    { 0x4CAF50, { 0x9bd595, 0xbfefb7, 0x303d2d, 0xddedd7, 0x353b32, 0x1d211b, 0x252c24, 0xf1f5ec, 0xa7ada2 } },
+    { 0xF06292, { 0xffafd3, 0xffd8e7, 0x48333c, 0xffe0eb, 0x42363b, 0x251d20, 0x32272b, 0xfff0f4, 0xb8a7ac } },
 };
 static fig_color_t FC[FC_N], ERR, TER;
-static int palIdx = -1;
 
 static void colours(void)
 {
-    if (palIdx < 0) {
-        char b[16] = "";
-        palIdx = 0;
-        if (settings_get("fc.col", b, sizeof b))
-            for (int i = 0; i < (int)(sizeof PALS / sizeof PALS[0]); i++) if (!strcmp(b, PALS[i].name)) palIdx = i;
-        for (int i = 0; i < FC_N; i++) FC[i] = fig_hex(PALS[palIdx].c[i]);
+    static uint32_t of = UINT32_MAX;                       // the seed they were made for
+    if (of != fig_system_seed()) {
+        of = fig_system_seed();
+        int p = 0;
+        for (int i = 1; i < (int)(sizeof PALS / sizeof PALS[0]); i++) if (PALS[i].seed == of) p = i;
+        for (int i = 0; i < FC_N; i++) FC[i] = fig_hex(PALS[p].c[i]);
         const fig_theme_t *th = fig_theme_for_seed(0x8858F8);
         ERR = th->error; TER = th->tertiary;
     }

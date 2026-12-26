@@ -1,0 +1,89 @@
+# The one colour of what is on, chosen or to be pressed (Settings > Display > Colour, sys/colour_ui.c): as it was kept at the
+# start, the same on the hub's screens and the system's, and another there and then on all of them.
+# (--profile waveshare-c6-amoled-2.16)
+seed 7
+set tour.done 1
+boot set seed f3ae07
+console clock 1798325874 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
+wait 1
+zb quick on
+zb add bulb lamp
+zb add plug kettle
+zb add climate probe
+open home
+wait 1
+tap 233 420
+wait 17
+swipe back
+wait 1
+expect screen home
+shot home-cream
+push settings
+wait 1
+touch Display
+wait 1
+find Cream
+expect text Colour
+shot display-cream
+touch Cream
+wait 1
+expect screen colour
+shot page-cream
+# another, and every screen has it
+touch Lavender
+wait 0.6
+expect setting seed 8858f8
+shot page-lavender
+touch Green
+wait 0.6
+expect setting seed 4caf50
+shot page-green
+swipe back
+wait 1
+expect screen display
+expect text Green
+swipe back
+wait 1
+touch Zigbee
+wait 1
+shot network-green
+open home
+wait 1
+shot home-green
+# a tap on the one there is changes nothing; the last of the list
+push settings
+wait 1
+touch Display
+wait 1
+touch Green
+wait 1
+expect screen colour
+touch Green
+wait 0.6
+expect setting seed 4caf50
+touch Pink
+wait 0.6
+expect setting seed f06292
+shot page-pink
+home
+wait 1
+shot clock-pink
+swipe down
+wait 1
+shot quick-pink
+swipe up
+wait 1
+# its words in Spanish
+console lang es
+push settings
+wait 1
+touch Pantalla
+wait 1
+touch Rosa
+wait 1
+expect screen colour
+expect text Color
+expect text Lavanda
+shot page-es
+swipe back
+wait 1

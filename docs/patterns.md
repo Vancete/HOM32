@@ -191,7 +191,8 @@ Reference: `hub/hub.c`.
 
 ## Colour
 
-- **The hub's seed is 0xF3AE07**, one of figOS's six (0xD97757, 0xF3AE07, 0x9BC2E5, 0xFACD35, 0xE52B3F, 0xFA674F).
+- **Every screen has the same colour, the user's** (Settings › Display › Colour: lavender, blue, green, cream, peach or pink).
+  `HUB_APP` takes it with `.seed_now = fig_system_seed`; no screen has a seed of its own.
 - **Don't use `FIG_SEED_VIVID`**: its containers read brown.
 - **Colours only from `fig_theme()` and `fig_field()`.** The background is black. Draw nothing for it.
 - **Semantic colours only when the colour means something**: `error` for what doesn't answer, water and smoke; `warning` for

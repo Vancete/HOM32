@@ -110,7 +110,7 @@ static void rows_layout(rows_t *R, int n)
 
 static rows_t *Sp;                        // PSRAM
 #define S (*Sp)
-extern const fig_screen_t FIG_SCREEN_WIFI, FIG_SCREEN_VOLUME, FIG_SCREEN_BRIGHTNESS, FIG_SCREEN_BATTERY, FIG_SCREEN_ABOUT, FIG_SCREEN_DISPLAY, FIG_SCREEN_BRIGHT_HOURS;
+extern const fig_screen_t FIG_SCREEN_WIFI, FIG_SCREEN_VOLUME, FIG_SCREEN_BRIGHTNESS, FIG_SCREEN_BATTERY, FIG_SCREEN_ABOUT, FIG_SCREEN_DISPLAY, FIG_SCREEN_BRIGHT_HOURS, FIG_SCREEN_COLOUR;
 static void off_after_name(char *out, size_t n, int sec) { if (!sec) snprintf(out, n, TR("Never")); else if (sec >= 60) snprintf(out, n, "%d min", (sec / 60) % 100); else snprintf(out, n, "%d s", sec % 100); }
 
 /// This device's name, on the screen and to a computer that sets its Wi-Fi up over USB (core/improv.c): the setting "name".
@@ -246,7 +246,8 @@ static const int OFF_AFTER[] = { 10, 15, 30, 60, 300, 0 };
 #define NOFF (int)(sizeof OFF_AFTER / sizeof OFF_AFTER[0])
 #define ROW_PILL 2                    // the pill's row
 #define ROW_HOURS 3                   // its curve over the day
-#define ROW_OFF 5                     // the first radio
+#define ROW_COLOUR 5                  // the colour of what is on or chosen (colour_ui.c)
+#define ROW_OFF 7                     // the first radio
 static rows_t *Dp;
 #define Dsp (*Dp)
 static void bright_format(float v, char *out, int n) { snprintf(out, n, "%d", (int)roundf(v * BRIGHT_STOPS)); }
@@ -263,7 +264,10 @@ static void display_fill(void)
     Dsp.kind[ROW_PILL] = 3;
     fig__brightness_words(Dsp.sub[ROW_HOURS], sizeof Dsp.sub[ROW_HOURS]);
     Dsp.b[ROW_HOURS] = (fig_button_t){ .icon = FIG_ICON_SCHEDULE, .label = TR("By the hour"), .sub = Dsp.sub[ROW_HOURS], .kind = fig__brightness_by_hour() ? FIG_BTN_TONAL : FIG_BTN_CONTAINER };
-    Dsp.kind[4] = 1; Dsp.b[4].label = TR("Screen off after");
+    Dsp.kind[ROW_COLOUR - 1] = 1; Dsp.b[ROW_COLOUR - 1].label = TR("Colour");
+    const char *own = fig__colour_name();
+    Dsp.b[ROW_COLOUR] = (fig_button_t){ .draw_avatar = fig__colour_disc, .label = own ? own : TR("Another"), .kind = FIG_BTN_CONTAINER };
+    Dsp.kind[ROW_OFF - 1] = 1; Dsp.b[ROW_OFF - 1].label = TR("Screen off after");
     for (int k = 0; k < NOFF; k++) {
         bool on = fig_screen_off_after() == OFF_AFTER[k];
         off_after_name(Dsp.sub[ROW_OFF + k], sizeof Dsp.sub[ROW_OFF + k], OFF_AFTER[k]);
@@ -299,6 +303,7 @@ static void display_tap(float x, float y)
     if (Pl && Pl->rowShown && fig_pill_tap(&Pl->row, x, y)) return;
     int i = fig_list_hit(&Dsp.L, x, y);
     if (i == ROW_HOURS) { fig_sfx(FIG_SFX_CLICK); fig_nav_push(&FIG_SCREEN_BRIGHT_HOURS, FIG_ENTER_PUSH); return; }
+    if (i == ROW_COLOUR) { fig_sfx(FIG_SFX_CLICK); fig_nav_push(&FIG_SCREEN_COLOUR, FIG_ENTER_PUSH); return; }
     if (i < ROW_OFF || i >= ROW_OFF + NOFF) return;
     fig_sfx(FIG_SFX_CLICK);
     fig_screen_off_after_set(OFF_AFTER[i - ROW_OFF]);

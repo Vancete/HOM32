@@ -261,6 +261,6 @@ static void on_start(void) { hold.row = -1; zb_init(); hist_init(); }
 
 extern const fig_app_icon_t HUB_ICON;          // hub_icon.c (tools/gen-app-icons.py, design/round-shell/icons/home.svg)
 const fig_app_t HUB_APP = { .icon_image = &HUB_ICON,
-    .id = "home", .name = TRN("Home"), .icon = FIG_ICON_HOME, .seed = 0xF3AE07,
+    .id = "home", .name = TRN("Home"), .icon = FIG_ICON_HOME, .seed_now = fig_system_seed,
     .on_start = on_start, .on_frame = on_frame, .on_open = open, .complications = COMPS,
 };

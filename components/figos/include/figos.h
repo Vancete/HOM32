@@ -137,7 +137,8 @@ void fig_notify_with(const fig_app_t *app, const char *title, const char *text, 
 
 /// Boots the board and the services, starts the apps, and runs the frame loop (never returns).
 void fig_run(void);
-/// The system's own seed (its screens' colours: setting "seed", else #8858F8).
+/// The one colour of every screen, as its seed: what the user picked (Settings › Display › Colour; setting "seed"), else #8858F8.
+/// An app that takes it: .seed_now = fig_system_seed.
 uint32_t fig_system_seed(void);
 /// Seconds since boot, as the frame loop counts them.
 double fig_now(void);

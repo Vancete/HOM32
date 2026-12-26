@@ -81,6 +81,8 @@ typedef struct {
 /// The scheme for a seed colour (0xRRGGBB, | FIG_SEED_VIVID for its vivid scheme): one shipped for it, else the shipped one nearest in hue (a grey seed: the
 /// greyest). Never NULL.
 const fig_theme_t *fig_theme_for_seed(uint32_t seed);
+/// That scheme's primary alone, without making the scheme (a page that shows several).
+fig_color_t fig_theme_primary(uint32_t seed);
 
 // ----- colour fields: one flat colour under a screen (design/round-shell/circular/circular.md) -----
 // The glass is filled edge to edge with the field, and the controls on it take tones of the same hue (figOS defines

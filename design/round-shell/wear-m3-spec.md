@@ -317,11 +317,13 @@ figOS adds roles that Wear does not have:
 
 ### 4.2 Shipped seeds
 - The schemes exist for these seeds: 0x8858F8 (the system's), 0xD97757, 0xF3AE07, 0x9BC2E5, 0xFACD35, 0xE52B3F, 0xFA674F,
-  and two greys (0xF4F4F6, 0xFFFFFF).
+  and two greys (0xF4F4F6, 0xFFFFFF). HOM32 adds a green (0x4CAF50) and a rose (0xF06292), and all its screens take the one
+  the user picks (`sys/colour_ui.c`).
 - Any other seed gets the shipped scheme nearest in hue. A grey seed gets the greyest.
 - In a warm seed's scheme (red, orange or yellow) the roles `primaryContainer`, `surfaceContainerLow`, `surfaceContainer`,
   `surfaceContainerHigh`, `onSurface`, `onSurfaceVariant`, `outline`, `outlineVariant` and `secondaryDim` are plain grey.
-  At those dark tones a warm hue reads as brown on the panel.
+  At those dark tones a warm hue reads as brown on the panel. In the green one they are too, but `primaryContainer`: its
+  greys read olive, its container clean.
 - `FIG_SEED_VIVID` (`.seed = 0xFA674F | FIG_SEED_VIVID`) selects the seed's vivid scheme: Material's TonalSpot (dark,
   watch), whose containers carry the seed's hue. The OS's chrome over the app's screens (EdgeButton, top bar, blind,
   dialogs) takes it too. No shipped app uses it.

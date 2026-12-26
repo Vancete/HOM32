@@ -363,6 +363,7 @@ Each file's first lines say what it covers. The hub's own, in `scenarios-480/`:
 | `h11-start` | the start: HOM32 and its ring while Wi-Fi joins, then the clock (`boot set splash 1`: the other scenarios begin on the clock) |
 | `h12-drivers` | drivers from the card and over the console: tenths of a watt, Tuya's data points (a valve, a dimmer, a curtain), a maker's own attribute; wrong files, a power cut, one removed, the page in Spanish |
 | `h13-history` | what the devices measured: ten minutes with the screen off and their mean, the chart of 24 hours, 7 and 30 days read with a finger, a gap, watts; how long and of which devices, a power cut, one removed, the clock put back, Erase |
+| `h14-colour` | the one colour of every screen: as it was kept, another picked, the hub's screens and the system's in it, the page in Spanish |
 | `p15-tour`, `p15-memory-card` | the gesture tour on the square glass, with its third button; Settings › Memory card |
 
 The system's, in `scenarios/`:
