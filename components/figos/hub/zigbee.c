@@ -64,6 +64,8 @@ typedef struct {
     uint8_t lqi;
     bool fresh, asked, reach, failed;    // it came while the pairing page is open; a question is out; it answers; it said nothing
     bool stale;                          // known from flash, and its values not read since
+    uint8_t rounds;                      // … how often one on a battery was asked for them, and when it is again
+    double again;
     uint16_t sentTo;                     // the cluster the question was about
     double due, heard, back, still;      // the next step or its giving up; its last word; a value to read again; a motion's end
     uint8_t backSlot;
@@ -790,6 +792,8 @@ static void event(const zb_event_t *e)
 
 #define QUIET_MAINS 900                  // s without a word from one with power: asked something
 #define QUIET_CELL (25 * 3600)           // … from one on a battery: gone
+#define ROUNDS 20                        // after a restart, one on a battery is asked for its values this often, ROUND s apart: a
+#define ROUND 30                         //   question waits some 7 s for it to wake. Then it's left to speak when it has something
 static double tick(device_t *d, double t)   // when it next wants one
 {
     double when = 1e30;
@@ -813,6 +817,10 @@ static double tick(device_t *d, double t)   // when it next wants one
     }
     if (sleepy(d)) {
         const double gone = d->heard + QUIET_CELL;
+        if (d->stale && d->reach && d->rounds < ROUNDS) {
+            if (t >= d->again) { d->rounds++; d->again = t + ROUND; next(d, AT_REFRESH, 0); return fmin(when, t); }
+            when = fmin(when, d->again);
+        }
         if (d->reach && t >= gone) { d->reach = false; show(d); }
         return d->reach ? fmin(when, gone) : when;
     }

@@ -351,7 +351,7 @@ Each file's first lines say what it covers. The hub's own, in `scenarios-480/`:
 | `h2-network` | one that stops answering, one that leaves, a power cut, the thermostat, the blinds, frames that make no sense |
 | `h3-forget` | the radio that doesn't start, the network's page, Remove, one that comes back, Start over |
 | `h4-chance` | ten thousand frames and arrivals made of chance (`zb fuzz`) while the hub pairs and shows its devices; a real one still joins after them |
-| `h5-real` | Sonoff's SNZB-02DR2 and SNZB-04PR2 and a Nous plug, with the endpoints and clusters real ones declare |
+| `h5-real` | Sonoff's SNZB-02DR2 and SNZB-04PR2 and a Nous plug, with the endpoints and clusters real ones declare; a power cut, with a sensor that sleeps through it |
 | `h6-clock` | the Tall face: the colon, the minute, what takes turns with the time and the page that picks it, a value that changes, one that doesn't fit, a device that goes, no time |
 | `p15-side-button`, `p15-memory-card` | the C6's third button and what it opens; Settings › Memory card |
 

@@ -40,3 +40,17 @@ shot plug
 home
 wait 1
 shot face
+# a power cut: the ones on a battery are asked for their values, not waited for; again and again one that sleeps through it
+zb mute outdoors
+zb restart
+wait 0.05
+open home
+wait 4
+expect text 20.1
+expect no-text -3.4
+expect text Nothing heard yet
+zb unmute outdoors
+wait 32
+expect text -3.4
+expect no-text Nothing heard yet
+expect still

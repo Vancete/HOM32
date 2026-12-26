@@ -39,7 +39,7 @@ static fig_text_style_t figures(void) { return fig_text_scaled(&FIG_TYPE_FACE_TA
 /// The bytes of the character at s (a "°" has two).
 static int bytes_at(const char *s) { return !*s ? 0 : ((uint8_t)*s & 0xE0) == 0xC0 && s[1] ? 2 : 1; }
 /// The colon and the point sit closer to their neighbours than their own sides leave them, a dash further: px on each side.
-static float tuck_of(char c) { return c == ':' ? 2 : c == '.' ? 7 : c == '-' ? -5 : 0; }
+static float tuck_of(char c) { return c == ':' ? 2 : c == '.' ? 7 : c == '-' ? -11 : 0; }
 static float width(const fig_text_style_t *st, const char *s)
 {
     float w = fig_text_width(st, s);
