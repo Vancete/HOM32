@@ -18,6 +18,7 @@
 #include "widgets.h"
 #include "../hub/hub.h"
 #include "../hub/zigbee.h"
+#include "tall.h"
 
 #define C 233.0f
 #define PI_F FIG_PI
@@ -132,7 +133,7 @@ const char *fig__device_name(void)
 
 // The rows this board shows (fig_hw.h): Zigbee only with its radio; Volume is Lights on a board with LEDs and no speaker; Battery only with one.
 // sRow[k] is the row shown k-th (1…), sN how many with the header.
-static int sRow[14], sN;
+static int sRow[15], sN;
 static bool lightsRow(void) { return !fig_has(FIG_HW_SPEAKER) && fig_has(FIG_HW_LEDS); }
 static void settings_rows(void)
 {
@@ -142,6 +143,7 @@ static void settings_rows(void)
         if (i == 3 && !fig_has(FIG_HW_SPEAKER) && !fig_has(FIG_HW_LEDS)) continue;
         if (i == 5 && !fig_has(FIG_HW_BATTERY)) continue;
         sRow[sN++] = i;
+        if (i == 8 && fig__face_is_tall()) sRow[sN++] = 14;
         if (i == 6 && fig_has(FIG_HW_SIDE_BUTTON)) sRow[sN++] = 12;
         if (i == 6 && fig_has(FIG_HW_CARD)) sRow[sN++] = 13;
     }
@@ -179,12 +181,14 @@ static void settings_fill(void)
     const struct { int icon; const char *label; } rows[] = { { 0 }, { FIG_ICON_WIFI, "Wi-Fi" }, { FIG_ICON_HUB, "Zigbee" },
         { FIG_ICON_VOLUME, "Volume" }, { FIG_ICON_LIGHT_MODE, "Display" }, { FIG_ICON_BATTERY, "Battery" }, { FIG_ICON_PLAY, "Gestures" },
         { FIG_ICON_INFO, "About" }, { FIG_ICON_WATCH, "Face" }, { 0 }, { FIG_ICON_SETTINGS, "System" },
-        { FIG_ICON_SCHEDULE, "Date & time" }, { FIG_ICON_BOLT, "Side button" }, { FIG_ICON_SD_CARD, "Memory card" } };
+        { FIG_ICON_SCHEDULE, "Date & time" }, { FIG_ICON_BOLT, "Side button" }, { FIG_ICON_SD_CARD, "Memory card" },
+        { FIG_ICON_TIMELAPSE, "Clock shows" } };
     if (fig_has(FIG_HW_SIDE_BUTTON)) snprintf(S.sub[12], sizeof S.sub[12], "Opens %s", side_name());
     if (fig_has(FIG_HW_CARD)) card_line(S.sub[13], sizeof S.sub[13]);
     { extern void fig__datetime_row_line(char *out, size_t n); fig__datetime_row_line(S.sub[11], sizeof S.sub[11]); }
     snprintf(S.sub[6], sizeof S.sub[6], "Take the tour");
     snprintf(S.sub[8], sizeof S.sub[8], "%s", fig__face_name());            // Face: the current one (an app's name too)
+    fig__tall_line(S.sub[14], sizeof S.sub[14]);
     snprintf(S.sub[10], sizeof S.sub[10], "Safe mode, reset");
     if (lightsRow()) snprintf(S.sub[3], sizeof S.sub[3], "%s", LIGHTS_NAME[fig__leds_strength()]);
     settings_rows();
@@ -209,7 +213,7 @@ static void settings_tap(float x, float y)
     extern const fig_screen_t FIG_SCREEN_SYSTEM;
     extern const fig_screen_t FIG_SCREEN_LIGHTS;
     extern const fig_screen_t FIG_SCREEN_DATETIME, FIG_SCREEN_SIDE, FIG_SCREEN_CARD;
-    static const fig_screen_t *to[] = { NULL, &FIG_SCREEN_WIFI, &FIG_SCREEN_ZIGBEE, &FIG_SCREEN_VOLUME, &FIG_SCREEN_DISPLAY, &FIG_SCREEN_BATTERY, NULL, &FIG_SCREEN_ABOUT, NULL, NULL, &FIG_SCREEN_SYSTEM, &FIG_SCREEN_DATETIME, &FIG_SCREEN_SIDE, &FIG_SCREEN_CARD };
+    static const fig_screen_t *to[] = { NULL, &FIG_SCREEN_WIFI, &FIG_SCREEN_ZIGBEE, &FIG_SCREEN_VOLUME, &FIG_SCREEN_DISPLAY, &FIG_SCREEN_BATTERY, NULL, &FIG_SCREEN_ABOUT, NULL, NULL, &FIG_SCREEN_SYSTEM, &FIG_SCREEN_DATETIME, &FIG_SCREEN_SIDE, &FIG_SCREEN_CARD, &FIG_SCREEN_CLOCK_SHOWS };
     int k = fig_list_hit(&S.L, x, y);
     if (k < 1 || k >= sN) return;
     int i = sRow[k];

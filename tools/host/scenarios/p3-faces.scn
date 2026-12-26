@@ -93,10 +93,14 @@ console timer off
 console stopwatch off
 wait 1.2
 shot card-missing
+# Tall: the time alone, smaller on a round glass
+face tl
+wait 1.2
+shot tall
 # the digit roll on the minute (3:37 → 3:38 at 15:38:00 on the harness's clock), and the wake motion
 face md
 battery 82
-wait 20.6
+wait 19.4
 film modular-minute-roll 12
 wait 1
 shot modular-3-38

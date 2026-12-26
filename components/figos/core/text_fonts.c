@@ -37,6 +37,7 @@ extern const uint8_t tf_gsf_w540_wd100_op67_tnum_r0_digits[] asm("_binary_Google
 extern const uint8_t tf_gsf_w760_wd100_op86_tnum_digits[] asm("_binary_GoogleSansFlex_w760_wd100_op86_tnum_digits_ttf_start");
 extern const uint8_t tf_gsf_w520_wd100_op59_tnum_r50_digits[] asm("_binary_GoogleSansFlex_w520_wd100_op59_tnum_r50_digits_ttf_start");
 extern const uint8_t tf_gsf_w520_wd100_op52_tnum_r0_digits[] asm("_binary_GoogleSansFlex_w520_wd100_op52_tnum_r0_digits_ttf_start");
+extern const uint8_t tf_gsf_w400_wd25_op144_tnum_values[] asm("_binary_GoogleSansFlex_w400_wd25_op144_tnum_values_ttf_start");
 extern const uint8_t tf_mono[] asm("_binary_MonaspaceNeon_Medium_otf_start");
 extern const uint8_t tf_mona_medium[] asm("_binary_MonaSans_Medium_ttf_start");
 extern const uint8_t tf_mona_semibold[] asm("_binary_MonaSans_SemiBold_ttf_start");
@@ -77,6 +78,7 @@ const text_font_info text_fonts[TF_COUNT] = {
     [TF_GSF_W760_WD100_OP86_TNUM_DIGITS] = { "GoogleSansFlex-w760-wd100-op86-tnum-digits", tf_gsf_w760_wd100_op86_tnum_digits },
     [TF_GSF_W520_WD100_OP59_TNUM_R50_DIGITS] = { "GoogleSansFlex-w520-wd100-op59-tnum-r50-digits", tf_gsf_w520_wd100_op59_tnum_r50_digits },
     [TF_GSF_W520_WD100_OP52_TNUM_R0_DIGITS] = { "GoogleSansFlex-w520-wd100-op52-tnum-r0-digits", tf_gsf_w520_wd100_op52_tnum_r0_digits },
+    [TF_GSF_W400_WD25_OP144_TNUM_VALUES] = { "GoogleSansFlex-w400-wd25-op144-tnum-values", tf_gsf_w400_wd25_op144_tnum_values },
     [TF_MONO] = { "MonaspaceNeon-Medium", tf_mono },
     [TF_MONA_MEDIUM] = { "MonaSans-Medium", tf_mona_medium },
     [TF_MONA_SEMIBOLD] = { "MonaSans-SemiBold", tf_mona_semibold },
@@ -135,3 +137,4 @@ const fig_text_style_t FIG_TYPE_FACE_MODULAR = { TF_FACE_MODULAR, 134, 134, -1.0
 const fig_text_style_t FIG_TYPE_FACE_BOLD = { TF_FACE_BOLD, 172, 172, -4.0f };
 const fig_text_style_t FIG_TYPE_FACE_COMPANION = { TF_FACE_COMPANION, 118, 118, -1.0f };
 const fig_text_style_t FIG_TYPE_FACE_CARD = { TF_FACE_CARD, 104, 104, -1.0f };
+const fig_text_style_t FIG_TYPE_FACE_TALL = { TF_FACE_TALL, 396, 396, -8.0f };

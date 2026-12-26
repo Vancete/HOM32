@@ -1,5 +1,5 @@
-// The watch faces (design/os/face-model.md): four faces after the Pixel Device 4
-// defaults (Modular, the default; Bold; Companion, the face with an app's hero, offered only when an app has one; Card,
+// The watch faces (design/os/face-model.md): Tall (sys/tall.c: the time as large as the glass, the default on a square
+// one) and four after the Pixel Device 4 defaults (Modular, the default on a round one; Bold; Companion, the face with an app's hero, offered only when an app has one; Card,
 // after "Reveal"), typed complication data from registered providers, the renderers that fit any data into its slot,
 // the digit roll on the minute, the wake motion, the ongoing-activity chip at 6 o'clock, the face picker (long press)
 // and the slot editor with its provider list.
@@ -28,6 +28,7 @@
 #include "widgets.h"
 #include "fig_dialog.h"
 #include "fig_clock.h"
+#include "tall.h"
 
 extern const fig_screen_t FIG_SCREEN_FACE;
 
@@ -180,11 +181,12 @@ typedef struct {
     slot_t s[3];
     bool hero;                     // its hero box: (135, 214) 196 × 146, the caption under it at y 362
 } face_t;
-enum { F_MODULAR, F_BOLD, F_COMPANION, F_CARD, NFACES };
+enum { F_TALL, F_MODULAR, F_BOLD, F_COMPANION, F_CARD, NFACES };
 #define RV FIG_COMP_RANGED_VALUE
 #define ST FIG_COMP_SHORT_TEXT
 #define SI FIG_COMP_SMALL_IMAGE
 static const face_t FACES[NFACES] = {
+    { "tl", "Tall", 0, { { 0 } } },                              // no slots: its values take turns with the time (sys/tall.c)
     { "md", "Modular", 3, {
         { "l", "Left", SH_CIRCLE, 118, 306, 92, { RV, ST, SI }, { "sys.battery" } },
         { "b", "Middle", SH_CIRCLE, 233, 306, 92, { ST, SI, RV }, { "home.on" } },
@@ -211,7 +213,7 @@ static int face_from_setting(void)
     char b[8] = "";
     if (settings_get("face", b, sizeof b))
         for (int i = 0; i < NFACES; i++) if (!strcmp(b, FACES[i].code)) return i;
-    return F_MODULAR;
+    return FIG_GLASS_CORNER ? F_TALL : F_MODULAR;                 // (a round glass cuts figures that wide)
 }
 /// The faces the picker offers, in order: Companion only when an app has a hero; then the apps that can be the face
 /// (NFACES + their index).
@@ -874,6 +876,7 @@ static void draw_hero(int fi, const fig_xf_t *f, float a)
     }
 }
 
+static float ongoing_y(int fi) { return fi == F_TALL ? 44 : 428; }       // (at 12 on Tall: its values have their names at 6)
 static void draw_ongoing(int fi, const fig_xf_t *f, float a, bool live)
 {
     int i = ongoing_for(fi);
@@ -884,7 +887,7 @@ static void draw_ongoing(int fi, const fig_xf_t *f, float a, bool live)
         if (!e && ogSnapOn && fig_spring_moving(&ogScale)) e = &ogSnap;         // scaling out after it ended
     }
     if (!e || k <= 0.01f) return;
-    const float cx = C, cy = 428;
+    const float cx = C, cy = ongoing_y(fi);
     fig_xf_t g = about(f, k, cx, cy);
     const fig_theme_t *th = fig_theme_for_seed(fig_app_seed(e->app));
     fig_circle(&g, cx, cy, 18, FC[FC_DISK2], a);
@@ -921,6 +924,11 @@ static void draw_face(int fi, const fig_xf_t *f, float a, bool live, float outli
     bool known = fig__clock_known();
     fig_color_t ink = known ? FC[FC_INK] : FC[FC_DIM], bold = known ? FC[FC_BOLD] : FC[FC_DIM];
     switch (fi) {
+    case F_TALL: {
+        fig_xf_t g = about(f, tk, C, C);
+        fig__tall_draw(&g, a, live, &(tall_colours_t){ FC[FC_INK], FC[FC_ACCENT], FC[FC_DIM], TER });
+        break;
+    }
     case F_MODULAR: {
         fig_xf_t g = about(f, tk, C, 167);
         draw_date(&g, a, 62);
@@ -997,8 +1005,11 @@ static void draw_face(int fi, const fig_xf_t *f, float a, bool live, float outli
         fig_xf_t g = about(f, hk, HERO_X + HERO_W / 2, HERO_Y + HERO_H / 2);
         draw_hero(fi, &g, a);
     }
-    // the OS's layer: the unread dot at 9 o'clock, the ongoing activity at 6
-    if (fig_notes_unread() > 0) fig_circle(f, 16, C, 6, TER, a);
+    // the OS's layer: the unread dot at 9 o'clock, the ongoing activity at 6 (Tall: both at 12)
+    if (fig_notes_unread() > 0) {
+        if (fi == F_TALL) fig_circle(f, ongoing_for(fi) >= 0 ? C + 44 : C, ongoing_y(fi), 6, TER, a);      // (its figures reach 9 o'clock)
+        else fig_circle(f, 16, C, 6, TER, a);
+    }
     if (live || fi != curFace) draw_ongoing(fi, f, a, live);
     // the editor: the slots outlined, dashed (the hero's in tertiary)
     if (outlineA > 0.004f) {
@@ -1080,6 +1091,7 @@ void fig__face_step(float dt, bool visible)
     char hm[8], hh[4], mm[4];
     time_strings(hm, sizeof hm, hh, mm);
     bool anim = visible && M.mode == 0;
+    if (curFace == F_TALL) fig__tall_step(dt, anim);
     roll_set(&M.roll[0], curFace == F_BOLD ? hh : hm, anim && M.roll[0].cur[0]);
     roll_set(&M.roll[1], mm, anim && M.roll[1].cur[0]);
     for (int i = 0; i < 2; i++) if (M.roll[i].rolling && !fig_spring_step(&M.roll[i].p, dt)) M.roll[i].rolling = false;
@@ -1194,6 +1206,7 @@ void fig__face_change(void)
     fig__face_picker();
 }
 
+bool fig__face_is_tall(void) { init(); return curFace == F_TALL && !fig_face_app(); }
 /// The face's name as the picker says it (an app's name when it is the face): Settings › Face.
 const char *fig__face_name(void)
 {
@@ -1234,6 +1247,11 @@ void fig__face_edge_tap(void)
     if (i < 0 || i >= n || off[i] >= NFACES) return;
     set_face(off[i]);
     face_chosen();
+    if (curFace == F_TALL) {                                     // no slots: the page of what takes turns with the time
+        fig__face_leave();
+        fig_nav_push(&FIG_SCREEN_CLOCK_SHOWS, FIG_ENTER_PUSH);
+        return;
+    }
     M.mode = 2;
     fig_spring_to(&M.zoom, 1); fig_spring_to(&M.editK, 1);
     fig_spring_to(&M.pos, offeredIdx(curFace, off, n));
@@ -1314,10 +1332,10 @@ bool fig__face_tap(float x, float y)
         return true;
     }
     int oi = ongoing_for(curFace);
-    if (oi >= 0 && hypotf(x - C, y - 428) < 40) {
+    if (oi >= 0 && hypotf(x - C, y - ongoing_y(curFace)) < 40) {
         fig_sfx(FIG_SFX_CLICK);
         if (og[oi].o.on_tap) og[oi].o.on_tap();
-        else if (og[oi].app->on_open) { fig_nav_open_from(C, 428, 18); og[oi].app->on_open(); }
+        else if (og[oi].app->on_open) { fig_nav_open_from(C, ongoing_y(curFace), 18); og[oi].app->on_open(); }
         return true;
     }
     if (!fig__clock_known() && !fig_face_app()) {            // no time: the face says so, and a tap sets it
@@ -1326,6 +1344,7 @@ bool fig__face_tap(float x, float y)
         fig_nav_push(&FIG_SCREEN_DATETIME, FIG_ENTER_PUSH);
         return true;
     }
+    if (curFace == F_TALL && fig__tall_next()) { fig_sfx(FIG_SFX_CLICK); return true; }
     return false;
 }
 
@@ -1370,7 +1389,7 @@ bool fig__face_drag(int phase, int axis, float dx, float dy, float v)
 }
 
 /// The slots' choices read from the settings again (after a provider list, or a console "set fc.…").
-void fig__face_reload(void) { asgVer = (uint32_t)-1; dirtyAll = true; heroVer++; }
+void fig__face_reload(void) { fig__tall_reload(); asgVer = (uint32_t)-1; dirtyAll = true; heroVer++; }
 
 // ===== the provider list (a list screen pushed from the editor; the current one checked; Nothing last) =====
 
@@ -1464,7 +1483,7 @@ static bool pl_drag(int phase, int axis, float dx, float dy, float v) { return P
 const fig_screen_t FIG_SCREEN_COMPLICATIONS = { .name = "complications", .time = true, .enter = pl_enter, .step = pl_step,
     .draw = pl_draw, .press = pl_press, .tap = pl_tap, .drag = pl_drag };
 
-// ===== the console: face md|bd|co|cd, the picker, the editor (the developer kit's words; scenarios use them too) =====
+// ===== the console: face tl|md|bd|co|cd, the picker, the editor (the developer kit's words; scenarios use them too) =====
 // (face.c's state for tests: fig__face_set)
 void fig__face_set(const char *code)
 {

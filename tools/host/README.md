@@ -347,11 +347,12 @@ Each file's first lines say what it covers. The hub's own, in `scenarios-480/`:
 
 | Scenario | What it covers |
 | --- | --- |
-| `h1-devices` | nothing yet, the first pairing, a device named and placed, the rooms, a light's page, a whole home, the water alarm, the tile |
+| `h1-devices` | nothing yet, the first pairing, a device named and placed, the rooms, a light's page, a whole home, the water alarm, Lights off |
 | `h2-network` | one that stops answering, one that leaves, a power cut, the thermostat, the blinds, frames that make no sense |
 | `h3-forget` | the radio that doesn't start, the network's page, Remove, one that comes back, Start over |
 | `h4-chance` | ten thousand frames and arrivals made of chance (`zb fuzz`) while the hub pairs and shows its devices; a real one still joins after them |
 | `h5-real` | Sonoff's SNZB-02DR2 and SNZB-04PR2 and a Nous plug, with the endpoints and clusters real ones declare |
+| `h6-clock` | the Tall face: the colon, the minute, what takes turns with the time and the page that picks it, a value that changes, one that doesn't fit, a device that goes, no time |
 | `p15-side-button`, `p15-memory-card` | the C6's third button and what it opens; Settings › Memory card |
 
 The system's, in `scenarios/`:
@@ -366,7 +367,7 @@ The system's, in `scenarios/`:
 | `p2-tour` | the gesture tour started from Settings › Gestures, each step, Skip |
 | `p3-face-edit` | the face picker, the editor, a slot's provider list |
 | `p3-face-escape` | the way back to the picker when an app is the face: the power menu's Change face and Settings › Face |
-| `p3-faces` | the four faces with every data set, the digit roll on the minute |
+| `p3-faces` | the faces with slots with every data set, Tall on a round glass, the digit roll on the minute |
 | `p4-open-then-slide` | a page opened from a quick settings tile takes a finger at once |
 | `p4-quick-settings` | who owns the pull down from the top: the system's screens, a screen that opts in, one that doesn't |
 | `p4-screen-off` | the screen-off timer: the dim, the lock, a touch that resets it, an app that keeps the screen on |

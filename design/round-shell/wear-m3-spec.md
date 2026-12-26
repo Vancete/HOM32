@@ -271,6 +271,7 @@ figOS adds roles that Wear does not have:
 | `FIG_TYPE_FACE_BOLD` | the Bold face's time | 172 | 760 | 100 | tracking −2 sp, ROND 100 |
 | `FIG_TYPE_FACE_COMPANION` | the Companion face's time | 118 | 520 | 100 | tracking −0.5 sp, ROND 50 |
 | `FIG_TYPE_FACE_CARD` | the Card face's time | 104 | 520 | 100 | tracking −0.5 sp, ROND 0 |
+| `FIG_TYPE_FACE_TALL` | the Tall face: the time and its values | 396 | 400 | 25 | tracking −4 sp, ROND 100, opsz 144 (where the axis ends) |
 
 - The full names of the paired tokens are `FIG_TYPE_ARC_LARGE_BOTTOM`, `FIG_TYPE_ARC_MEDIUM_BOTTOM`,
   `FIG_TYPE_ARC_SMALL_BOTTOM`, `FIG_TYPE_BODY_LARGE_PROMINENT`, `FIG_TYPE_BODY_MEDIUM_PROMINENT`,

@@ -1,0 +1,144 @@
+# The Tall face: the time as large as the glass, its colon beating, the minute's roll; the page that picks what takes turns
+# with it (Settings, or the face held); the turns; a tap for the next one; a thermometer that stops answering, one that
+# leaves; the bounds of what fits. (--profile waveshare-c6-amoled-2.16; the time: 23:57:54, a Saturday)
+seed 7
+set tour.done 1
+radio noise 13 -48
+console clock 1798325874 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
+wait 1.25
+expect screen face
+shot clock
+wait 0.5
+shot clock-colon-off
+wait 4.2
+film minute 10 3
+wait 1
+shot clock-next-minute
+# a thermometer
+zb quick on
+zb add climate probe
+zb add bulb lamp
+open home
+wait 1
+tap 233 420
+wait 9
+wait 8
+swipe back
+wait 1
+zb say probe temp 18.94
+zb say probe humidity 47
+wait 1
+# what it shows, from Settings
+push settings
+wait 1
+touch Clock shows
+wait 1
+expect screen clock-shows
+expect no-text Change every
+shot shows
+touch Temperature
+wait 0.3
+touch Date
+wait 0.3
+touch Humidity
+wait 0.3
+touch Lights on
+wait 1
+shot shows-picked
+find 5 s
+wait 1
+shot shows-every
+# the turns: the time, each value, the time between them
+press top
+wait 1.1
+expect screen face
+shot turn-0-clock
+wait 4.5
+film to-temperature 8 3
+wait 1
+expect text °
+expect text .
+shot turn-1-temperature
+wait 3.55
+film to-clock 8 3
+wait 5
+shot turn-2-date
+wait 10
+shot turn-3-humidity
+wait 10
+shot turn-4-lights
+# a tap: the next one
+press top
+press top
+wait 1
+tap 233 233
+wait 1
+expect text °
+expect text .
+zb say probe temp 19.31
+wait 0.15
+shot value-rolls
+wait 1
+expect text .
+# a hard frost has no room for tenths
+zb say probe temp -12.46
+wait 1
+expect no-text .
+shot frost
+zb say probe temp 21.5
+zb say probe humidity 100
+tap 233 233
+wait 1
+tap 233 233
+wait 1
+shot humid
+# it doesn't answer any more: no number; it's removed: its turns go with it
+zb leave probe
+press top
+press top
+wait 1
+tap 233 233
+wait 1
+expect text Climate
+expect no-text °
+shot not-answering
+open home
+wait 1
+touch Climate
+wait 1
+touch Remove
+wait 1
+tap 305 357
+wait 6
+press top
+wait 1
+tap 233 233
+wait 1
+expect text December
+# the face held: the picker; its Edit is the same page
+hold 233 233 0.8
+wait 1
+shot picker
+tap 233 432
+wait 1
+expect screen clock-shows
+expect text appear here
+shot shows-no-thermometer
+swipe back
+wait 1
+expect screen face
+# a notification not seen yet: a dot at the top
+notify home Water leak|Kitchen
+wait 6
+shot unread
+# no time: it says so, and a tap sets it
+press top
+press top
+wait 1
+console time unset
+wait 1
+expect text Time not set
+shot no-time
+tap 233 233
+wait 1
+expect screen date & time

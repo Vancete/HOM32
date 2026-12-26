@@ -1,5 +1,5 @@
 // The home hub: what this firmware is for. Its screens, on the frame loop:
-//   hub.c      the devices by room (FIG_SCREEN_HUB, over the watch face), the rooms' blind, the face's values, the tile, and
+//   hub.c      the devices by room (FIG_SCREEN_HUB, over the watch face), the rooms' blind, the face's values, and
 //              the alarm for water and smoke
 //   control.c  a light's brightness and white, a blind's position, a thermostat
 //   device.c   one device: its state, name, room, what it is, Remove
@@ -23,8 +23,6 @@ extern const fig_screen_t FIG_SCREEN_HUB, FIG_SCREEN_PAIR, FIG_SCREEN_ZIGBEE;
 void fig__hub_frame(void);
 /// The screen stays on: devices are being let in.
 bool fig__hub_keep_on(void);
-/// Every light off that is on and answers: how many.
-int hub_lights_off(void);
 
 // ----- control.c, device.c -----
 

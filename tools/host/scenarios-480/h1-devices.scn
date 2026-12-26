@@ -181,15 +181,17 @@ tap 305 357
 wait 1
 expect no-dialog
 zb say sink alarm 0
-# the face's own: the lights, a thermometer, the tile that turns them off
-swipe left
+# the lights that are on, off at once: the list's first row
+open home
 wait 1
-shot tile
-tap 233 420
+touch Lights off
 wait 1
 expect device desk on 0
 expect device wall on.2 0
-shot tile-off
+expect no-text Lights off
+shot lights-off
+press top
+wait 1
 press side
 wait 1
 expect screen home

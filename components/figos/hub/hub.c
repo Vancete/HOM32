@@ -1,7 +1,7 @@
 // The devices (hub.h), over the watch face: a swipe up or the bottom button opens them. By room; a tap switches what switches
 // and opens what has only a value (a blind, a thermostat: control.c); a tap on what only measures, or holding any of them,
 // opens its page (device.c: a light's brightness is there). The top bar's button is the room, its blind the rooms. The list ends with Settings and, as its action,
-// Add device (pair.c). On the watch face: how many lights are on, and a tile that turns them off.
+// Add device (pair.c). For the watch faces' slots: how many lights are on, a temperature.
 //
 // Water or smoke rings, whatever shows: the screen comes on, a dialog says where, and a sound repeats until it's answered.
 #include "hub.h"
@@ -12,6 +12,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "zigbee.h"
+#include "tall.h"
 
 extern const fig_screen_t FIG_SCREEN_SETTINGS;
 #define ROOMS 12
@@ -29,18 +30,17 @@ static int lights_on(bool all)
     for (int i = 0; i < fig_things_count(); i++) n += lit(fig_things_at(i)) && (all || here(fig_things_at(i)));
     return n;
 }
-static int off(bool all)
+static int off(void)
 {
     // (a change may move the list's order: the ids first)
     int n = 0, done = 0;
     char (*ids)[24] = heap_caps_malloc(FIG_THINGS_MAX * 24, MALLOC_CAP_SPIRAM);
     if (!ids) return 0;
-    for (int i = 0; i < fig_things_count(); i++) { const fig_thing_t *t = fig_things_at(i); if (lit(t) && (all || here(t))) memcpy(ids[n++], t->id, 24); }
+    for (int i = 0; i < fig_things_count(); i++) { const fig_thing_t *t = fig_things_at(i); if (lit(t) && here(t)) memcpy(ids[n++], t->id, 24); }
     for (int i = 0; i < n; i++) done += fig_thing_set(ids[i], FIG_THING_ON, 0) == FIG_OK;
     heap_caps_free(ids);
     return done;
 }
-int hub_lights_off(void) { return off(true); }
 /// The rooms there are, in the list's order.
 static int rooms(const char *out[ROOMS])
 {
@@ -118,7 +118,7 @@ static void tap(float x, float y)
     if (k == -1 || listVer != fig_things_version()) return;    // (it changed since it was drawn: that row may be another's)
     if (k == HUB_FOOTER) { fig_sfx(FIG_SFX_CLICK); fig_nav_push(&FIG_SCREEN_PAIR, FIG_ENTER_PUSH); return; }
     if (k == T_SETTINGS) { fig_sfx(FIG_SFX_CLICK); fig_nav_push(&FIG_SCREEN_SETTINGS, FIG_ENTER_PUSH); return; }
-    if (k == T_LIGHTS) { fig_sfx(off(false) ? FIG_SFX_CLICK : FIG_SFX_FAILURE); return; }
+    if (k == T_LIGHTS) { fig_sfx(off() ? FIG_SFX_CLICK : FIG_SFX_FAILURE); return; }
     const fig_thing_t *t = fig_things_at(k);
     if (!t) return;
     if (!t->can || !t->reachable) { fig_sfx(FIG_SFX_CLICK); hub_device(t->id); return; }
@@ -156,7 +156,7 @@ static const fig_top_bar_t *bar(void)
 const fig_screen_t FIG_SCREEN_HUB = { .name = "home", .app = &HUB_APP, .time = true, .enter = enter, .step = step, .draw = draw, .press = press,
                                       .tap = tap, .drag = drag, .top_bar = bar };
 
-// ===== the watch face's values and the tile =====
+// ===== the watch face's values =====
 
 static bool on_get(fig_comp_type_t type, fig_comp_data_t *d)
 {
@@ -189,26 +189,7 @@ static const fig_comp_provider_t LIGHTS_ON = { .id = "home.on", .name = "Lights 
 static const fig_comp_provider_t WARMTH = { .id = "home.warm", .name = "Temperature", .types = FIG_COMP_T(FIG_COMP_SHORT_TEXT), .get = warm_get };
 static const fig_comp_provider_t *const COMPS[] = { &LIGHTS_ON, &WARMTH, NULL };
 
-static void tile_draw(const fig_xf_t *f, float a)
-{
-    const fig_theme_t *th = fig_theme();
-    const int n = lights_on(true);
-    char b[8];
-    if (!fig_things_count()) {
-        fig_icon(f, FIG_ICON_HOME, FIG_REF_C, 190, FIG_ICON_SIZE_XL, th->primary, a);
-        fig_text_mid(&FIG_TYPE_TITLE_SMALL, "No devices yet", f, FIG_REF_C, 262, th->onSurfaceVariant, a);
-        return;
-    }
-    snprintf(b, sizeof b, "%d", n);
-    fig_icon(f, FIG_ICON_LIGHTBULB, FIG_REF_C - 44, 196, FIG_ICON_SIZE_L, n ? th->primary : th->outline, a);
-    fig_text_mid(&FIG_TYPE_NUMERAL_MEDIUM, b, f, FIG_REF_C + 26, 196, th->onSurface, a);
-    fig_text_mid(&FIG_TYPE_TITLE_SMALL, n == 1 ? "light on" : "lights on", f, FIG_REF_C, 268, th->onSurfaceVariant, a);
-}
-static const char *tile_button(int *icon) { *icon = -1; return lights_on(true) ? "All off" : fig_things_count() ? NULL : "Open"; }
 static void open(void) { if (fig_nav_has(&FIG_SCREEN_HUB)) fig_nav_jump(NULL); fig_nav_push(&FIG_SCREEN_HUB, FIG_ENTER_PUSH); }
-static void tile_press(void) { if (lights_on(true)) fig_sfx(hub_lights_off() ? FIG_SFX_CLICK : FIG_SFX_FAILURE); else open(); }
-static void tile_tap(float x, float y) { (void)x; (void)y; fig_sfx(FIG_SFX_CLICK); fig_nav_open_from(FIG_REF_C, FIG_REF_C, 120); open(); }
-static const fig_tile_t TILE = { .draw = tile_draw, .button = tile_button, .on_button = tile_press, .tap = tile_tap };
 
 // ===== water and smoke =====
 
@@ -269,7 +250,7 @@ void fig__hub_frame(void)
         if (t >= ringEnd) ringEnd = 0;
         else if (t >= ringNext) { fig_sfx_gain(FIG_SFX_ALARM, 2.0f); ringNext = t + 3; }
     }
-    hub_pair_frame(); hub_device_frame();
+    hub_pair_frame(); hub_device_frame(); fig__tall_frame();
     hub_rows_sweep(&M, &FIG_SCREEN_HUB);
 }
 static void on_frame(float dt) { (void)dt; }                   // (its time comes with fig_wake_at; the work is fig__hub_frame's)
@@ -278,5 +259,5 @@ static void on_start(void) { hold.row = -1; zb_init(); }
 extern const fig_app_icon_t HUB_ICON;          // hub_icon.c (tools/gen-app-icons.py, design/round-shell/icons/home.svg)
 const fig_app_t HUB_APP = { .icon_image = &HUB_ICON,
     .id = "home", .name = "Home", .icon = FIG_ICON_HOME, .seed = 0xF3AE07,
-    .on_start = on_start, .on_frame = on_frame, .on_open = open, .tile = &TILE, .complications = COMPS,
+    .on_start = on_start, .on_frame = on_frame, .on_open = open, .complications = COMPS,
 };

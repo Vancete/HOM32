@@ -39,6 +39,7 @@ typedef enum {
     TF_GSF_W760_WD100_OP86_TNUM_DIGITS,   // Google Sans Flex wght 760 wdth 100 opsz 86 ROND 100 slnt 0 tabular figures (digits, colon, hyphen only)
     TF_GSF_W520_WD100_OP59_TNUM_R50_DIGITS,   // Google Sans Flex wght 520 wdth 100 opsz 59 ROND 50 slnt 0 tabular figures (digits, colon, hyphen only)
     TF_GSF_W520_WD100_OP52_TNUM_R0_DIGITS,   // Google Sans Flex wght 520 wdth 100 opsz 52 ROND 0 slnt 0 tabular figures (digits, colon, hyphen only)
+    TF_GSF_W400_WD25_OP144_TNUM_VALUES,   // Google Sans Flex wght 400 wdth 25 opsz 144 ROND 100 slnt 0 tabular figures (figures and their signs only)
     TF_MONO,   // MonaspaceNeon-Medium.otf
     TF_MONA_MEDIUM,   // MonaSans-Medium.ttf
     TF_MONA_SEMIBOLD,   // MonaSans-SemiBold.ttf
@@ -87,3 +88,4 @@ extern const text_font_info text_fonts[TF_COUNT];
 #define TF_FACE_BOLD TF_GSF_W760_WD100_OP86_TNUM_DIGITS
 #define TF_FACE_COMPANION TF_GSF_W520_WD100_OP59_TNUM_R50_DIGITS
 #define TF_FACE_CARD TF_GSF_W520_WD100_OP52_TNUM_R0_DIGITS
+#define TF_FACE_TALL TF_GSF_W400_WD25_OP144_TNUM_VALUES

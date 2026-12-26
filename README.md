@@ -13,7 +13,7 @@ No cloud, no account, no phone: the devices, their rooms and their controls are 
 </p>
 
 <p align="center">
-<img src="docs/images/hub.png" width="760" alt="Six screens: the clock with how many lights are on and the temperature, the devices by room, a light's brightness and white, a thermostat, a device being added, and the keyboard for a Wi-Fi password">
+<img src="docs/images/hub.png" width="760" alt="Six screens: the clock, the devices by room, a light's brightness and white, a thermostat, a device being added, and the keyboard for a Wi-Fi password">
 </p>
 
 The hub is a Zigbee coordinator. It makes the network, lets devices in, and shows them by room: lights, plugs, blinds,
@@ -35,7 +35,8 @@ simulator. [docs/known-issues.md](docs/known-issues.md) lists what isn't verifie
 | Hold a device | its page: brightness, name, room, Remove |
 | The button at the top of the devices | the rooms |
 | Add device | lets devices in for three minutes, while the page shows |
-| Swipe left, right or down from the clock | the hub's tile, the notifications, quick settings |
+| Swipe right or down from the clock | the notifications, quick settings |
+| Settings › Clock shows | what takes turns with the time: the date, a thermometer's temperature or humidity, the lights that are on |
 | Swipe right | back |
 | Top button | the clock, and from the clock the devices |
 

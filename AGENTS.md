@@ -28,7 +28,7 @@ ESP32-S3 boards still build; they have no 802.15.4 radio, so their hub has no de
 
 | Path | What |
 | --- | --- |
-| `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the tile, the water and smoke alarm), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
+| `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the water and smoke alarm), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
 | `components/figos/sys/` | the system: `os.c` (the frame loop), `nav.c` (screens), `face.c`, `home.c`, `settings_app.c`, `wifi_ui.c`, `keyboard.c`, `qs.c` (quick settings), `recovery.c`, `tour.c` … |
 | `components/figos/ui/` | the toolkit: lists, dialogs, sliders, the circular controls, the top bar, the glass's outline |
 | `components/figos/core/` | the boards, drawing (`gfx_bands.c` on the C6), text, theme, audio, settings, store, Wi-Fi, the things (`things.c`), the radio's scan (`radio.c`), the console |
@@ -111,7 +111,7 @@ never copy one), `hub_rows_begin`, `hub_row(R, kind, tag, icon, label, sub)` …
 ## How the screens fit together
 
 - **The root is the watch face.** A swipe up or the bottom button opens the devices (`FIG_SCREEN_HUB`), over it. A swipe
-  left shows the hub's tile, right the notifications, down the quick settings.
+  right shows the notifications, down the quick settings; to the left there is nothing (the hub has no tile).
 - **On the devices**, a tap switches what switches and opens what has only a value; holding a device opens its page. The
   top bar's button is the room, its blind the rooms. "Settings" is a row of the list, "Add device" its EdgeButton.
 - **The Zigbee network's page** is a row in Settings. Wi-Fi is there too: a list of networks and the password typed on
@@ -130,7 +130,8 @@ design/round-shell/nav-model.md has the reasoning.
 | Swipe down from the top edge (56 px) | on the face, its notifications and tiles: quick settings. Inside the hub: the top bar's blind |
 | Swipe right | back, from anywhere; under `FIG_SWIPE_CONTENT` only from the left edge band (32 px) |
 | Swipe up on the face | the devices |
-| Swipe left / right on the face | the tile / the notifications |
+| Swipe right on the face | the notifications (a swipe left: the tiles of apps that have one; the hub has none) |
+| Tap on the Tall face | the next of the values that take turns with the time |
 | Any press or tap with the screen off | turns it on, and does nothing else |
 
 **How a drag is read** (one recogniser for every screen; design/round-shell/nav-model.md §4): past the 16 px slop the
@@ -251,9 +252,16 @@ blind folds, then `.pick`), `_SUBMENU`, `_INFO` (a fact). A blind has two rows o
 
 ## The watch face and the tile (`fig_face.h`, `fig_tile_t`)
 
-The OS has four faces and draws every value itself. The hub gives them typed data (`fig_comp_provider_t`: "Lights on",
-"Temperature") and says when it changes (`fig_comp_changed("home.on")`); at most 7 visible characters; no data is "--". Its
-tile (`fig_tile_t`) draws the main slot (y 110…340), and the OS its title and its EdgeButton ("Lights off").
+The face is **Tall** on the square glass (`sys/tall.c`): the time alone, in narrow figures 289 px tall, its colon beating once
+a second. What the user picks in Settings › Clock shows (also Edit in the picker, a long press on the face) takes turns with
+it, a few seconds each, under its name: the date, the lights that are on, a device's temperature or humidity. **A new kind of
+value** is a kind in `value_page()`, a word in `read_settings()` and `save()`, a row in `build()` and a line in `h6-clock.scn`;
+its characters must be in `VALUE_CHARS` of `tools/fonts/build-fonts.py` (figures and `. % ° -`).
+
+The other four faces are in the picker, and the OS draws every value of theirs itself. The hub gives them typed data (`fig_comp_provider_t`: "Lights on",
+"Temperature") and says when it changes (`fig_comp_changed("home.on")`); at most 7 visible characters; no data is "--".
+An app's tile (`fig_tile_t`, a page right of the face) draws the main slot (y 110…340), and the OS its title and its EdgeButton;
+the hub has none.
 
 ## Toolkit (`fig_widgets.h`, `fig_list.h`, `fig_dialog.h`)
 

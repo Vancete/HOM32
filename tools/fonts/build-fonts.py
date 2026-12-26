@@ -106,8 +106,11 @@ FACE_ROLES = [
     ("FACE_BOLD",      86, 86, 760, 100, -2.0, True, 100),   # 172 px, "Bold": rounded, heavy
     ("FACE_COMPANION", 59, 59, 520, 100, -0.5, True, 50),    # 118 px, the Companion face
     ("FACE_CARD",      52, 52, 520, 100, -0.5, True, 0),     # 104 px, "Reveal" (on the card)
+    ("FACE_TALL",     198, 198, 400, 25, -4.0, True, 100, "values"),   # 396 px at the narrowest width: figures 289 px tall
 ]
 FACE_CHARS = sorted({ord(c) for c in "0123456789:-"} | {0x20})
+VALUE_CHARS = sorted(set(FACE_CHARS) | {ord(c) for c in ".%\u00b0\u2212"})   # Tall also shows values: "18.9°", "47%"
+OPSZ_MAX = 144              # the axis ends there
 
 # Latin, Latin-1, the UI's punctuation (… “ ” ‘ ’ – — • · × are in it; ✓ is not in Google Sans Flex: text.c falls
 # back to Monaspace Neon for it)
@@ -147,14 +150,15 @@ def instance_key(role):
     name, size, _, wght, wdth, _, tnum = role[:7]
     if name in OPSZ_PX:
         size = size * PX_PER_SP
+    size = min(size, OPSZ_MAX)
     rond = role[7] if len(role) > 7 else ROND
-    digits = len(role) > 7                                   # the face roles: digits only
+    digits = role[8] if len(role) > 8 else len(role) > 7     # the face roles: digits only ("values": and what values need)
     return (wght, wdth, size, tnum, rond, digits)
 
 
 def _suffix(key):
     wght, wdth, opsz, tnum, rond, digits = key
-    return (f"-r{rond}" if rond != ROND else "") + ("-digits" if digits else "")
+    return (f"-r{rond}" if rond != ROND else "") + (f"-{digits}" if isinstance(digits, str) else "-digits" if digits else "")
 
 
 def instance_name(key):
@@ -259,7 +263,7 @@ def kern_table(nglyphs: int, pairs: dict) -> DefaultTable:
 
 def build_instance(vf_bytes: bytes, key, out: Path):
     wght, wdth, opsz, tnum, rond, digits = key
-    unicodes = FACE_CHARS if digits else UNICODES
+    unicodes = VALUE_CHARS if digits == "values" else FACE_CHARS if digits else UNICODES
     vf = TTFont(io.BytesIO(vf_bytes))
     created = vf["head"].created
     font = instancer.instantiateVariableFont(
@@ -298,7 +302,7 @@ def write_registry(main: Path, instances, roles):
     for key in instances:
         wght, wdth, opsz, tnum, rond, digits = key
         h.append(f"    {c_id(key)},   // Google Sans Flex wght {wght} wdth {wdth} opsz {opsz} ROND {rond} slnt {SLNT}"
-                 f"{' tabular figures' if tnum else ''}{' (digits, colon, hyphen only)' if digits else ''}")
+                 f"{' tabular figures' if tnum else ''}{' (figures and their signs only)' if digits == 'values' else ' (digits, colon, hyphen only)' if digits else ''}")
     for name, path in EXTERNAL:
         h.append(f"    TF_{name},   // {Path(path).name}")
     h += ["    TF_COUNT", "} text_font_id;", "",
@@ -321,27 +325,34 @@ def write_registry(main: Path, instances, roles):
     for name, path in EXTERNAL:
         c.append(f'    [TF_{name}] = {{ "{Path(path).stem}", tf_{name.lower()} }},')
     c += ["};", "", f"// The Wear type scale at {PX_PER_SP} px per sp: font, size (em) px, line height px, tracking px."]
+    small, large = [], []                                    # consecutive roles with a size of their own on a small panel
+    def small_done():
+        if small:
+            c.extend(["#if FIG_W < 300"] + (SMALL_PANEL_WHY if len(small) > 1 else []) + small + ["#else"] + large + ["#endif"])
+            small.clear(), large.clear()
     for role in roles:
         name, size, line, wght, wdth, tr, tnum = role[:7]
         k = PX_PER_SP
+        if name not in SMALL_PANEL:
+            small_done()
         if isinstance(tr, tuple):
             c.append(f"const fig_text_style_t FIG_TYPE_{name} = {{ TF_{name}, {size * k}, {line * k}, {tr[0] * k:.1f}f }};")
             c.append(f"const fig_text_style_t FIG_TYPE_{name}_BOTTOM = {{ TF_{name}, {size * k}, {line * k}, {tr[1] * k:.1f}f }};")
         elif name in SMALL_PANEL:
-            # a small panel (the CrowPanel's 240 px, drawn at 0.515 of the 466 reference): the smallest roles a step
-            # larger, so none lands under 12 panel px (design/os/multi-size.md section 3.3)
             ss, sl, st = SMALL_PANEL[name]
-            c.append("#if FIG_W < 300")
-            c.append(f"const fig_text_style_t FIG_TYPE_{name} = {{ TF_{name}, {ss}, {sl}, {st:.1f}f }};")
-            c.append("#else")
-            c.append(f"const fig_text_style_t FIG_TYPE_{name} = {{ TF_{name}, {size * k}, {line * k}, {tr * k:.1f}f }};")
-            c.append("#endif")
+            small.append(f"const fig_text_style_t FIG_TYPE_{name} = {{ TF_{name}, {ss}, {sl}, {st:.1f}f }};")
+            large.append(f"const fig_text_style_t FIG_TYPE_{name} = {{ TF_{name}, {size * k}, {line * k}, {tr * k:.1f}f }};")
         else:
             c.append(f"const fig_text_style_t FIG_TYPE_{name} = {{ TF_{name}, {size * k}, {line * k}, {tr * k:.1f}f }};")
+    small_done()
     (main / "text_fonts.c").write_text("\n".join(c) + "\n")
 
 
 # The small panel's sizes (px, line px, tracking px) for the roles that would land under 12 panel px at 240
+SMALL_PANEL_WHY = [
+    "// A small panel (the CrowPanel's 240 px, every screen drawn at 0.515 of the 466 reference): the smallest roles a step",
+    "// larger, so none lands under 12 panel px (design/os/multi-size.md section 3.3's floor) on an LCD that shows them",
+    "// softer than the AMOLED does. Lines grow with them; the larger roles are as they are."]
 SMALL_PANEL = {
     "LABEL_SMALL": (27, 32, 0.6),
     "BODY_SMALL": (26, 30, 0.6), "BODY_SMALL_PROMINENT": (26, 30, 0.6),

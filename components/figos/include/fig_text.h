@@ -45,7 +45,7 @@ extern const fig_text_style_t FIG_TYPE_NUMERAL_EXTRA_LARGE, FIG_TYPE_NUMERAL_EXT
 // size of 96 px, so a value sets tight ("21", not "2 1"); scale it with fig_text_scaled.
 extern const fig_text_style_t FIG_TYPE_NUMERAL_DISPLAY;
 // The watch faces' times (face.c; digits, the colon and the hyphen only): Modular 134 px, Bold 172, Companion 118, Card 104.
-extern const fig_text_style_t FIG_TYPE_FACE_MODULAR, FIG_TYPE_FACE_BOLD, FIG_TYPE_FACE_COMPANION, FIG_TYPE_FACE_CARD;
+extern const fig_text_style_t FIG_TYPE_FACE_MODULAR, FIG_TYPE_FACE_BOLD, FIG_TYPE_FACE_COMPANION, FIG_TYPE_FACE_CARD, FIG_TYPE_FACE_TALL;
 
 /// The same style k times as large (size, line height and tracking; the font stays: its optical size doesn't change).
 fig_text_style_t fig_text_scaled(const fig_text_style_t *st, float k);

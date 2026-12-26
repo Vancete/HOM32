@@ -21,7 +21,31 @@ face, as Pixel's photo faces are.
 Do not use a complication or the face for connection or system status. No face shows connection text. A provider that
 cannot get data returns NO_DATA ("--"), and the app explains the problem on its own screens or in one notification.
 
-## 2. The four faces
+## 2. The faces
+
+### Tall (code `tl`, `sys/tall.c`)
+
+The time alone, as large as the glass allows: `FIG_TYPE_FACE_TALL`, 396 px at the narrowest width of Google Sans Flex (wdth
+25, wght 400, ROND 100), figures 289 px tall, centred. It is the default on a square glass. On a round one, whose curve would
+cut figures that wide, it is drawn at 0.85 and Modular is the default. No date, no slots, no hero.
+
+- **The colon** is at the figures' middle and beats: half a second there, half a second gone, on
+  `FIG_SPRING_WEAR_FAST_EFFECTS`. Only its box is sent.
+- **The turns.** The time can take turns with up to 8 values the user picks. Each page shows for the same time (5 s at first;
+  10 or 30), and the time comes back after every value, so it is never more than one page away. The face always comes back to
+  the time: when the screen turns on, and when another screen over it goes.
+- **A value** has the time's figures and, 32 px under them, its icon and its name in `FIG_TYPE_TITLE_SMALL`, dim. The date is
+  the day's number over "Saturday, December". A temperature has one decimal unless it doesn't fit (−10.5°: −10°). A device that
+  doesn't answer or has said nothing yet is "--"; one that has left the home has no turn.
+- **A tap** goes to the next value, or to the time after the last. With no time set the face says so and a tap sets it.
+- **What it shows** is a page of its own, Settings › Clock shows: a switch a value, and how often. The picker's Edit opens the
+  same page, since there are no slots.
+- **The OS's layer** is at 12 o'clock here, because the figures reach 9 and a value's name is at 6: the unread dot at
+  (233, 44), and the ongoing chip there with the dot beside it.
+- The values come from `fig_things.h`, not from providers: a provider is one value of one app, and these are one for every
+  device the home has.
+
+### The four with slots
 
 All four draw the time from a type role of its own, the date as the day's name and its number in a tonal chip, the OS's
 unread dot at 9 o'clock and the ongoing chip at 6 o'clock. None shows seconds, so a face sends nothing between minutes
@@ -30,14 +54,14 @@ to 24-hour (`fig__clock_24h`). Bold pads the hour (09 over 41).
 
 | Face | Code | Time | Slots: id, shape, centre, size, type order, default providers | Hero |
 | --- | --- | --- | --- | --- |
-| Modular (the default) | `md` | `FIG_TYPE_FACE_MODULAR`: 134 px, wght 540, ROND 0, one line, top at y 100; date top at y 62 | `l` circle (118, 306) d 92, RV ST SI, `sys.battery`; `b` circle (233, 306) d 92, ST SI RV, `stopwatch.time`; `r` circle (348, 306) d 92, RV ST SI, `timer.left` then `stopwatch.time` | none |
+| Modular (the default on a round glass) | `md` | `FIG_TYPE_FACE_MODULAR`: 134 px, wght 540, ROND 0, one line, top at y 100; date top at y 62 | `l` circle (118, 306) d 92, RV ST SI, `sys.battery`; `b` circle (233, 306) d 92, ST SI RV, `stopwatch.time`; `r` circle (348, 306) d 92, RV ST SI, `timer.left` then `stopwatch.time` | none |
 | Bold | `bd` | `FIG_TYPE_FACE_BOLD`: 172 px, wght 760, ROND 100, the hour (top y 24) over the minutes (top y 250), in the face colour's bold tone | `m` inline at y 227, at most 150 px wide, ST RV SI, `sys.battery`; it sits 22 px right of the date ("MON 12" in `FIG_TYPE_TITLE_MEDIUM`), the pair centred | none |
 | Companion | `co` | `FIG_TYPE_FACE_COMPANION`: 118 px, wght 520, ROND 50, top at y 84; date top at y 58 | `l` circle (76, 300) d 88, RV ST SI, `sys.battery`; `r` circle (390, 300) d 88, RV ST SI, `timer.left` then `stopwatch.time` | box (135, 214) 196 × 146, caption at y 362 |
 | Card | `cd` | `FIG_TYPE_FACE_CARD`: 104 px, wght 520, ROND 0, on a 316 × 200 card at (75, 88), corner radius 60; date top at y 102, time top at y 136 | `c` chip at (233, 262), at most 200 px wide, ST RV SI, `sys.battery`; `l` circle (140, 362) d 84, ST SI RV, `stopwatch.time`; `r` circle (326, 362) d 84, RV ST SI, `timer.left` then `stopwatch.time` | none |
 
 Type codes: RV is RANGED_VALUE, ST is SHORT_TEXT, SI is SMALL_IMAGE.
 
-- Modular is the default face because it has the most room: three slots and a large one-line time.
+- Of these, Modular has the most room: three slots and a large one-line time.
 - Companion is offered in the picker only when an installed app has a hero. Installing an app never changes the face.
 - A product built on figOS may name its own default provider for a slot (`fig__face_product_default`, a weak function);
   it is tried before the OS's defaults.
@@ -187,7 +211,9 @@ phase (`same_as = "pomodoro.left"`, status "Focus %T" or "Break %T").
 - The picker is also reached from the power menu's Change face and from Settings › Face. Both work when an app is the face.
 
 **Settings** (keys at most 15 characters)
-- `face`: `md`, `bd`, `co` or `cd`.
+- `face`: `tl`, `md`, `bd`, `co` or `cd`.
+- `face.show`: what takes turns with the time on Tall, in order, with commas: `date`, `lights`, `t:<device>` (its
+  temperature), `h:<device>` (its humidity). `face.every`: seconds a page.
 - `fc.<face>.<slot>`: a provider id, or `none` for Nothing (for example `fc.md.l = sys.battery`). Unset: the slot's
   defaults, the first one present.
 - An assigned provider whose app is gone leaves its slot empty. It does not fall back to another app.
@@ -200,6 +226,9 @@ phase (`same_as = "pomodoro.left"`, status "Focus %T" or "Break %T").
 | What | Motion | What it sends |
 | --- | --- | --- |
 | Minute change | each changed digit rolls: the old one rises 32 % of the size and fades out, the new one rises in, on `FIG_SPRING_WEAR_SLOW_EFFECTS`, clipped to the time's line box | the time's box |
+| Tall: the minute, a value that changes | each changed figure rises 16 % of the size and fades out, the new one rises in, on `FIG_SPRING_WEAR_SLOW_EFFECTS`; under a value's name nothing is drawn over it | those figures' boxes |
+| Tall: another page | the same for every figure, each 35 ms after the one on its left; the name fades out, then the next one in | the figures' box |
+| Tall: the colon | §2 | its box |
 | Wake | the time scales from 0.94 to 1; the slots scale from 0.8 to 1 and fade in at 60, 105 and 150 ms; the hero scales from 0.9 at 40 ms; all on `FIG_SPRING_WEAR_STANDARD_DEFAULT_SPATIAL`. The time does not fade | full frames for the wake |
 | A value changes | §4 | the slot's box |
 | Ongoing chip | §6 | the chip's box |

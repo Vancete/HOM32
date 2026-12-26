@@ -9,7 +9,8 @@ follows about other kinds was tested with made-up ones in the simulator, which s
 
 | Screen | What | File |
 | --- | --- | --- |
-| The watch face | the time; how many lights are on; a temperature. A swipe left: a tile that turns every light off | `sys/face.c`, `hub/hub.c` |
+| The watch face | the time as large as the glass, taking turns with what the user picked: the date, the lights that are on, a temperature, a humidity | `sys/tall.c`, `sys/face.c` |
+| Settings › Clock shows | what takes turns with the time, and how often | `sys/tall.c` |
 | Home | the devices by room. A tap switches what switches, opens what has only a value; holding one opens its page. The rooms are in the blind of the top bar's button; Settings is a row, Add device the bottom button | `hub/hub.c` |
 | A device | its state, name, room, brightness, how well it is heard, its battery, maker and model, Remove | `hub/device.c` |
 | A light, blinds, a thermostat | the value as the whole screen | `hub/control.c` |

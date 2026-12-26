@@ -22,6 +22,8 @@ void fig__face_leave(void);
 void fig__face_change(void);
 /// The face's name (the app's when an app is the face).
 const char *fig__face_name(void);
+/// Tall is the face: Settings has a row for what it shows (sys/tall.h).
+bool fig__face_is_tall(void);
 /// The screen woke: the wake motion.
 void fig__face_wake(void);
 const char *fig__face_edge(int *icon, bool *tonal);

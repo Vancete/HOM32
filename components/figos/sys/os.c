@@ -560,7 +560,7 @@ static void cmd_notify(const char *a, const char *b)
     printf("@ERR notify: no app %s\n", a ? a : "");
 }
 
-// face md|bd|co|cd (that face, at once) | picker | edit | leave | reload | app ID (that app as the face) | off (a face again)
+// face tl|md|bd|co|cd (that face, at once) | picker | edit | leave | reload | app ID (that app as the face) | off (a face again)
 static char devFace[32];
 static void cmd_face(const char *a, const char *b)
 {

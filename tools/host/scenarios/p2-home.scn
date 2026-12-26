@@ -45,10 +45,7 @@ frames 3
 shot notes-cleared
 wait 1.0
 shot notes-cleared-face
-# the tiles (primary layout: title slot, main slot, EdgeButton): the hub's, then the fixture's timer
-swipe left
-wait 1.2
-shot tile-home
+# the tiles (primary layout: title slot, main slot, EdgeButton): the fixture's timer (the hub has none)
 swipe left
 wait 1.2
 shot tile-timer
