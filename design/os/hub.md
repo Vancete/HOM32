@@ -110,7 +110,7 @@ Temperatures, humidities and watts are kept on flash (`hub/history.c`), 7 days o
 - **Remotes and wall buttons** as such: they join; what they press does nothing yet.
 - **Automations, scenes, groups.** Every light off is a command to each.
 - **Updating a device's firmware**, Green Power, Touchlink, install codes.
-- **Anything over Wi-Fi**: no web page, no Home Assistant, no voice assistant.
+- **Anything over Wi-Fi** but the time and the weather ([weather.md](weather.md)): no web page, no Home Assistant, no voice assistant.
 - At most 40 things, and 32 devices with the hub itself as their parent; more join through a plug or a bulb with mains
   power, which routes.
 
@@ -120,19 +120,19 @@ Temperatures, humidities and watts are kept on flash (`hub/history.c`), 7 days o
    thermometer did as its copy in the simulator does. Two more models are played with the descriptors real ones gave another hub
    (`h5-real.scn`): how they behave on the air, and what the Nous plug divides its watts by, is still to be seen.
 2. **Which thermometer the face shows**, once a home has several: now the first in the list.
-3. **Notices that compare two things** ("it is warmer outside than in"), the first automation a real home asked for.
+3. **Notices that compare two things** ("it is warmer outside than in"), the first automation a real home asked for: the outside is known
+   now, from the weather.
 4. **A real Tuya device** with a driver ([device-files.md](device-files.md)): so far only made-up ones.
-5. **The weather** outside, from Open-Meteo: [weather.md](weather.md).
-6. **Thread**: not beside Zigbee on this chip. The review, with what it takes and the ways there are: [thread.md](thread.md).
-7. **Matter.** A controller keeps certificates and a session for each device over Wi-Fi and Thread. Whether that fits in
+5. **Thread**: not beside Zigbee on this chip. The review, with what it takes and the ways there are: [thread.md](thread.md).
+6. **Matter.** A controller keeps certificates and a session for each device over Wi-Fi and Thread. Whether that fits in
    what is left of this chip's 512 KB wasn't measured, and it is doubtful. What surely fits is a panel for a controller that
    lives somewhere else in the house, as a driver over the HTTPS client.
 
 ## Why the radio's code isn't on the memory card
 
 A C6 runs code from its flash or its RAM, nowhere else: code on a card would have to be copied to one of them first. In RAM
-it doesn't fit. In flash it would take the room it takes now, and flash isn't short: Zigbee's library is about 250 KB of a 3.5 MB
-firmware, and a slot has 1.5 MB free. What is short is RAM (about 150 KB free with Zigbee and Wi-Fi up; Zigbee takes some
+it doesn't fit. In flash it would take the room it takes now, and flash isn't short: Zigbee's library is about 250 KB of a 3.7 MB
+firmware, and a slot has 1.3 MB free. What is short is RAM (about 150 KB free with Zigbee and Wi-Fi up; Zigbee takes some
 50 KB while it runs), and a card doesn't change that. What isn't used costs no RAM now either: the stack starts only
 when there is a network.
 

@@ -27,6 +27,18 @@ static fig_place_t cur;
 static bool loaded;
 static int version = 1;
 
+bool fig_place_chosen(void)
+{
+    char b[24];
+    return settings_get("place.lat", b, sizeof b) && settings_get("place.lon", b, sizeof b);
+}
+void fig_place_clear(void)
+{
+    settings_set("place.lat", NULL); settings_set("place.lon", NULL); settings_set("place.name", NULL);
+    loaded = false;
+    version++;
+}
+
 int fig_place_count(void) { return NC; }
 const fig_place_t *fig_place_at(int i) { return i >= 0 && i < NC ? &CITIES[i] : NULL; }
 

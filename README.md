@@ -49,14 +49,16 @@ simulator. [docs/known-issues.md](docs/known-issues.md) lists what isn't verifie
 | The button at the top of the devices | the rooms |
 | Add device | lets devices in for three minutes, while the page shows |
 | Swipe right or down from the clock | the notifications, quick settings |
-| Settings › Clock shows | what takes turns with the time: the date, a thermometer's temperature or humidity, the lights that are on |
+| Settings › Clock shows | what takes turns with the time: the date, a thermometer's temperature or humidity, the lights that are on, the weather |
+| Settings › Weather | a city, looked for by its name: its weather now and the next five days |
 | Swipe right | back |
 | Middle button | the clock, and from the clock the devices |
 | Settings › Buttons | what each button does, pressed, pressed twice or held: a light or a plug on and off too |
 | Settings › History | how long the measurements are kept, and of which devices |
 | Settings › Language | English or Spanish |
 
-Wi-Fi is only for the time. It is joined in Settings › Wi-Fi, by typing the password on the screen, or from a computer over USB.
+Wi-Fi is for the time and, if you pick a city, its weather, which comes from [Open-Meteo.com](https://open-meteo.com/) (free, without
+an account, not for commercial use). It is joined in Settings › Wi-Fi, by typing the password on the screen, or from a computer over USB.
 
 ## Run it on your computer
 
@@ -93,7 +95,8 @@ The first flash replaces the factory firmware. [docs/recovery.md](docs/recovery.
 - [Getting started](docs/getting-started.md): the tools, the simulator, flashing, Wi-Fi, the first device.
 - [Drivers](docs/drivers.md): a text file for a device that strays from the standard, Tuya's among them.
 - [How the hub works](design/os/hub.md): its screens, its Zigbee side, what comes next.
-- Two reviews, nothing built: [a weather forecast](design/os/weather.md) and [Thread](design/os/thread.md).
+- [The weather](design/os/weather.md): where it comes from, what is sent for it.
+- A review, nothing built: [Thread](design/os/thread.md).
 - [The board](design/os/esp32-c6.md): drawing without a frame buffer, memory, flash.
 - [Recovery](docs/recovery.md): safe mode, crashes, resets, reflashing.
 - [Known issues](docs/known-issues.md): what isn't verified, what isn't built, the hardware's limits.

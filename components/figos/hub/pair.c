@@ -95,9 +95,9 @@ const fig_screen_t FIG_SCREEN_PAIR = { .name = "add device", .app = &HUB_APP, .e
 #define CHART_H 210
 static uint32_t airVer;
 static const char *strength(int rssi) { return rssi > -55 ? TR("strong") : rssi > -75 ? TR("good") : rssi > -87 ? TR("weak") : TR("very weak"); }
-static void chart(const fig_xf_t *f, float a, float w, float h)
+static void chart(const fig_xf_t *f, float a, float w, float h, int tag)
 {
-    (void)h;
+    (void)h; (void)tag;
     const fig_theme_t *th = fig_theme();
     const fig_radio_scan_t *s = fig_radio_last();
     const int mine = zb_net()->state == ZB_ON ? zb_net()->channel : s->running ? 0 : fig_radio_best();

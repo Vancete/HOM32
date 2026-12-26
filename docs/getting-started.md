@@ -188,7 +188,7 @@ while it runs. Its files are in `~/.hom32/board` (`FIGOS_BOARD_DIR` changes it).
 
 ## 5. Wi-Fi
 
-Wi-Fi gives the device the time. Zigbee needs none of it. The device keeps up to four networks, and saves one only after it
+Wi-Fi gives the device the time and, once a city is picked, its weather. Zigbee needs none of it. The device keeps up to four networks, and saves one only after it
 has joined it.
 
 1. **On the device:** Settings › Wi-Fi, tap a network and type its password.

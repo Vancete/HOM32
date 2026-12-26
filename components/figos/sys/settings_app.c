@@ -18,6 +18,7 @@
 #include "widgets.h"
 #include "../hub/history.h"
 #include "../hub/hub.h"
+#include "../hub/weather.h"
 #include "../hub/zigbee.h"
 #include "buttons.h"
 #include "tall.h"
@@ -123,11 +124,12 @@ const char *fig__device_name(void)
 
 // The rows, in their order, and those this board shows (fig_hw.h): Zigbee only with its radio; Volume is Lights on a board
 // with LEDs and no speaker; Battery only with one. sRow[k] is the row shown k-th (1…), sN how many with the header.
-enum { ROW_WIFI, ROW_ZIGBEE, ROW_HISTORY, ROW_VOLUME, ROW_DISPLAY, ROW_SHOWS, ROW_BATTERY, ROW_BUTTONS, ROW_CARD, ROW_SYSTEM, ROW_TIME, ROW_LANG, ROW_ABOUT, NROWS };
+enum { ROW_WIFI, ROW_ZIGBEE, ROW_HISTORY, ROW_WEATHER, ROW_VOLUME, ROW_DISPLAY, ROW_SHOWS, ROW_BATTERY, ROW_BUTTONS, ROW_CARD, ROW_SYSTEM, ROW_TIME, ROW_LANG, ROW_ABOUT, NROWS };
 extern const fig_screen_t FIG_SCREEN_BUTTONS, FIG_SCREEN_CARD, FIG_SCREEN_DATETIME, FIG_SCREEN_LANGUAGE, FIG_SCREEN_LIGHTS, FIG_SCREEN_SYSTEM;
 static const struct { int icon; const char *label; const fig_screen_t *to; } ROWS[NROWS] = {
     [ROW_WIFI] = { FIG_ICON_WIFI, "Wi-Fi", &FIG_SCREEN_WIFI }, [ROW_ZIGBEE] = { FIG_ICON_HUB, "Zigbee", &FIG_SCREEN_ZIGBEE },
     [ROW_HISTORY] = { FIG_ICON_BAR_CHART, TRN("History"), &FIG_SCREEN_HISTORY_SET },
+    [ROW_WEATHER] = { FIG_ICON_PARTLY_CLOUDY_DAY, TRN("Weather"), &FIG_SCREEN_WEATHER },
     [ROW_VOLUME] = { FIG_ICON_VOLUME, TRN("Volume"), &FIG_SCREEN_VOLUME }, [ROW_DISPLAY] = { FIG_ICON_LIGHT_MODE, TRN("Display"), &FIG_SCREEN_DISPLAY },
     [ROW_SHOWS] = { FIG_ICON_TIMELAPSE, TRN("Clock shows"), &FIG_SCREEN_CLOCK_SHOWS }, [ROW_BATTERY] = { FIG_ICON_BATTERY, TRN("Battery"), &FIG_SCREEN_BATTERY },
     [ROW_BUTTONS] = { FIG_ICON_TARGET, TRN("Buttons"), &FIG_SCREEN_BUTTONS }, [ROW_CARD] = { FIG_ICON_SD_CARD, TRN("Memory card"), &FIG_SCREEN_CARD },
@@ -179,6 +181,7 @@ static void settings_fill(void)
         }
         case ROW_ZIGBEE: zigbee_line(sub, n); break;
         case ROW_HISTORY: hist_line(sub, (int)n); break;
+        case ROW_WEATHER: wx_line(sub, (int)n); break;
         case ROW_VOLUME: if (lights) snprintf(sub, n, "%s", TR(LIGHTS_NAME[fig__leds_strength()])); else snprintf(sub, n, volume ? TR("%d of 10") : TR("Muted"), volume); break;
         case ROW_DISPLAY:
             off_after_name(off, sizeof off, fig_screen_off_after());

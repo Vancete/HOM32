@@ -1,0 +1,223 @@
+# The weather (hub/weather.h): no city yet, a city by its name, its page, its turn on the clock; no Wi-Fi, no answer, an
+# answer that makes no sense; what is three hours old; taken away. Open-Meteo's answers are in weather/.
+# (--profile waveshare-c6-amoled-2.16; the hub keeps UTC, 22:57:54 on Saturday 26 December 2026, and the city is an hour ahead)
+seed 7
+set tour.done 1
+radio noise 13 -48
+console clock 1798325874 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
+wait 1.25
+expect screen face
+# nothing is asked before there is a city: the clock's page says how to get one
+push settings
+wait 1
+find Weather
+expect text Pick a city
+shot settings-none
+touch Clock shows
+wait 1
+touch Weather
+wait 1
+expect screen weather
+expect text Pick a city to see
+shot no-city
+# ----- a city by its name -----
+touch Search
+wait 1
+expect screen keyboard
+type M
+wait 0.3
+touch Search
+wait 0.5
+expect screen keyboard
+expect text Two letters or more
+shot too-short
+type ad
+wait 0.3
+shot typed
+# no Wi-Fi
+http offline on
+touch Search
+wait 1.5
+expect screen cities
+expect text No Wi-Fi
+shot search-offline
+http offline off
+# none of that name, and what was typed is still there
+http reply v1/search 200 weather/none.json
+touch Search
+wait 1
+expect text Mad
+touch Search
+wait 1.5
+expect text No city called
+shot search-none
+# those there are
+http reply v1/search 200 weather/cities.json
+http hold
+touch Search
+wait 1
+type rid
+wait 0.3
+touch Search
+wait 1.2
+expect text Looking for
+shot searching
+film searching-ring 6 4
+http release
+wait 1
+shot cities
+find Nebraska
+wait 0.5
+find Comunidad
+wait 0.5
+# ----- its weather -----
+http hold
+http reply v1/forecast 200 weather/night.json
+touch Comunidad
+wait 1.2
+expect screen weather
+expect text Getting the weather
+shot getting
+http release
+wait 1
+expect text Mostly clear
+expect text Feels like 8°
+expect text 54 %
+expect text Today
+expect text Sunday
+shot now
+drag 233 380 233 120 0.3
+wait 1
+shot days
+find Weather data
+wait 0.5
+shot end
+touch On the clock
+wait 0.5
+shot end-on
+expect setting face.show weather
+swipe back
+wait 1
+expect screen clock-shows
+expect text Madrid, 11°
+shot clock-shows
+press top
+wait 1.1
+expect screen face
+wait 4.5
+film to-weather 8 3
+wait 1.5
+expect text Madrid
+shot clock
+# in the devices' list, and in Settings
+swipe up
+wait 1
+expect screen home
+shot home
+touch Weather
+wait 1
+expect screen weather
+swipe back
+wait 1
+# ----- midnight in the city: a day less -----
+press top
+wait 1
+console clock 1798325997 UTC0 Europe/Madrid
+wait 5
+swipe up
+wait 1
+touch Weather
+wait 1
+expect text Today
+expect no-text Sunday
+shot next-day
+# ----- it fails: what is known stays, its age beside it -----
+http fail v1/forecast
+console weather age 1
+wait 2
+expect no-text Open-Meteo doesn
+# three hours on it is no longer the weather now
+console weather age 3
+wait 2
+find Open-Meteo doesn
+wait 0.5
+expect text asked again by itself
+shot stale
+press top
+wait 7
+expect text Madrid
+expect text -
+shot clock-stale
+# and it comes back, a storm of the longest numbers and words
+http reply v1/forecast 200 weather/storm.json
+swipe up
+wait 1
+touch Weather
+wait 2
+expect text Storm with hail
+expect text -10°
+shot storm
+drag 233 380 233 120 0.3
+wait 1
+shot storm-days
+press top
+wait 7
+expect text Madrid
+shot clock-storm
+# ----- answers that make no sense -----
+http reply v1/forecast 200 weather/broken.json
+console weather age 4
+swipe up
+wait 1
+touch Weather
+wait 2
+expect text Open-Meteo doesn
+http reply v1/forecast 200 weather/odd.json
+swipe back
+wait 1
+touch Weather
+wait 2
+expect text Partly cloudy
+expect text 21°
+expect no-text Feels
+shot odd
+http reply v1/search 200 weather/oddcities.json
+touch Another city
+wait 1
+type Krakow
+touch Search
+wait 1.5
+expect text Kraków
+expect no-text Nowhere
+shot odd-cities
+# ----- in Spanish -----
+console lang es
+wait 1
+shot es-cities
+swipe back
+wait 1
+http reply v1/forecast 200 weather/storm.json
+console weather age 1
+swipe back
+wait 1
+touch El tiempo
+wait 2
+expect text Tormenta con granizo
+find Hoy
+wait 0.5
+shot es-storm
+find Datos del tiempo
+wait 0.5
+shot es-end
+# ----- taken away: nothing is asked any more, and it leaves the clock -----
+touch Quitar el tiempo
+wait 1
+expect text Elige una ciudad
+expect no-text Madrid
+shot es-none
+press top
+wait 7
+expect screen face
+expect no-text Madrid
+console weather
+wait 0.2

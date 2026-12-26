@@ -45,7 +45,7 @@ typedef struct {
     int16_t h;                           // HUB_CUSTOM: its height
     fig_button_t b;
     char label[40], sub[120];
-    void (*draw)(const fig_xf_t *f, float a, float w, float h);       // HUB_CUSTOM
+    void (*draw)(const fig_xf_t *f, float a, float w, float h, int tag);       // HUB_CUSTOM
 } hub_row_t;
 typedef struct {
     fig_list_t L;

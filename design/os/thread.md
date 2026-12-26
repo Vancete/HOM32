@@ -25,7 +25,7 @@ and optimised for size:
 | OpenThread's library | 217 KB | 23 KB |
 | its task's stack (the example's) | | 10 KB |
 
-Flash is there: a slot has 1.5 MB free. RAM isn't the first obstacle either: the hub has about 150 KB free with Zigbee and Wi-Fi
+Flash is there: a slot has 1.3 MB free. RAM isn't the first obstacle either: the hub has about 150 KB free with Zigbee and Wi-Fi
 up. What comes on top is: the border router, the service registry, and Matter with its certificates and a session for each device.
 None of that was measured. Espressif recommends external RAM for it.
 

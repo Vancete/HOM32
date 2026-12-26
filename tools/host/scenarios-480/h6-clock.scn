@@ -128,6 +128,8 @@ wait 1
 touch Clock shows
 wait 1
 expect screen clock-shows
+drag 233 380 233 200 0.3
+wait 1
 expect text appear here
 shot shows-no-thermometer
 press top

@@ -28,7 +28,7 @@ published it: open only releases you built yourself. Linux builds the simulator,
   ([drivers.md](drivers.md)). No real one has been tried yet.
 - **Remotes and wall buttons** join, and what they press does nothing.
 - **Automations, scenes and groups.**
-- **Thread and Matter**, and anything over Wi-Fi: a web page, Home Assistant, a voice assistant.
+- **Thread and Matter**, and anything over Wi-Fi but the time and the weather: a web page, Home Assistant, a voice assistant.
 - **Updates over the air**, of the hub or of its devices. Firmware goes over the USB cable.
 - [design/os/hub.md](../design/os/hub.md) says what each would take.
 

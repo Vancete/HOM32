@@ -13,16 +13,18 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "history.h"
+#include "weather.h"
 #include "zigbee.h"
 #include "tall.h"
 
 extern const fig_screen_t FIG_SCREEN_SETTINGS;
 #define ROOMS 12
-enum { T_LIGHTS = 100, T_SETTINGS };         // (under it: a row's place in fig_things_at)
+enum { T_LIGHTS = 100, T_WEATHER, T_SETTINGS };         // (under it: a row's place in fig_things_at)
 
 static char room[20];                        // the one shown; "": all
 static hub_rows_t *M;
 static uint32_t listVer;
+#define LIST_VER (fig_things_version() + wx_version())
 
 static bool lit(const fig_thing_t *t) { return t->kind == FIG_THING_LIGHT && t->reachable && t->on; }
 static bool here(const fig_thing_t *t) { return !room[0] || !strcmp(room, t->room); }
@@ -59,16 +61,16 @@ static int rooms(const char *out[ROOMS])
 static void build(bool keep)
 {
     const char *r[ROOMS];
-    const int nr = rooms(r), most = fig_things_count() + ROOMS + 5;
+    const int nr = rooms(r), most = fig_things_count() + ROOMS + 6;
     if (room[0]) { bool there = false; for (int i = 0; i < nr; i++) there |= !strcmp(r[i], room); if (!there) room[0] = 0; }      // (its last device moved out)
     if (!hub_rows_grow(&M, most)) return;                    // (as big as the home)
-    listVer = fig_things_version();
+    listVer = LIST_VER;
     const int things = fig_things_count(), on = lights_on(false);
     char words[40], b[32];
     hub_rows_begin(M, room[0] ? room : TR(HUB_APP.name));
     if (on > 1) { snprintf(b, sizeof b, TR("%d are on"), on); hub_row(M, HUB_BUTTON, T_LIGHTS, FIG_ICON_POWER, TR("Lights off"), b); }
     const char *last = "";
-    for (int i = 0; i < things && M->n < M->max - 3; i++) {
+    for (int i = 0; i < things && M->n < M->max - 4; i++) {
         const fig_thing_t *t = fig_things_at(i);
         if (!here(t)) continue;
         if (!room[0] && strcmp(last, t->room)) hub_row(M, HUB_SUB, -1, -1, t->room[0] ? t->room : TR("No room"), NULL);
@@ -84,6 +86,10 @@ static void build(bool keep)
     }
     const bool can = fig_things_can_join();
     if (!things) hub_row(M, HUB_NOTE, -1, -1, NULL, can ? TR("No devices yet") : TR("This board has no radio for devices."));
+    if (!room[0] && wx_city(NULL)) {
+        wx_line(words, sizeof words);
+        hub_row(M, HUB_BUTTON, T_WEATHER, wx_fresh() ? wx_icon(wx_now()->code, wx_now()->light) : FIG_ICON_PARTLY_CLOUDY_DAY, TR("Weather"), words);
+    }
     if (!room[0]) hub_row(M, HUB_BUTTON, T_SETTINGS, FIG_ICON_SETTINGS, TR("Settings"), NULL);
     if (things) hub_row(M, HUB_NOTE, -1, -1, NULL, TR("Hold a device for its page: brightness, name, room."));
     if (can) fig_list_footer(&M->L, FIG_ICON_ADD, TR("Add device"), false);
@@ -94,7 +100,7 @@ static struct { int row; double at; } hold;                    // a finger on a 
 static void enter(void) { build(false); }
 static void step(float dt)
 {
-    if (!M || listVer != fig_things_version()) build(true);
+    if (!M || listVer != LIST_VER) build(true);
     if (!M) return;
     if (hold.row >= 0 && fig_nav_top() == &FIG_SCREEN_HUB && fig_now() - hold.at >= 0.5) {
         const fig_thing_t *t = fig_things_at(hold.row);
@@ -117,9 +123,10 @@ static void tap(float x, float y)
 {
     const int k = hub_rows_hit(M, x, y);
     hold.row = -1;
-    if (k == -1 || listVer != fig_things_version()) return;    // (it changed since it was drawn: that row may be another's)
+    if (k == -1 || listVer != LIST_VER) return;    // (it changed since it was drawn: that row may be another's)
     if (k == HUB_FOOTER) { fig_sfx(FIG_SFX_CLICK); fig_nav_push(&FIG_SCREEN_PAIR, FIG_ENTER_PUSH); return; }
     if (k == T_SETTINGS) { fig_sfx(FIG_SFX_CLICK); fig_nav_push(&FIG_SCREEN_SETTINGS, FIG_ENTER_PUSH); return; }
+    if (k == T_WEATHER) { fig_sfx(FIG_SFX_CLICK); fig_nav_push(&FIG_SCREEN_WEATHER, FIG_ENTER_PUSH); return; }
     if (k == T_LIGHTS) { fig_sfx(hub_lights_off(false) > 0 ? FIG_SFX_CLICK : FIG_SFX_FAILURE); return; }
     const fig_thing_t *t = fig_things_at(k);
     if (!t) return;
@@ -243,6 +250,7 @@ void fig__hub_frame(void)
     static uint32_t seen;
     const double when = fmin(zb_frame(), hist_frame());
     if (when < 1e29) fig_wake_at(&HUB_APP, when);              // (with the screen off too)
+    wx_frame();
     if (seen != fig_things_version()) {
         seen = fig_things_version();
         fig_comp_changed("home.on"); fig_comp_changed("home.warm");
@@ -253,11 +261,11 @@ void fig__hub_frame(void)
         if (t >= ringEnd) ringEnd = 0;
         else if (t >= ringNext) { fig_sfx_gain(FIG_SFX_ALARM, 2.0f); ringNext = t + 3; }
     }
-    hub_pair_frame(); hub_control_frame(); hub_device_frame(); hub_drivers_frame(); hub_history_frame(); fig__tall_frame();
+    hub_pair_frame(); hub_control_frame(); hub_device_frame(); hub_drivers_frame(); hub_history_frame(); hub_weather_frame(); fig__tall_frame();
     hub_rows_sweep(&M, &FIG_SCREEN_HUB);
 }
 static void on_frame(float dt) { (void)dt; }                   // (its time comes with fig_wake_at; the work is fig__hub_frame's)
-static void on_start(void) { hold.row = -1; zb_init(); hist_init(); }
+static void on_start(void) { hold.row = -1; zb_init(); hist_init(); wx_init(); }
 
 extern const fig_app_icon_t HUB_ICON;          // hub_icon.c (tools/gen-app-icons.py, design/round-shell/icons/home.svg)
 const fig_app_t HUB_APP = { .icon_image = &HUB_ICON,

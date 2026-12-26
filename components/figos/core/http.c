@@ -55,6 +55,8 @@ typedef struct {
 static job_t *pool;                      // PSRAM
 static QueueHandle_t todo, done;         // slot indices
 static int nextId = 1;
+static TaskHandle_t task;
+static int64_t used;                     // when the last answer was handed back
 
 static void *ps_malloc(size_t n) { return heap_caps_malloc(n, MALLOC_CAP_SPIRAM); }
 
@@ -140,8 +142,15 @@ static bool init(void)
         cJSON_InitHooks(&hooks);
         todo = t; done = d;
         pool = p;                                // (the worker reads these: they're set before it starts)
-        // its stack in PSRAM (TLS needs a deep one; internal RAM is Wi-Fi's); under the frame loop's priority + 1, as the hub's
-        if (xTaskCreatePinnedToCoreWithCaps(worker, "http", 8192, NULL, 4, NULL, 0, MALLOC_CAP_SPIRAM) == pdPASS) return true;
+        // its stack in PSRAM (TLS needs a deep one; internal RAM is Wi-Fi's). Over the frame loop (3) where that has the other
+        // core; beside it where there is one, the two in turns: over it a handshake (0.7 s of sums) stops what moves on the
+        // screen, under it what moves leaves it no time
+#if CONFIG_FREERTOS_UNICORE
+        const int prio = 3;
+#else
+        const int prio = 4;
+#endif
+        if (xTaskCreatePinnedToCoreWithCaps(worker, "http", 8192, NULL, prio, &task, 0, MALLOC_CAP_SPIRAM) == pdPASS) return true;
         pool = NULL; todo = done = NULL;
     }
     ESP_LOGW(TAG, "couldn't start: no memory (the next request tries again)");
@@ -229,9 +238,28 @@ bool fig_http_pending(int id)
 
 bool fig_http_online(void) { return net_up(); }
 
+#if FIG_NO_PSRAM
+#define IDLE_US 5000000
+/// Nothing asked for a while: the task, its stack and the slots go back (12 KB, of about 150 there are; asking again makes
+/// them anew). With every slot free the task does nothing but wait for the next one.
+static void put_away(void)
+{
+    for (int i = 0; i < SLOTS; i++) if (pool[i].id) return;
+    if (esp_timer_get_time() - used < IDLE_US || eTaskGetState(task) != eBlocked) return;
+    vTaskDeleteWithCaps(task);
+    vQueueDelete(todo); vQueueDelete(done);
+    heap_caps_free(pool);
+    pool = NULL; todo = done = NULL; task = NULL;
+}
+#endif
+
 void fig__http_frame(void)
 {
     if (!pool) return;
+#if FIG_NO_PSRAM
+    put_away();
+    if (!pool) return;
+#endif
     int i;
     while (xQueueReceive(done, &i, 0) == pdTRUE) {
         job_t *j = &pool[i];
@@ -241,5 +269,6 @@ void fig__http_frame(void)
             j->cb(&r, j->ctx);
         }
         job_free(j);
+        used = esp_timer_get_time();
     }
 }

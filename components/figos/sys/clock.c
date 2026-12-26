@@ -278,6 +278,7 @@ void fig__clock_weekday(const struct tm *tm, char *out, size_t n)
     const int m = tm->tm_mon % 12;
     snprintf(out, n, "%s, %s", TR(WEEKDAY[tm->tm_wday % 7]), m == 4 ? TRC("month", "May") : TR(MONTH[m]));     // (Spanish shortens only the other one)
 }
+const char *fig__clock_day_name(int wday) { return TR(WEEKDAY[(unsigned)wday % 7]); }
 bool fig__clock_now(struct tm *tm)
 {
     time_t t = time(NULL);

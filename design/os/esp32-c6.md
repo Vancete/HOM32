@@ -138,6 +138,8 @@ is, and `FIG_NO_PSRAM` says so where a size depends on it. What was too big was 
 - **Pictures of a screen** (a push's snapshot) don't exist: both screens are drawn.
 - The themes, the store's work and every page's rows exist while they're used.
 - `heapwho` on the console of a build made with `FIGOS_HEAPWHO=1` lists who holds each block.
+- **The HTTPS client** (`core/http.c`): its task and its slots are given back five seconds after the last answer (12 KB). A
+  request takes some 45 KB while it lasts.
 
 A screen here asks for what it needs when it opens and frees it when it has left the stack (`hub_rows_sweep`), and sizes a
 buffer by its content.
@@ -150,7 +152,7 @@ buffer by its content.
 
 ## Flash
 
-`partitions-c6-16mb.csv`: two firmware slots of 5 MB (the firmware takes 3.4 MB), the core dump, `glyphs` 2 MB, the store
+`partitions-c6-16mb.csv`: two firmware slots of 5 MB (the firmware takes 3.7 MB), the core dump, `glyphs` 2 MB, the store
 (`storage`: the devices, their drivers, what they measured), `zb_storage` (Zigbee's network and keys), and room for later: `spare` 1.9 MB
 (it held Notes' recordings) and `fctry` for Matter's factory data. A new firmware keeps all of them; Settings › System ›
 Factory reset erases them.

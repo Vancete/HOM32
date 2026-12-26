@@ -17,6 +17,9 @@ bool fig__tall_next(void);
 void fig__tall_reload(void);
 /// "The time only", "The time and 2 values": Settings › Clock shows.
 void fig__tall_line(char *out, size_t n);
+/// The weather (hub/weather.h) takes its turn too, or no longer.
+bool fig__tall_has_weather(void);
+void fig__tall_weather(bool on);
 /// Every frame: the page's rows given back once it has left.
 void fig__tall_frame(void);
 extern const fig_screen_t FIG_SCREEN_CLOCK_SHOWS;

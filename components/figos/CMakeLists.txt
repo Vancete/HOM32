@@ -26,7 +26,7 @@ idf_component_register(SRCS ${FIGOS_BOARD_SRCS} ${FIGOS_CHIP_SRCS} "core/gfx.c" 
                             "sys/nav.c" "sys/rotary.c" "sys/leds.c" "sys/os.c" "sys/home.c" "sys/qs.c" "sys/settings_app.c" "sys/bright.c" "sys/buttons.c" "sys/clock.c" "sys/datetime_ui.c" "sys/notify.c" "sys/power.c" "sys/tour.c" "sys/splash.c" "sys/face.c" "sys/tall.c" "ui/menu.c" "ui/top_bar.c" "ui/app_icon.c" "sys/settings_icon.c"
                             "sys/recovery.c" "sys/recovery_ui.c" "sys/store_api.c" "sys/fig_err.c" "core/part.c" "core/recstore.c" "core/store.c" "core/logring.c" "core/cdinfo.c" "core/files.c" "core/radio.c" "core/things.c"
                             "core/net_saved.c" "core/lang.c" "core/lang_es.c" "core/improv.c" "sys/wifi_ui.c" "sys/keyboard.c" "sys/lang_ui.c" "sys/colour_ui.c"
-                            "hub/hub.c" "hub/hub_icon.c" "hub/rows.c" "hub/control.c" "hub/device.c" "hub/pair.c" "hub/drivers.c" "hub/drivers_read.c" "hub/drivers_ui.c" "hub/history.c" "hub/history_ui.c" "hub/zigbee.c" "hub/zb_port.c"
+                            "hub/hub.c" "hub/hub_icon.c" "hub/rows.c" "hub/control.c" "hub/device.c" "hub/pair.c" "hub/drivers.c" "hub/drivers_read.c" "hub/drivers_ui.c" "hub/history.c" "hub/history_ui.c" "hub/weather.c" "hub/weather_ui.c" "hub/zigbee.c" "hub/zb_port.c"
                        INCLUDE_DIRS "include"
                        PRIV_INCLUDE_DIRS "core" "ui" "sys" "hub" "."
                        REQUIRES esp_lcd esp_driver_gpio esp_driver_i2c esp_driver_usb_serial_jtag nvs_flash esp_timer esp_wifi

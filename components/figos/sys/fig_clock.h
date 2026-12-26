@@ -42,6 +42,8 @@ void fig__clock_hm(const struct tm *tm, char *out, size_t n, bool ampm);
 void fig__clock_date(const struct tm *tm, char *out, size_t n);
 void fig__clock_day(const struct tm *tm, char *out, size_t n);
 void fig__clock_weekday(const struct tm *tm, char *out, size_t n);
+/// "Wednesday", 0: Sunday.
+const char *fig__clock_day_name(int wday);
 /// Now, local: false when there is no time.
 bool fig__clock_now(struct tm *tm);
 

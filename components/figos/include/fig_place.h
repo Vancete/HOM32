@@ -17,6 +17,10 @@ int fig_place_count(void);
 const fig_place_t *fig_place_at(int i);
 /// The current place: the settings place.name / place.lat / place.lon, else the list's first city.
 void fig_place_get(fig_place_t *out);
+/// Someone has set it: without that, fig_place_get gives a city that isn't theirs.
+bool fig_place_chosen(void);
+/// As it came: no one has set it.
+void fig_place_clear(void);
 /// Which built-in city it is (−1: a place of its own, set by latitude and longitude).
 int fig_place_index(void);
 /// Sets it (kept in the settings) and bumps the version.

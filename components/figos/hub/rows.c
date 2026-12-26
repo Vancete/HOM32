@@ -36,7 +36,7 @@ static void item(fig_list_t *L, int i, const fig_xf_t *f, float a, float w, floa
                                  FIG_PAD_SCREEN + th1 + FIG_SPACE_XXS, th->onSurfaceVariant, a);
         break;
     }
-    case HUB_CUSTOM: if (r->draw) r->draw(f, a, w, h); break;
+    case HUB_CUSTOM: if (r->draw) r->draw(f, a, w, h, r->tag); break;
     default: fig_button_draw(f, a, &r->b, 0, 0, w, h, rad, 1, pressed);
     }
 }

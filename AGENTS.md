@@ -33,7 +33,7 @@ figOS, except where it is credited (README, NOTICE, TRADEMARKS).
 
 | Path | What |
 | --- | --- |
-| `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the water and smoke alarm), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `drivers.c` with `drivers_read.c` and `drivers_ui.c` (drivers: `.hom` text files that say how a device strays), `history.c` and `history_ui.c` (what the devices measured, and its charts), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
+| `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the water and smoke alarm), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `drivers.c` with `drivers_read.c` and `drivers_ui.c` (drivers: `.hom` text files that say how a device strays), `history.c` and `history_ui.c` (what the devices measured, and its charts), `weather.c` and `weather_ui.c` (a city's weather, and the search for the city), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
 | `components/figos/sys/` | the system: `os.c` (the frame loop), `nav.c` (screens), `face.c`, `home.c`, `settings_app.c`, `bright.c` (the brightness and its curve), `buttons.c` (what the buttons do), `wifi_ui.c`, `lang_ui.c` (the language), `colour_ui.c` (the one colour of the screens), `keyboard.c`, `qs.c` (quick settings), `recovery.c`, `splash.c` (HOM32 and a ring while Wi-Fi brings the time), `tour.c` … |
 | `components/figos/ui/` | the toolkit: lists, dialogs, sliders, the circular controls, the top bar, the glass's outline |
 | `components/figos/core/` | the boards, drawing (`gfx_bands.c` on the C6), text, theme, audio, settings, store, Wi-Fi, the things (`things.c`), the radio's scan (`radio.c`), the words' Spanish (`lang_es.c`), the console |
@@ -118,6 +118,14 @@ typed never does.
 to keep** is a row of `WHAT[]` there and of `WHATS[]` in `history_ui.c`, with its words in `what_name()` and `hist_words()`. The hub's app has
 one wake time (`fig_wake_at` keeps the last one asked for), so `fig__hub_frame` asks for the earlier of `zb_frame()`'s and `hist_frame()`'s: a
 new thing that needs the loop with the screen off returns its time there too.
+
+### The weather (`hub/weather.h`)
+
+`weather.c` asks Open-Meteo for a city's weather over `fig_http.h` ([design/os/weather.md](design/os/weather.md)): every half hour while the
+screen is on, never before the user has picked a city. `wx_now()` is the last answer, `wx_fresh()` whether it is still the weather now
+(three hours), `wx_version()` moves with both. What comes back is untrusted like the radio's: each number has its bounds, each text goes
+through `plain()`, which leaves what the fonts have. "Weather data by Open-Meteo.com" stays on its page: the licence asks for it.
+Its answers in a scenario are files (`http reply v1/forecast 200 weather/night.json`); `console weather age HOURS` makes the last one older.
 
 `fig_radio.h` is the scan alone: `fig_radio_scan()`, `fig_radio_last()`, `fig_radio_best()`. Once the network is up the
 radio is the stack's, and a scan answers `FIG_ERR_BUSY`.
@@ -287,7 +295,7 @@ blind folds, then `.pick`), `_SUBMENU`, `_INFO` (a fact). A blind has two rows o
 
 The face is **Tall** on the square glass (`sys/tall.c`): the time alone, in narrow figures 289 px tall, its colon beating once
 a second. What the user picks in Settings › Clock shows takes turns with it, a few seconds each, under its name: the date, the
-lights that are on, a device's temperature or humidity. **A new kind of value** is a kind in `value_page()`, a word in `read_settings()` and `save()`, a row in `build()` and a line in `h6-clock.scn`;
+lights that are on, a device's temperature or humidity, the weather. **A new kind of value** is a kind in `value_page()`, a word in `read_settings()` and `save()`, a row in `build()` and a line in `h6-clock.scn`;
 its characters must be in `VALUE_CHARS` of `tools/fonts/build-fonts.py` (figures and `. % ° -`).
 
 The glass decides the face and nothing on screen changes it. A round one shows Modular; Bold, Companion and Card are only in the
@@ -466,7 +474,7 @@ static const fig_screen_t MAIN = { …, .draw = still, .draw_moving = moving, .m
 | The store | `fig_store.h` | keys and values on flash in transactions that survive a power cut: `fig_store_put(&APP, key, data, n)`, `fig_store_get`, `fig_store_delete`, `fig_store_begin` … `fig_store_commit`. A value is 3,968 bytes at most. Not every frame: a commit writes flash |
 | HTTPS | `fig_http.h` | `fig_http_get(url, timeout_ms, got, ctx)`, `fig_http_request`: the answer on the frame loop; `r->error` when there was none. After `FIG_ERR_TIMEOUT` the server may have acted |
 | The card | `fig_files.h` | FAT16/32: `fig_files_list`, `_read`, `_write`, `_append`, `_remove`, answers on the frame loop; `fig_card()` how it is |
-| The place | `fig_place.h` | a city or coordinates: `fig_place_get(&p)` |
+| The place | `fig_place.h` | a city or coordinates: `fig_place_get(&p)`; `fig_place_chosen()`: someone has set it (without that it is a city that isn't theirs) |
 | Motion | `fig_imu.h` | `fig_imu_start(&APP, hz, cutoff)`, `fig_imu_get`, `fig_imu_stop`, in the screen's axes |
 | The parts | `fig_hw.h` | `fig_has(FIG_HW_RADIO)`, `_CARD`, `_SIDE_BUTTON`, `_KNOB`, `_LEDS`, `_SPEAKER`, `_BATTERY` (one is fitted now) …: a missing part is a normal state |
 | Sound | `fig_audio.h` | `fig_sfx(FIG_SFX_*)`; nothing records: the board's microphones are off |
@@ -652,7 +660,7 @@ bin/hom32-board log 40                       # the last log lines
 FIGOS_BOARD=waveshare-c6-amoled-2.16 idf.py -B build-waveshare-c6-amoled build      # by hand
 ```
 
-The console (`bin/hom32 dev --target board console CMD`): `zb` (the network and its devices), `zb open [S]`, `zb close`, `driver` (those installed), `driver watch` (what every device says), `history` (what is kept),
+The console (`bin/hom32 dev --target board console CMD`): `zb` (the network and its devices), `zb open [S]`, `zb close`, `driver` (those installed), `driver watch` (what every device says), `history` (what is kept), `weather`,
 `heap`, `info`, `wifi`, `radio`, `gfxprof` (where drawing's time goes), `power`, `store`, `boot`, `logs [N]`, `imu`, `card`,
 `tone`, `time`, `lang en\|es`, `safe`, `reset network|appdata|factory`, `crash …` (tests).
 

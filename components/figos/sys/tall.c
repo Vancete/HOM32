@@ -1,9 +1,9 @@
 // The Tall face (design/os/face-model.md §2, "Tall"): the time in narrow figures as tall as the glass allows, its colon
 // beating once a second. It can take turns with values the user picks: the date, how many lights are on, a device's
-// temperature or humidity. Each shows for a few seconds under its name, the time again after each. A page's figures roll
+// temperature or humidity, the weather outside. Each shows for a few seconds under its name, the time again after each. A page's figures roll
 // out upward and the next one's in from below, one after another; on the minute only those that changed.
 //
-// The settings: face.show, the values in their order ("date,lights,t:<device>,h:<device>"), and face.every, seconds.
+// The settings: face.show, the values in their order ("date,lights,weather,t:<device>,h:<device>"), and face.every, seconds.
 #include "sem.h"
 #include "tall.h"
 
@@ -19,6 +19,7 @@
 #include "gfx.h"
 #include "settings.h"
 #include "../hub/hub.h"
+#include "../hub/weather.h"
 
 #define C FIG_REF_C
 #define TEXT 12                          // a value's bytes ("-10.5°")
@@ -68,7 +69,7 @@ static void ink(const fig_text_style_t *st, const char *ch, float *top, float *h
 
 // ----- the pages: the time, then the values -----
 
-enum { V_DATE = 'd', V_LIGHTS = 'l', V_TEMPERATURE = 't', V_HUMIDITY = 'h' };
+enum { V_DATE = 'd', V_LIGHTS = 'l', V_TEMPERATURE = 't', V_HUMIDITY = 'h', V_WEATHER = 'w' };
 typedef struct { char kind, id[24]; } value_t;
 typedef struct { char s[TEXT], label[48]; int icon; bool quiet, needs; } page_t;
 
@@ -126,6 +127,16 @@ static bool value_page(const value_t *v, page_t *p)
         p->icon = FIG_ICON_LIGHTBULB;
         return true;
     }
+    if (v->kind == V_WEATHER) {
+        fig_place_t city;
+        const wx_t *k = wx_now();
+        if (!wx_city(&city)) return false;
+        snprintf(p->label, sizeof p->label, "%s", city.name);
+        p->quiet = !wx_fresh();
+        p->icon = p->quiet ? FIG_ICON_PARTLY_CLOUDY_DAY : wx_icon(k->code, k->light);
+        if (p->quiet) snprintf(p->s, sizeof p->s, "--"); else snprintf(p->s, sizeof p->s, "%d\xC2\xB0", (int)lroundf(k->temp));
+        return true;
+    }
     const fig_thing_t *t = fig_thing(v->id);
     if (!t) return false;
     const bool warm = v->kind == V_TEMPERATURE;
@@ -162,6 +173,7 @@ static void read_settings(void)
         *v = (value_t){ 0 };
         if (!strcmp(w, "date")) v->kind = V_DATE;
         else if (!strcmp(w, "lights")) v->kind = V_LIGHTS;
+        else if (!strcmp(w, "weather")) v->kind = V_WEATHER;
         else if ((w[0] == V_TEMPERATURE || w[0] == V_HUMIDITY) && w[1] == ':' && w[2]) { v->kind = w[0]; snprintf(v->id, sizeof v->id, "%s", w + 2); }
         if (v->kind) T->n++;
         if (!more) break;
@@ -178,7 +190,8 @@ static void save(void)
     for (int i = 0; i < T->n && n < (int)sizeof b - 28; i++) {
         const value_t *v = &T->v[i];
         const char *sep = i ? "," : "";
-        if (v->kind == V_DATE || v->kind == V_LIGHTS) n += snprintf(b + n, sizeof b - n, "%s%s", sep, v->kind == V_DATE ? "date" : "lights");
+        const char *word = v->kind == V_DATE ? "date" : v->kind == V_LIGHTS ? "lights" : v->kind == V_WEATHER ? "weather" : NULL;
+        if (word) n += snprintf(b + n, sizeof b - n, "%s%s", sep, word);
         else n += snprintf(b + n, sizeof b - n, "%s%c:%s", sep, v->kind, v->id);
     }
     settings_set("face.show", b);
@@ -344,7 +357,8 @@ void fig__tall_draw(const fig_xf_t *f, float a, const tall_colours_t *c)
 
 static hub_rows_t *R;
 static uint32_t rowsVer;
-enum { ROW_DATE = 1000, ROW_LIGHTS, ROW_EVERY = 1100 };       // (a device's: its place in the list × 2, + 1 its humidity)
+#define ROWS_VER (fig_things_version() + wx_version())
+enum { ROW_DATE = 1000, ROW_LIGHTS, ROW_WEATHER, ROW_EVERY = 1100 };       // (a device's: its place in the list × 2, + 1 its humidity)
 
 void fig__tall_line(char *out, size_t n)
 {
@@ -357,8 +371,8 @@ static void row(int tag, int icon, const char *name, const char *sub, bool on)
 }
 static void build(bool keep)
 {
-    if (!init() || !hub_rows_grow(&R, fig_things_count() * 2 + 9)) return;
-    rowsVer = fig_things_version();
+    if (!init() || !hub_rows_grow(&R, fig_things_count() * 2 + 10)) return;
+    rowsVer = ROWS_VER;
     char b[64];
     struct tm tm;
     int on;
@@ -366,6 +380,9 @@ static void build(bool keep)
     if (fig__clock_now(&tm)) fig__clock_day(&tm, b, sizeof b); else snprintf(b, sizeof b, "%s", TR("Time not set"));
     row(ROW_DATE, FIG_ICON_SCHEDULE, TR("Date"), b, find(V_DATE, "") >= 0);
     if (lights(&on)) { snprintf(b, sizeof b, TR("%d now"), on); row(ROW_LIGHTS, FIG_ICON_LIGHTBULB, TR("Lights on"), b, find(V_LIGHTS, "") >= 0); }
+    wx_line(b, sizeof b);
+    if (wx_city(NULL)) row(ROW_WEATHER, wx_fresh() ? wx_icon(wx_now()->code, wx_now()->light) : FIG_ICON_PARTLY_CLOUDY_DAY, TR("Weather"), b, find(V_WEATHER, "") >= 0);
+    else hub_row(R, HUB_BUTTON, ROW_WEATHER, FIG_ICON_PARTLY_CLOUDY_DAY, TR("Weather"), b);         // (its page has the search)
     bool any = false;
     for (int i = 0; i < fig_things_count() && R->n < R->max - 6; i++) {
         const fig_thing_t *t = fig_things_at(i);
@@ -387,13 +404,14 @@ static void build(bool keep)
 static void enter(void) { build(false); }
 static void step(float dt)
 {
-    if (!R || rowsVer != fig_things_version()) build(true);
+    if (!R || rowsVer != ROWS_VER) build(true);
     if (R) fig_list_step(&R->L, dt);
 }
 static void draw(const fig_xf_t *f, float a) { if (R) fig_list_draw(&R->L, f, a); }
 static void press(float x, float y, bool down) { if (R) fig_list_press(&R->L, x, y, down); }
 static bool drag(int p, int axis, float dx, float dy, float v) { (void)dx; (void)v; return R && fig_list_drag(&R->L, p, axis, dy); }
-static void toggle(char kind, const char *id)
+/// False: there is no room for it.
+static bool toggle(char kind, const char *id)
 {
     const int i = find(kind, id);
     if (i >= 0) { memmove(&T->v[i], &T->v[i + 1], (size_t)(T->n - i - 1) * sizeof T->v[0]); T->n--; }
@@ -401,37 +419,41 @@ static void toggle(char kind, const char *id)
         // (one whose device has left makes room)
         page_t p;
         int k = 0;
-        while (k < T->n && ((T->v[k].kind != V_TEMPERATURE && T->v[k].kind != V_HUMIDITY) || page(k, &p))) k++;
-        if (k == T->n) { fig_confirm_show(false, TR("8 values at most"), NULL); return; }
+        while (k < T->n && (T->v[k].kind == V_DATE || T->v[k].kind == V_LIGHTS || page(k, &p))) k++;
+        if (k == T->n) { fig_confirm_show(false, TR("8 values at most"), NULL); return false; }
         memmove(&T->v[k], &T->v[k + 1], (size_t)(T->n - k - 1) * sizeof T->v[0]);
         T->n--;
-        toggle(kind, id);
-        return;
+        return toggle(kind, id);
     } else {
         value_t *v = &T->v[T->n++];
         *v = (value_t){ .kind = kind };
         snprintf(v->id, sizeof v->id, "%s", id);
     }
-    fig_sfx(FIG_SFX_CLICK);
     T->at = T->last = -1; T->dirty = true;
     save();
+    return true;
 }
+bool fig__tall_has_weather(void) { return init() && find(V_WEATHER, "") >= 0; }
+void fig__tall_weather(bool on) { if (init() && fig__tall_has_weather() != on) toggle(V_WEATHER, ""); }
 static void tap(float x, float y)
 {
     const int k = hub_rows_hit(R, x, y);
-    if (k < 0 || !T || rowsVer != fig_things_version()) return;                // (it changed since it was drawn)
-    if (k == ROW_DATE) toggle(V_DATE, "");
-    else if (k == ROW_LIGHTS) toggle(V_LIGHTS, "");
+    if (k < 0 || !T || rowsVer != ROWS_VER) return;                // (it changed since it was drawn)
+    bool did = true;
+    if (k == ROW_DATE) did = toggle(V_DATE, "");
+    else if (k == ROW_LIGHTS) did = toggle(V_LIGHTS, "");
+    else if (k == ROW_WEATHER && !wx_city(NULL)) fig_nav_push(&FIG_SCREEN_WEATHER, FIG_ENTER_PUSH);
+    else if (k == ROW_WEATHER) did = toggle(V_WEATHER, "");
     else if (k >= ROW_EVERY) {
         char b[8];
         T->every = EVERY[k - ROW_EVERY];
         snprintf(b, sizeof b, "%d", T->every);
         settings_set("face.every", b);
-        fig_sfx(FIG_SFX_CLICK);
     } else {
         const fig_thing_t *t = fig_things_at(k / 2);
-        if (t) toggle(k & 1 ? V_HUMIDITY : V_TEMPERATURE, t->id);
+        did = t && toggle(k & 1 ? V_HUMIDITY : V_TEMPERATURE, t->id);
     }
+    if (did) fig_sfx(FIG_SFX_CLICK);
     build(true);
 }
 void fig__tall_frame(void) { hub_rows_sweep(&R, &FIG_SCREEN_CLOCK_SHOWS); }
