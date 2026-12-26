@@ -29,7 +29,7 @@ ESP32-S3 boards still build; they have no 802.15.4 radio, so their hub has no de
 | Path | What |
 | --- | --- |
 | `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the water and smoke alarm), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
-| `components/figos/sys/` | the system: `os.c` (the frame loop), `nav.c` (screens), `face.c`, `home.c`, `settings_app.c`, `wifi_ui.c`, `keyboard.c`, `qs.c` (quick settings), `recovery.c`, `tour.c` … |
+| `components/figos/sys/` | the system: `os.c` (the frame loop), `nav.c` (screens), `face.c`, `home.c`, `settings_app.c`, `bright.c` (the brightness and its curve), `wifi_ui.c`, `keyboard.c`, `qs.c` (quick settings), `recovery.c`, `tour.c` … |
 | `components/figos/ui/` | the toolkit: lists, dialogs, sliders, the circular controls, the top bar, the glass's outline |
 | `components/figos/core/` | the boards, drawing (`gfx_bands.c` on the C6), text, theme, audio, settings, store, Wi-Fi, the things (`things.c`), the radio's scan (`radio.c`), the console |
 | `components/figos/include/` | the public headers; `figos.h` brings them all |
@@ -164,9 +164,12 @@ There is no back button: back is the swipe.
 `on_frame` runs then only at the time asked for with `fig_wake_at(&HUB_APP, t)` (`zigbee.c` asks for its next step). The
 network lives on: the radio is never turned off while there is one.
 
-**The screen goes off by itself** after Settings › Display › Screen off after (15 s at first), dimming for its last 3 s.
-"Never" keeps it on: after a minute untouched the clock comes back from any page or dialog, dimmed, and it moves a few px a
-minute, for the AMOLED's sake (`rest()` in `os.c`).
+**The screen goes off by itself** after Settings › Display › Screen off after (15 s at first). "Never" keeps it on: after a
+minute untouched the clock comes back from any page or dialog, and it moves by up to 3 px over the minutes, for the AMOLED's
+sake (`rest()` in `os.c`).
+**The brightness is what the user chose** and nothing changes it by itself, neither a rest nor the last seconds before the
+screen goes off: don't dim it from anywhere. It goes by the hour only when they turn that on (Settings › Display › By the
+hour, `sys/bright.c`): a curve of twelve points they draw with a finger. `expect brightness PCT` checks it in a scenario.
 A screen that must stay on says so every frame with the condition (`fig_screen_keep_on(&APP, pairing)`), and the OS turns
 it off anyway 10 minutes after the last touch. The lint fails a constant `true`.
 
@@ -570,7 +573,7 @@ board (`--target board`).
 | `zb mute\|unmute\|leave\|again NAME`, `zb quick on`, `zb fail`, `zb restart`, `zb fuzz N [SEED]` | no power / back / it leaves / it was reset / no waiting while pairing / the radio doesn't start / a power cut / N frames made of chance |
 | `expect device NAME WHAT V` | what the made-up device was last told |
 | `radio net CHANNEL KIND PAN RSSI [NAME\|-] [join]`, `radio noise CHANNEL DBM` | what a scan finds |
-| `expect screen NAME`, `text WORDS`, `no-text WORDS`, `target WORDS`, `dialog`, `no-dialog`, `still`, `setting KEY VALUE` | what must be true now. One after each tap that opens something: a missed tap then fails the run |
+| `expect screen NAME`, `text WORDS`, `no-text WORDS`, `target WORDS`, `dialog`, `no-dialog`, `still`, `setting KEY VALUE`, `brightness PCT` | what must be true now. One after each tap that opens something: a missed tap then fails the run |
 | `set KEY VALUE`, `set home/KEY VALUE`, `console CMD ARGS` | a setting, the hub's, a console command |
 | `console wifi sim up\|joining\|wrong-password\|not-found\|lost` | the network |
 | `card FOLDER`, `card out`, `battery N [charging]\|out`, `tilt G`, `accel X Y Z`, `knob +N\|press`, `leds` | the board's inputs |

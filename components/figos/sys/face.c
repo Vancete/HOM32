@@ -1028,22 +1028,12 @@ static void draw_face(int fi, const fig_xf_t *f, float a, bool live, float outli
 
 static int offeredIdx(int fi, const int *off, int n) { for (int i = 0; i < n; i++) if (off[i] == fi) return i; return 0; }
 
-/// A screen that never goes off (Settings › Display): the face moves a little each minute (os.c). Tall has room above and below.
-static void drift(float *dx, float *dy)
-{
-#if FIG_GLASS_CORNER
-    fig__screen_drift(6, curFace == F_TALL ? 16 : 6, dx, dy);
-#else
-    fig__screen_drift(3, 3, dx, dy);                            // (nearer the rim)
-#endif
-}
-
 void fig__face_draw(const fig_xf_t *f, float a)
 {
     init();
     if (!SC) return;
     float z = clamp01(M.zoom.value), ek = M.editK.value, dx, dy;
-    drift(&dx, &dy);
+    fig__screen_drift(&dx, &dy);
     if (M.mode == 0 && z > 0.999f && ek < 0.001f) { const fig_xf_t g = fig_xf_in(f, (fig_xf_t){ 1, dx, dy }); draw_face(curFace, &g, a, true, 0); return; }
     // the picker (faces at 0.6, side by side) and the editor (the face at 0.86 with its slots outlined)
     int off[MAXOFFER], n = offered(off);
@@ -1324,7 +1314,7 @@ bool fig__face_tap(float x, float y)
         return true;
     }
     float dx, dy;
-    drift(&dx, &dy);
+    fig__screen_drift(&dx, &dy);
     x -= dx; y -= dy;                                           // (as it's drawn)
     int si = slot_at(curFace, x, y, 1, 0);
     if (si == 3) {
@@ -1369,7 +1359,7 @@ void fig__face_press(float x, float y, bool down)
     if (down) {
         M.down = true; M.downT = fig_now(); M.downX = x; M.downY = y; M.lpFired = false;
         float dx, dy;
-        drift(&dx, &dy);
+        fig__screen_drift(&dx, &dy);
         x -= dx; y -= dy;
         if (M.mode == 0) {
             int si = slot_at(curFace, x, y, 1, 0);

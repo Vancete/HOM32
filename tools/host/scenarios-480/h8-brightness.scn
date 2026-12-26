@@ -1,0 +1,137 @@
+# The screen's brightness: what the user chose, and nothing dims it, neither resting on the clock nor about to go off. By
+# the hour (Settings > Display): a curve with a point every two hours, drawn with a finger; it follows the clock, by hand
+# it holds until the next point, and off it is the user's again. (--profile waveshare-c6-amoled-2.16)
+seed 7
+set tour.done 1
+console clock 1798372800 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
+wait 1.5
+expect screen face
+push settings
+wait 1
+touch Display
+wait 1
+expect text By the hour
+# the slider: the user's, kept
+tap 220 297
+wait 1
+expect setting bright 3
+expect brightness 38
+shot display
+touch By the hour
+wait 1
+expect screen by the hour
+shot hours-off
+# on, at noon: the curve's 8; at 7:00, between 3 and 6; at 22:00, 3
+tap 233 415
+wait 3
+expect setting bright.hours 1
+expect text Now 8 of 8
+expect brightness 100
+shot hours-on
+console clock 1798354800 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
+wait 3
+expect brightness 56
+shot hours-seven
+console clock 1798408800 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
+wait 3
+expect brightness 37
+# a point tapped: its hour and level for a moment, and the screen that bright; then the curve again
+tap 238 260
+wait 0.5
+expect text 12:00 PM · 2 of 8
+expect brightness 25
+shot point-tapped
+wait 3
+expect text Now 3 of 8
+expect brightness 37
+expect setting bright.day 211368287643
+# held and moved: the point follows, a level at a time
+down 353 250
+wait 0.1
+move 353 275
+wait 0.3
+move 353 298
+wait 0.4
+expect text 8:00 PM · 1 of 8
+expect brightness 13
+shot point-held
+wait 3
+expect brightness 13
+# …and drawn along: every point the finger passes, however fast
+move 173 130
+wait 0.3
+expect text 8:00 AM · 8 of 8
+shot drawn
+up
+wait 3
+expect setting bright.day 211386543213
+shot drawn-later
+# a swipe right on the curve draws, not back; from the left edge it is back
+drag 83 200 383 200 0.6
+wait 1
+expect screen by the hour
+expect setting bright.day 255555555555
+console clock 1798407900 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
+wait 3
+swipe back
+wait 1
+expect screen display
+expect text Now 5 of 8
+expect brightness 63
+# by hand at 21:45: not for the fifteen minutes to the next point, for the one after
+tap 60 190
+wait 1
+expect setting bright 3
+expect brightness 13
+expect text 1 of 8 until 12:00 AM
+shot by-hand
+console clock 1798416060 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
+wait 3
+expect text Now 2 of 8
+expect brightness 25
+# the screen off, and on when the curve has moved: as bright as it should be by then
+button bottom double
+wait 1
+console clock 1798437600 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
+wait 1
+press top
+wait 0.2
+expect screen face
+expect brightness 63
+# off: the user's own. And the hours as the clock writes them
+push settings
+wait 1
+touch Date & time
+wait 1
+touch 24-hour clock
+wait 1
+swipe back
+wait 1
+touch Display
+wait 1
+touch By the hour
+wait 1
+shot hours-24h
+tap 60 190
+wait 0.5
+expect text 0:00 · 5 of 8
+tap 233 415
+wait 3
+expect setting bright.hours (not set)
+expect setting bright.day 555555555555
+swipe back
+wait 1
+tap 300 190
+wait 1
+expect brightness 63
+# nothing dims it: the last seconds before it goes off, and a wake
+touch 10 s
+wait 9.5
+expect brightness 63
+expect screen display
+wait 2
+shot gone-off
+press top
+wait 1
+expect screen face
+expect brightness 63

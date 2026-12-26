@@ -197,6 +197,7 @@ static void wake(double tn)
     if (since < 0.12) vTaskDelay(pdMS_TO_TICKS((int)((0.12 - since) * 1000) + 1));
     locked = false;
     board_screen(true);
+    fig__brightness_wake(tn);
     { extern void fig__leds_lock(bool l); fig__leds_lock(false); }
     fig__imu_screen(true);
     // it wakes on the watch face (as Wear does after the screen locks; 2026-10-24), with the face's wake motion:
@@ -212,7 +213,7 @@ static void wake(double tn)
     wakePanelMs = wakeEdge ? (esp_timer_get_time() - wakeEdge) / 1000.0f : 0;
     fig__face_wake();                  // the face's wake motion (when it shows)
     extern void fig__screen_timer_reset(double tn);
-    fig__screen_timer_reset(tn);       // full brightness, the screen-off timer from now
+    fig__screen_timer_reset(tn);       // the screen-off timer from now
     ESP_LOGI(TAG, "woke");
 }
 
@@ -310,22 +311,20 @@ static bool top_hold_to_app(int ev)
 }
 
 // ----- the screen-off timer (Settings › Display › Screen off after; API 1.18): after N seconds with no touch or press
-// the screen locks as two bottom presses do (the low-power state; it wakes on the face). For its last 3 s it dims to
-// 40 % of the brightness (Wear and Android do); a touch or press puts it back. An app keeps it on with
+// the screen locks as two bottom presses do (the low-power state; it wakes on the face). An app keeps it on with
 // fig_screen_keep_on while one of its screens is on top, for at most 10 minutes after the last touch or press. Not
-// while a finger is down, a button held or the gesture tour showing.
+// while a finger is down, a button held or the gesture tour showing. The brightness is the user's: nothing here dims it
+// (bright.c).
 //
-// "Never" (0) leaves it on for days, on an AMOLED, so it rests instead: after a minute with no touch or press the clock
-// comes back from whatever showed and the brightness goes to the same 40 %; a touch or press puts that back, and does
-// what it does. The clock also moves a little each minute (fig__screen_drift), so its edges aren't always on the same
-// pixels. -----
+// "Never" (0) leaves it on for days, on an AMOLED: after a minute with no touch or press the clock comes back from
+// whatever showed, and it moves a few pixels over the minutes (fig__screen_drift), so its edges aren't always on the same
+// ones. -----
 
-#define DIM_S 3.0
 #define KEEP_ON_CAP_S 600.0
 #define REST_S 60.0
 static double idleFrom, lastInput;    // when the idle time started (input, or a keep-on ending); the last input
 static int offAfter = -1;             // seconds; 0: never
-static bool dimmed, capSaid, resting;
+static bool capSaid, resting;
 static bool harness;                  // the harness's scenarios that chose no length: always on, and no rest
 
 int fig_screen_off_after(void)
@@ -352,25 +351,15 @@ void fig_screen_off_after_set(int sec)
     idleFrom = now();                                       // a new length counts from now
 }
 
-bool fig__screen_dimmed(void) { return dimmed; }
-static void dim(bool on)
-{
-    if (on == dimmed) return;
-    dimmed = on;
-    int full = fig_brightness() * 100 / 8;
-    board_brightness(on ? full * 2 / 5 : full);
-}
-
-void fig__screen_timer_reset(double tn) { idleFrom = lastInput = tn; capSaid = resting = false; dim(false); }
+void fig__screen_timer_reset(double tn) { idleFrom = lastInput = tn; capSaid = resting = false; }
 
 /// Never off: at rest (above), or not any more.
 static void rest(bool on)
 {
-    dim(on);
     if (on == resting) return;
     resting = on;
     if (!on) return;
-    ESP_LOGI(TAG, "never off: the clock, dimmed");
+    ESP_LOGI(TAG, "never off: the clock");
     if (fig_nav_top() == fig_nav_root() && !fig_nav_moving() && !fig_menu_up() && !fig_dialog_any() && fig__home_page() == FIG_PAGE_FACE && !fig__face_editing()) return;
     fig_dialogs_close_now();                                // (as a wake does; a notification stays in its list)
     fig_nav_jump(NULL);
@@ -378,15 +367,16 @@ static void rest(bool on)
     fig__face_wake();
 }
 
-/// Where the clock is drawn, px from its place, within ax across and ay down: a step a minute, across and back in 12
-/// and down and back in 32. 0 while the screen goes off by itself.
-void fig__screen_drift(int ax, int ay, float *dx, float *dy)
+/// Where the clock is drawn, px from its place: DRIFT at most each way (0.25 mm on the 2.16" glass: too little to look off
+/// centre). A step a minute, across and back in 12 and down and back in 32. 0 while the screen goes off by itself.
+#define DRIFT 3
+void fig__screen_drift(float *dx, float *dy)
 {
     *dx = *dy = 0;
     if (fig_screen_off_after() > 0 || harness) return;
     const int m = (int)(time(NULL) / 60 % 96), x = m % 12, y = m % 32;
-    *dx = roundf(ax * ((x < 6 ? x : 12 - x) / 3.0f - 1));
-    *dy = roundf(ay * ((y < 16 ? y : 32 - y) / 8.0f - 1));
+    *dx = roundf(DRIFT * ((x < 6 ? x : 12 - x) / 3.0f - 1));
+    *dy = roundf(DRIFT * ((y < 16 ? y : 32 - y) / 8.0f - 1));
 }
 
 static void screen_timer(double tn, bool input)
@@ -406,8 +396,7 @@ static void screen_timer(double tn, bool input)
     if (exempt || keep) { idleFrom = tn; rest(false); return; }
     double idle = tn - idleFrom;
     if (after <= 0) { rest(idle >= REST_S); return; }
-    if (idle >= after) { ESP_LOGI(TAG, "screen off after %d s", after); lock(tn); return; }
-    dim(idle >= after - DIM_S);
+    if (idle >= after) { ESP_LOGI(TAG, "screen off after %d s", after); lock(tn); }
 }
 
 // ----- the side button (FIG_HW_SIDE_BUTTON), the user's: it opens the app picked for it (Settings › Side button), from
@@ -754,6 +743,8 @@ static void frame(float dt, double tn)
     detents |= sideWas;                                          // (held: the user is here)
 #endif
     screen_timer(tn, on || board_top() || board_bottom() || detents);
+    if (!locked) fig__brightness_step(tn);
+    fig__brightness_sweep();
     dev_requests(tn);
     if (lockReq) { lockReq = false; lock(tn); }
     fig_power_step();

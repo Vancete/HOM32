@@ -95,17 +95,12 @@ static void save_panel(const char *name)
     static uint8_t rgb[NPX * 3];
     char p[512];
     host_panel_rgb(rgb);
-    // the screen-off timer's dim, as the glass would show it: the panel's brightness against the user's (the
-    // brightness setting itself isn't applied to shots: they show the frame as drawn)
-    extern int host_brightness;
-    extern int fig_brightness(void);
-    int full = fig_brightness() * 100 / 8;
-    if (full > 0 && host_brightness < full) for (int i = 0; i < NPX * 3; i++) rgb[i] = (uint8_t)(rgb[i] * host_brightness / full);
+    // (the brightness isn't applied to shots: they show the frame as drawn; `expect brightness`)
     outpath(p, sizeof p, name, ".png");
     png_write_rgb(p, rgb, FIG_W, FIG_H);
     outpath(p, sizeof p, name, ".rgb.png");
     png_write_rgb(p, last_rgb, FIG_W, FIG_H);
-    {   // the colour checks on the panel as sent (not dimmed by the screen-off timer: the frame before the dither isn't)
+    {   // the colour checks on the panel as sent
         static uint8_t sent[NPX * 3];
         host_panel_rgb(sent);
         colour_shot(name, sent, last_rgb);
@@ -519,6 +514,10 @@ static void run_line(char *line)
             if (sscanf(v, "%39s %99[^\n]", key, want) < 1) bad(line);
             if (!settings_get(key, have, sizeof have)) strcpy(have, "(not set)");
             ok = !strcmp(have, want); snprintf(got, sizeof got, "%s is %s", key, have);
+        }
+        else if (!strcmp(what, "brightness")) {  // expect brightness PCT: what the panel was last told, 0…100
+            extern int host_brightness;
+            ok = atoi(v) == host_brightness; snprintf(got, sizeof got, "it is %d", host_brightness);
         }
         else if (!strcmp(what, "device")) {      // expect device NAME WHAT VALUE: what a made-up Zigbee device is set to now
             extern bool host_zb(const char *args, char *why, size_t n);

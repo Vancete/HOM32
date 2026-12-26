@@ -521,8 +521,7 @@ void fig__leds_step(float dt)
     // and a gamma so a fade looks even. With the screen off what shows (an alarm, a glow, a timer) keeps a low level.
     static const float CEIL[4] = { 0, 0.22f, 0.45f, 0.8f };
     extern int fig_brightness(void);
-    extern bool fig__screen_dimmed(void);
-    float screenK = lockedNow ? 0.35f : (0.2f + 0.8f * (fig_brightness() - 1) / 7.0f) * (fig__screen_dimmed() ? 0.4f : 1);
+    float screenK = lockedNow ? 0.35f : 0.2f + 0.8f * (fig_brightness() - 1) / 7.0f;
     const float LAMP_CEIL = 0.85f;
     uint8_t px[3 * N];
     for (int i = 0; i < N; i++) {

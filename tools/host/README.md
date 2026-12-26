@@ -75,6 +75,7 @@ the fake clock.
 | `expect screen NAME`, `expect app ID` | the screen on top (its `.name`) / the app in front (`home`, or `system` for the OS's own) must be that now |
 | `expect text WORDS`, `expect no-text WORDS` | text containing WORDS is (is not) on the screen in the last frame drawn: any text the toolkit drew (`fig_text`, a layer, curved text such as TimeText or the top bar's labels) |
 | `expect dialog`, `expect no-dialog`, `expect still` | a dialog is up / none is / no screen transition is running |
+| `expect brightness PCT` | what the panel was last told, 0 to 100 |
 | `expect setting KEY VALUE` | a system setting (`bright`, `vol`, …) has that value now |
 | `expect target WORDS` | a touch target labelled with WORDS is on the screen (a button's label, a list row is `row N`) |
 | `expect leds lit N`, `expect leds dark` | exactly N of the board's LEDs (`host_leds`, what `sys/leds.c` sent this frame) are lit (a channel over 2) / none is; the failure lists each LED's RGB |
@@ -353,7 +354,8 @@ Each file's first lines say what it covers. The hub's own, in `scenarios-480/`:
 | `h4-chance` | ten thousand frames and arrivals made of chance (`zb fuzz`) while the hub pairs and shows its devices; a real one still joins after them |
 | `h5-real` | Sonoff's SNZB-02DR2 and SNZB-04PR2 and a Nous plug, with the endpoints and clusters real ones declare; a power cut, with a sensor that sleeps through it |
 | `h6-clock` | the Tall face: the colon, the minute, what takes turns with the time and the page that picks it, a value that changes, one that doesn't fit, a device that goes, no time |
-| `h7-always-on` | Screen off after: Never: the rest after a minute from a page, a blind, a dialog and the picker, the clock's small moves, a leak meanwhile; the battery, none fitted, put in and taken out |
+| `h7-always-on` | Screen off after: Never: the clock back after a minute from a page, a blind, a dialog and the picker, as bright, its small moves, a leak meanwhile; the battery, none fitted, put in and taken out |
+| `h8-brightness` | the brightness: the user's, by the hour (the curve tapped, held, drawn along, over the day, by hand meanwhile, over a screen that was off), never dimmed before the screen goes off |
 | `p15-side-button`, `p15-memory-card` | the C6's third button and what it opens; Settings › Memory card |
 
 The system's, in `scenarios/`:

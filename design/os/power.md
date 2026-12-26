@@ -58,9 +58,9 @@ sleeps holds it within a minute).
 ## The screen-off timer
 
 Until then the screen only went off with two bottom presses. Now, after Settings › Display › Screen off after (10 s,
-15 s by default as on Wear, 30 s, 1 min, 5 min or never; setting `scr.off`) with no touch or press, it dims to 40 % of the
-brightness for the last 3 s (a touch or press puts it back and counts again) and then locks: the same lock and
-low-power state, waking on the face. It doesn't count while a finger is down, a button is held, the mic records, a
+15 s by default as on Wear, 30 s, 1 min, 5 min or never; setting `scr.off`) with no touch or press, it locks: the same lock and
+low-power state, waking on the face. (Until 2026-12-26 it dimmed to 40 % for its last 3 s, as Wear does; the brightness is the
+user's now, below.) It doesn't count while a finger is down, a button is held, the mic records, a
 spoken reply plays or the gesture tour shows. An app keeps it on with `fig_screen_keep_on(&APP, condition)` every
 frame, honoured only while one of its screens is on top and for at most 10 minutes after the last touch or press:
 
@@ -73,14 +73,33 @@ frame, honoured only while one of its screens is on top and for at most 10 minut
 | Pomodoro | its last 10 s and while it rings |
 | Controller | while its deck shows (a remote) |
 
-**Never** (`scr.off` 0) is for a hub that hangs on a wall as a clock. The screen doesn't lock, so it rests: after a minute with
+**Never** (`scr.off` 0) is for a hub that hangs on a wall as a clock. The screen doesn't lock: after a minute with
 no touch or press the clock comes back from whatever showed (a page, a blind, a dialog, the picker: as a wake does, and a
-notification stays in its list) and the brightness goes to the same 40 %. A touch or press puts the brightness back and also
-does what it does: there is nothing to wake. What keeps the screen on keeps it from resting too (devices joining, a password half
-typed, an alarm ringing). An AMOLED keeps a mark of what it shows for long, so the clock also moves a step each minute, with
-the figure that changes: across ±6 px and back in 12 minutes, down ±16 px and back in 32 (the other faces ±6; ±3 on a round
-glass). The dim and the moves make a mark slower to come; they don't rule it out. Two presses of the bottom button still turn the
-screen off. `h7-always-on.scn` plays all of it.
+notification stays in its list), as bright as it was. A touch does what it does: there is nothing to wake. What keeps the
+screen on keeps the page there too (devices joining, a password half typed, an alarm ringing). An AMOLED keeps a mark of what
+it shows for long, so the clock also moves a step each minute, with the figure that changes: across ±3 px and back in 12
+minutes, down ±3 px and back in 32 (`DRIFT` in `os.c`). It was ±16 px down at first, 1.3 mm, and looked off centre; 3 px are
+0.25 mm. That softens the edges of a mark and doesn't rule one out: a low brightness at night does more (by the hour, below).
+Two presses of the bottom button still turn the screen off. `h7-always-on.scn` plays all of it.
+
+## The brightness
+
+It is what the user chose (`bright`, 1…8) and nothing changes it by itself. **By the hour** (Settings › Display, off at
+first; `sys/bright.c`) it follows a curve over the day: a point every two hours, 1…8, straight lines between them, midnight at
+both ends the same point (`bright.day`, a digit a point; `bright.hours` while it is on).
+
+- **The page** is the curve. A finger draws it: the point under it takes its height, and so do the ones it passes; a tap sets
+  one. The hour and the level show over it, and the screen is that bright while the point is touched and 1.5 s after, so a
+  level is chosen by eye. A line marks now. Editing doesn't turn it on: its EdgeButton does.
+- **By hand meanwhile** (quick settings, the slider in Display) the level stays until the curve's next point, or the one after
+  when that is less than half an hour away; the row says until when. The user's own `bright` stays as it was, for when the curve
+  is turned off.
+- **Steps**: the panel gets 1 % steps, so the curve moves by less than one a minute; a change of its own (turned on, a hold that
+  ends) glides, the whole range in 2 s. By hand it is at once.
+- Without a time (never set, no Wi-Fi) the user's holds, and the row says it waits for the time. After the screen was off it
+  comes on as bright as it should be by then.
+
+`h8-brightness.scn` plays it.
 
 The lint (`figos check`) fails `fig_screen_keep_on(…, true)`: a keep-on is always a condition. The harness's scenarios
 run with the timer off unless they pick a length (`p4-screen-off.scn` picks 15 s).

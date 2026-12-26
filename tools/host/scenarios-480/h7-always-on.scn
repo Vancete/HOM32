@@ -1,6 +1,5 @@
-# A screen that never goes off (Settings > Display): after a minute untouched the clock comes back, dimmed, from a page, a
-# blind and a dialog; a touch brings the brightness back and does what it does; the clock moves a little each minute; a
-# leak lights it up. (The long waits run at four frames a second.) And the battery: none fitted, nothing shows one. (--profile waveshare-c6-amoled-2.16)
+# A screen that never goes off (Settings > Display): after a minute untouched the clock comes back, as bright, from a page,
+# a blind and a dialog; a touch does what it does; the clock moves a little each minute; a leak shows over it. (The long waits run at four frames a second.) And the battery: none fitted, nothing shows one. (--profile waveshare-c6-amoled-2.16)
 seed 7
 set tour.done 1
 radio noise 13 -48
@@ -57,7 +56,7 @@ swipe back
 wait 1
 find Display
 shot settings-always-on
-# a minute later: the clock, dimmed
+# a minute later: the clock, as bright as before
 frame-ms 250
 wait 55
 frame-ms 0
@@ -65,8 +64,9 @@ expect screen settings
 wait 6
 expect screen face
 wait 1
+expect brightness 100
 shot rest
-# a touch: bright again, and it opens what it opens
+# a touch opens what it opens
 swipe up
 wait 1
 expect screen home
@@ -122,7 +122,7 @@ expect text December
 shot drift-low-name
 set face.show -
 wait 1
-# water: the brightness back, and it stays while it rings; answered, the clock again a minute later
+# water: it stays while it rings; answered, the clock again a minute later
 zb say sink alarm 1
 wait 2
 expect dialog

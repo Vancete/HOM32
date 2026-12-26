@@ -46,7 +46,7 @@ board with no Wi-Fi yet still shows the local time.
 - **D10, apps that need a missing part.** Left out (`fig_app_t.needs`): Level and Tilt Maze (the IMU), Notes (the mic).
 - **D11, the power menu.** Change face, Restart, Lock.
 - **D13, the LEDs: one story** (sys/leds.c; the first version flashed brighter with each detent in mixed colours, which
-  read as meaningless). They're the screen's edge: their brightness follows the screen's (and its dim), off when
+  read as meaningless). They're the screen's edge: their brightness follows the screen's, off when
   nothing happens, the screen on or off (2026-11-10: quiet means off); with the screen off only an alarm, one still,
   very dim light at 6 o'clock for notifications that came while it was off, and a lamp the user turned on. One colour: what you're looking at (the app's icon colour, worked out from its artwork; a warm white for
   the system's screens) or what you're choosing (the launcher's app in focus, Lamp's hue: `fig_rotary_colour`). The knob

@@ -35,7 +35,7 @@ board with lights elsewhere changes that one function.
 ## 3. Gamma: compose in light, encode once
 
 The OS sends each channel as `v^2.2 × ceiling × screen brightness` (the ceiling from Settings › Lights: Low 0.22,
-Medium 0.45, High 0.8; the screen's brightness from 0.2 to 1, 0.4 of that while it dims). So a value v is perceptual:
+Medium 0.45, High 0.8; the screen's brightness from 0.2 to 1). So a value v is perceptual:
 0.5 looks half as bright as 1, and the light the LED gives off goes as v^2.2.
 
 A point of light moving from one light to the next was first a crossfade of values: v and 1 − v. At halfway each got

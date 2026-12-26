@@ -26,17 +26,15 @@ static inline float clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
 // ----- the device -----
 
-static int volume = 7, volumeBefore = 7, brightness = 8;
+static int volume = 7, volumeBefore = 7;
 
 void fig_device_apply(void)
 {
     char b[8];
     if (settings_get("vol", b, sizeof b)) volume = atoi(b);
-    if (settings_get("bright", b, sizeof b)) brightness = atoi(b);
     if (volume < 0 || volume > 10) volume = 7;
-    if (brightness < 1 || brightness > 8) brightness = 8;
     audio_volume(volume * 10);
-    board_brightness(brightness * 100 / 8);
+    fig__brightness_init();
 }
 int fig_volume(void) { return volume; }
 void fig_volume_set(int v)
@@ -53,16 +51,6 @@ void fig_mute_toggle(void)
     else fig_volume_set(volumeBefore ? volumeBefore : 7);
 }
 void fig_volume_preview(int v) { volume = v < 0 ? 0 : v > 10 ? 10 : v; audio_volume(volume * 10); }
-int fig_brightness(void) { return brightness; }
-void fig_brightness_preview(int v) { brightness = v < 1 ? 1 : v > 8 ? 8 : v; board_brightness(brightness * 100 / 8); }
-void fig_brightness_set(int v)
-{
-    char b[8];
-    brightness = v < 1 ? 1 : v > 8 ? 8 : v;
-    board_brightness(brightness * 100 / 8);
-    snprintf(b, sizeof b, "%d", brightness);
-    settings_set("bright", b);
-}
 
 // ----- the sliders (ui/pill.c): each page's pill and the row's, in PSRAM; the values are the device's, in stops -----
 
@@ -120,7 +108,7 @@ static void rows_layout(rows_t *R, int n)
 
 static rows_t *Sp;                        // PSRAM
 #define S (*Sp)
-extern const fig_screen_t FIG_SCREEN_WIFI, FIG_SCREEN_VOLUME, FIG_SCREEN_BRIGHTNESS, FIG_SCREEN_BATTERY, FIG_SCREEN_ABOUT, FIG_SCREEN_DISPLAY;
+extern const fig_screen_t FIG_SCREEN_WIFI, FIG_SCREEN_VOLUME, FIG_SCREEN_BRIGHTNESS, FIG_SCREEN_BATTERY, FIG_SCREEN_ABOUT, FIG_SCREEN_DISPLAY, FIG_SCREEN_BRIGHT_HOURS;
 static void off_after_name(char *out, size_t n, int sec) { if (!sec) snprintf(out, n, "Never"); else if (sec >= 60) snprintf(out, n, "%d min", (sec / 60) % 100); else snprintf(out, n, "%d s", sec % 100); }
 
 /// This device's name, on the screen and to a computer that sets its Wi-Fi up over USB (core/improv.c): the setting "name".
@@ -175,8 +163,8 @@ static void settings_fill(void)
     snprintf(S.sub[3], sizeof S.sub[3], volume ? "%d of 10" : "Muted", volume);
     char off[12];
     off_after_name(off, sizeof off, fig_screen_off_after());
-    if (fig_screen_off_after() > 0) snprintf(S.sub[4], sizeof S.sub[4], "%d of 8 · off after %s", brightness, off);
-    else snprintf(S.sub[4], sizeof S.sub[4], "%d of 8 · always on", brightness);
+    if (fig_screen_off_after() > 0) snprintf(S.sub[4], sizeof S.sub[4], "%d of 8 · off after %s", fig_brightness(), off);
+    else snprintf(S.sub[4], sizeof S.sub[4], "%d of 8 · always on", fig_brightness());
     snprintf(S.sub[5], sizeof S.sub[5], "%d%%", bat < 0 ? 0 : bat);
     const struct { int icon; const char *label; } rows[] = { { 0 }, { FIG_ICON_WIFI, "Wi-Fi" }, { FIG_ICON_HUB, "Zigbee" },
         { FIG_ICON_VOLUME, "Volume" }, { FIG_ICON_LIGHT_MODE, "Display" }, { FIG_ICON_BATTERY, "Battery" }, { FIG_ICON_PLAY, "Gestures" },
@@ -236,12 +224,14 @@ const fig_screen_t FIG_SCREEN_SETTINGS = { .name = "settings", .time = true, .en
 
 // ----- Wi-Fi: sys/wifi_ui.c -----
 
-// ----- Display: Brightness (the M pill as a row: it drags in place) and Screen off after (radio rows) -----
+// ----- Display: Brightness (the M pill as a row: it drags in place), by the hour (bright.c) and Screen off after (radio
+// rows) -----
 
 static const int OFF_AFTER[] = { 10, 15, 30, 60, 300, 0 };
 #define NOFF (int)(sizeof OFF_AFTER / sizeof OFF_AFTER[0])
 #define ROW_PILL 2                    // the pill's row
-#define ROW_OFF 4                     // the first radio
+#define ROW_HOURS 3                   // its curve over the day
+#define ROW_OFF 5                     // the first radio
 static rows_t *Dp;
 #define Dsp (*Dp)
 static void bright_format(float v, char *out, int n) { snprintf(out, n, "%d", (int)roundf(v * BRIGHT_STOPS)); }
@@ -256,11 +246,13 @@ static void display_fill(void)
     Dsp.head = "Display";
     Dsp.kind[1] = 1; Dsp.b[1].label = "Brightness";
     Dsp.kind[ROW_PILL] = 3;
-    Dsp.kind[3] = 1; Dsp.b[3].label = "Screen off after";
+    fig__brightness_words(Dsp.sub[ROW_HOURS], sizeof Dsp.sub[ROW_HOURS]);
+    Dsp.b[ROW_HOURS] = (fig_button_t){ .icon = FIG_ICON_SCHEDULE, .label = "By the hour", .sub = Dsp.sub[ROW_HOURS], .kind = fig__brightness_by_hour() ? FIG_BTN_TONAL : FIG_BTN_CONTAINER };
+    Dsp.kind[4] = 1; Dsp.b[4].label = "Screen off after";
     for (int k = 0; k < NOFF; k++) {
         bool on = fig_screen_off_after() == OFF_AFTER[k];
         off_after_name(Dsp.sub[ROW_OFF + k], sizeof Dsp.sub[ROW_OFF + k], OFF_AFTER[k]);
-        Dsp.b[ROW_OFF + k] = (fig_button_t){ .icon = -1, .label = Dsp.sub[ROW_OFF + k], .sub = OFF_AFTER[k] ? NULL : "Dims after 1 min", .kind = on ? FIG_BTN_TONAL : FIG_BTN_CONTAINER,
+        Dsp.b[ROW_OFF + k] = (fig_button_t){ .icon = -1, .label = Dsp.sub[ROW_OFF + k], .sub = OFF_AFTER[k] ? NULL : "Clock after 1 min", .kind = on ? FIG_BTN_TONAL : FIG_BTN_CONTAINER,
                                      .trailing = on ? FIG_TRAIL_RADIO_ON : FIG_TRAIL_RADIO_OFF };
     }
 }
@@ -270,7 +262,7 @@ static void display_enter(void)
     pills_alloc();
     if (!Dp || !Pl) return;
     display_fill(); rows_layout(&Dsp, ROW_OFF + NOFF);
-    Pl->rowV = brightness / (float)BRIGHT_STOPS;
+    Pl->rowV = fig_brightness() / (float)BRIGHT_STOPS;
     Pl->row = (fig_pill_t){ .axis = FIG_PILL_H, .size = FIG_PILL_M, .value = &Pl->rowV, .stops = BRIGHT_AT, .n = BRIGHT_STOPS,
                             .icon = FIG_ICON_LIGHT_MODE, .format = bright_format, .changed = bright_changed, .no_fold = true, .nub = 112 };
     fig_pill_init(&Pl->row);
@@ -279,7 +271,7 @@ static void display_step(float dt)
 {
     if (!Dp || !Pl) return;
     display_fill(); fig_list_step(&Dsp.L, dt);
-    if (!Pl->row.st.dragging) Pl->rowV = brightness / (float)BRIGHT_STOPS;
+    if (!Pl->row.st.dragging) Pl->rowV = fig_brightness() / (float)BRIGHT_STOPS;
     fig_pill_step(&Pl->row, dt);
 }
 static void display_draw(const fig_xf_t *f, float a) { if (Pl) Pl->rowShown = false; if (Dp) fig_list_draw(&Dsp.L, f, a); }
@@ -291,6 +283,7 @@ static void display_tap(float x, float y)
 {
     if (Pl && Pl->rowShown && fig_pill_tap(&Pl->row, x, y)) return;
     int i = fig_list_hit(&Dsp.L, x, y);
+    if (i == ROW_HOURS) { fig_sfx(FIG_SFX_CLICK); fig_nav_push(&FIG_SCREEN_BRIGHT_HOURS, FIG_ENTER_PUSH); return; }
     if (i < ROW_OFF || i >= ROW_OFF + NOFF) return;
     fig_sfx(FIG_SFX_CLICK);
     fig_screen_off_after_set(OFF_AFTER[i - ROW_OFF]);
@@ -336,12 +329,12 @@ static void bright_enter(void)
 {
     pills_alloc();
     if (!Pl) return;
-    Pl->brightV = brightness / (float)BRIGHT_STOPS;
+    Pl->brightV = fig_brightness() / (float)BRIGHT_STOPS;
     Pl->bright = (fig_pill_t){ .axis = FIG_PILL_V, .size = FIG_PILL_DISC, .value = &Pl->brightV, .stops = BRIGHT_AT, .n = BRIGHT_STOPS,
                                .icon = FIG_ICON_LIGHT_MODE, .format = bright_format, .changed = bright_changed };
     fig_pill_init(&Pl->bright);
 }
-static void bright_step(float dt) { if (!Pl) return; if (!Pl->bright.st.dragging) Pl->brightV = brightness / (float)BRIGHT_STOPS; fig_pill_step(&Pl->bright, dt); }
+static void bright_step(float dt) { if (!Pl) return; if (!Pl->bright.st.dragging) Pl->brightV = fig_brightness() / (float)BRIGHT_STOPS; fig_pill_step(&Pl->bright, dt); }
 static void bright_moving(const fig_xf_t *f, float a) { if (Pl) fig_pill_draw(f, a, &Pl->bright); }
 static bool bright_box(int b[4]) { return Pl && fig_pill_moving_box(&Pl->bright, b); }
 static void bright_press(float x, float y, bool down) { if (Pl) fig_pill_press(&Pl->bright, x, y, down); }
