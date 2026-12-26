@@ -205,11 +205,13 @@ float fig_button_height(const fig_button_t *b, float w)
 void fig_button_draw(const fig_xf_t *f, float a, const fig_button_t *b, float x, float y, float w, float h, float r, float k, bool pressed)
 {
     const fig_theme_t *th = fig_theme();
-    fig_color_t bg = b->kind == FIG_BTN_FILLED ? th->primary : b->kind == FIG_BTN_TONAL ? th->primaryContainer : th->surfaceContainer;
-    fig_color_t on = b->kind == FIG_BTN_FILLED ? th->onPrimary : b->kind == FIG_BTN_TONAL ? th->onPrimaryContainer : th->onSurface;
+    // a row whose switch is on is tonal (Wear's SwitchButton): the thumb is its row's colour, seen through the track
+    const int kind = b->kind == FIG_BTN_CONTAINER && b->trailing == FIG_TRAIL_SWITCH_ON ? FIG_BTN_TONAL : b->kind;
+    fig_color_t bg = kind == FIG_BTN_FILLED ? th->primary : kind == FIG_BTN_TONAL ? th->primaryContainer : th->surfaceContainer;
+    fig_color_t on = kind == FIG_BTN_FILLED ? th->onPrimary : kind == FIG_BTN_TONAL ? th->onPrimaryContainer : th->onSurface;
     FIG_SEM(if (a > 0.5f) host_sem_target(b->label ? b->label : "button", FIG_X(f, x), FIG_Y(f, y), FIG_X(f, x + w * k), FIG_Y(f, y + h * k)));
-    if (b->kind != FIG_BTN_PLAIN) fig_rrect(f, x, y, w * k, h * k, r, bg, a);
-    if (pressed && b->kind != FIG_BTN_PLAIN) fig_rrect(f, x, y, w * k, h * k, r, on, a * FIG_STATE_PRESSED);
+    if (kind != FIG_BTN_PLAIN) fig_rrect(f, x, y, w * k, h * k, r, bg, a);
+    if (pressed && kind != FIG_BTN_PLAIN) fig_rrect(f, x, y, w * k, h * k, r, on, a * FIG_STATE_PRESSED);
     // the content in the button's own coordinates (w × h), scaled by k from (x, y)
     fig_xf_t ci = { f->k * k, 0, 0 };
     ci.tx = FIG_X(f, x) - C + C * ci.k;          // so that FIG_X(&ci, 0) = FIG_X(f, x)
@@ -227,12 +229,12 @@ void fig_button_draw(const fig_xf_t *f, float a, const fig_button_t *b, float x,
     fig_layer(l, &ci, cx, ty, on, a);
     if (s) {
         s = fig_text_layer(&FIG_TYPE_LABEL_SMALL, b->sub, tw, 2, FIG_TEXT_LEFT);
-        bool neutral = b->kind == FIG_BTN_CONTAINER || b->kind == FIG_BTN_PLAIN;
+        bool neutral = kind == FIG_BTN_CONTAINER || kind == FIG_BTN_PLAIN;
         fig_color_t sc = b->sub_role == 1 ? th->tertiary : b->sub_role == 2 ? th->error : neutral ? th->onSurfaceVariant : on;
         fig_layer(s, &ci, cx, ty + lh + 2, sc, a * (!neutral && !b->sub_role ? 0.8f : 1));
     }
     if (b->trailing == FIG_TRAIL_CHECK) fig_icon(&ci, FIG_ICON_CHECK, w - 28 - 20, h / 2, 40, on, a);
-    else if (b->trailing == FIG_TRAIL_EXPAND) fig_icon(&ci, FIG_ICON_EXPAND_MORE, w - 28 - 20, h / 2, 40, b->kind == FIG_BTN_CONTAINER ? th->onSurfaceVariant : on, a);
+    else if (b->trailing == FIG_TRAIL_EXPAND) fig_icon(&ci, FIG_ICON_EXPAND_MORE, w - 28 - 20, h / 2, 40, kind == FIG_BTN_CONTAINER ? th->onSurfaceVariant : on, a);
     else if (b->trailing == FIG_TRAIL_SWITCH_OFF || b->trailing == FIG_TRAIL_SWITCH_ON) fig_switch(&ci, a, w - 28 - 64, h / 2 - 24, b->trailing == FIG_TRAIL_SWITCH_ON);
     else if (b->trailing == FIG_TRAIL_RADIO_OFF || b->trailing == FIG_TRAIL_RADIO_ON) {   // Wear's RadioButton: ring and dot
         bool sel = b->trailing == FIG_TRAIL_RADIO_ON;
@@ -305,12 +307,14 @@ void fig_switch(const fig_xf_t *f, float a, float x, float y, float on)
 {
     const fig_theme_t *th = fig_theme();
     on = clamp01(on);
-    fig_color_t tr = on > 0.5f ? th->primary : th->outline;
-    fig_rrect(f, x, y + 2, 64, 44, 22, tr, a);
-    if (on <= 0.5f) fig_rrect(f, x + 4, y + 6, 56, 36, 18, th->surfaceContainer, a);
-    float d = 24 + 12 * on, tx = x + 10 + (24 - 10) * on + d / 2 - (on > 0.5f ? 0 : 0), ty = y + 24;
-    fig_circle(f, tx + (on > 0.5f ? 6 : 2), ty, d / 2, on > 0.5f ? th->primaryContainer : th->outline, a);
-    if (on > 0.5f) fig_icon(f, FIG_ICON_CHECK, tx + 6, ty, 24, th->primary, a);
+    const bool is = on > 0.5f;
+    const float w = 64, h = 44, r = h / 2, top = y + 2;          // the track: 32 × 22 dp in a row of 24
+    fig_rrect(f, x, top, w, h, r, is ? th->primary : th->outline, a);
+    if (!is) fig_rrect(f, x + 4, top + 4, w - 8, h - 8, r - 4, th->surfaceContainer, a);
+    // the thumb goes from the middle of one round end to the middle of the other, so what is left round it is even
+    const float tx = x + r + (w - h) * on, ty = top + r;
+    fig_circle(f, tx, ty, 12 + 6 * on, is ? th->primaryContainer : th->outline, a);
+    if (is) fig_icon(f, FIG_ICON_CHECK, tx, ty, FIG_ICON_SIZE_S, th->primary, a);
 }
 
 void fig_slider(const fig_xf_t *f, float a, float top, int value, int n, int pressed)

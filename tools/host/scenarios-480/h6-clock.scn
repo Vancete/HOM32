@@ -92,6 +92,29 @@ wait 1
 tap 233 233
 wait 1
 shot humid
+# a power cut: the thermometer sleeps until it next measures, and its rows are there with what was picked
+zb mute probe
+zb restart
+wait 3
+press bottom
+wait 1
+touch Settings
+wait 1
+touch Clock shows
+wait 1
+expect screen clock-shows
+find Humidity
+wait 1
+expect text Temperature
+expect no-text 21.5
+shot shows-after-restart
+zb unmute probe
+zb say probe temp 21.5
+wait 1
+expect text 21.5
+zb say probe humidity 100
+press top
+wait 1
 # it doesn't answer any more: no number; it's removed: its turns go with it
 zb leave probe
 press top

@@ -386,8 +386,12 @@ static void build(bool keep)
     bool any = false;
     for (int i = 0; i < fig_things_count() && R->n < R->max - 6; i++) {
         const fig_thing_t *t = fig_things_at(i);
-        if (t->has & FIG_THING_TEMPERATURE) { any = true; snprintf(b, sizeof b, "%s, %.1f\xC2\xB0", t->name, t->temperature); row(i * 2, FIG_ICON_THERMOSTAT, TR("Temperature"), b, find(V_TEMPERATURE, t->id) >= 0); }
-        if (t->has & FIG_THING_HUMIDITY) { any = true; snprintf(b, sizeof b, "%s, %d %%", t->name, (int)lroundf(t->humidity)); row(i * 2 + 1, FIG_ICON_WATER_DROP, TR("Humidity"), b, find(V_HUMIDITY, t->id) >= 0); }
+        // (after a restart a thermometer says nothing until it next measures: it is there all the same, and so is what was picked)
+        const bool warm = find(V_TEMPERATURE, t->id) >= 0, damp = find(V_HUMIDITY, t->id) >= 0;
+        if (t->has & FIG_THING_TEMPERATURE) snprintf(b, sizeof b, "%s, %.1f\xC2\xB0", t->name, t->temperature); else snprintf(b, sizeof b, "%s", t->name);
+        if (t->has & FIG_THING_TEMPERATURE || warm || t->kind == FIG_THING_CLIMATE) { any = true; row(i * 2, FIG_ICON_THERMOSTAT, TR("Temperature"), b, warm); }
+        if (t->has & FIG_THING_HUMIDITY) snprintf(b, sizeof b, "%s, %d %%", t->name, (int)lroundf(t->humidity)); else snprintf(b, sizeof b, "%s", t->name);
+        if (t->has & FIG_THING_HUMIDITY || damp) { any = true; row(i * 2 + 1, FIG_ICON_WATER_DROP, TR("Humidity"), b, damp); }
     }
     if (!any) hub_row(R, HUB_NOTE, -1, -1, NULL, TR("A thermometer's values appear here once it has been added."));
     if (T->n) {

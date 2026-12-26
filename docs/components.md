@@ -60,7 +60,8 @@ Use `FIG_BTN_PLAIN`, which draws no container (a blind's `FIG_MENU_INFO` row).
 - The sides are 28 px. An icon is 52 px with 12 px after it. An avatar (`.draw_avatar`) is 72 px.
 - The label is `FIG_TYPE_LABEL_MEDIUM`, up to 3 lines. The secondary label (`.sub`) is `FIG_TYPE_LABEL_SMALL`, up to 2
   lines, 2 px under the label.
-- Trailing: `FIG_TRAIL_CHECK` (a 40 px check), `FIG_TRAIL_SWITCH_OFF/ON` (the [switch](#switch)),
+- Trailing: `FIG_TRAIL_CHECK` (a 40 px check), `FIG_TRAIL_SWITCH_OFF/ON` (the [switch](#switch); a row whose switch is on is
+  drawn as `FIG_BTN_TONAL` by itself),
   `FIG_TRAIL_RADIO_OFF/ON` (a ring of radius 13 and stroke 3.5, with a 7 px dot when on), `FIG_TRAIL_EXPAND` (a 40 px ▾;
   blinds draw no chevrons).
 - Colours by `.kind`:
@@ -909,7 +910,8 @@ blind a `FIG_MENU_SWITCH` row.
 
 **Not for.** A switch on its own outside a row. The row is the target.
 
-**Anatomy.** A 64 × 44 px track (radius 22) and a thumb that grows from 24 to 36 px. On: the track `primary`, the thumb
+**Anatomy.** A 64 × 44 px track (radius 22) and a thumb that grows from 24 to 36 px, going from the middle of one round end to
+the middle of the other: 4 px of track all round it when on. Its row is then `primaryContainer`, as the thumb. On: the track `primary`, the thumb
 `primaryContainer` with a 24 px check in `primary`. Off: an `outline` ring round `surfaceContainer`, the thumb `outline`.
 `on` is a float from 0 to 1, so it animates.
 
@@ -919,7 +921,7 @@ blind a `FIG_MENU_SWITCH` row.
 fig_switch(f, a, x, y, sw.value);            // sw: a spring on FIG_SPRING_WEAR_FAST_EFFECTS
 ```
 
-**In use.** A row in the devices.
+**In use.** The devices, Clock shows, the weather, History, the 24-hour clock.
 
 ### Segmented slider (earlier style)
 
