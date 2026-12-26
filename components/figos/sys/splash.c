@@ -14,7 +14,7 @@
 #include "settings.h"
 
 #define LEAST 2.2f                       // it stays this long, s: long enough to be read
-#define MOST 10.0f                       // Wi-Fi and the time take 4 to 6 s when all is well
+#define MOST 10.0f                       // Wi-Fi and the time take 7 s beside Zigbee (measured)
 #define RING_R 132.0f
 
 extern const fig_screen_t FIG_SCREEN_SPLASH;

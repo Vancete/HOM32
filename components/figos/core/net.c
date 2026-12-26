@@ -86,6 +86,10 @@ static void apply(const char *ssid, const char *pass)
     // under one name) the first one found can be the far one, and a weak link drops packets for seconds at a time
     wc.sta.scan_method = WIFI_ALL_CHANNEL_SCAN;
     wc.sta.sort_method = WIFI_CONNECT_AP_BY_SIGNAL;
+    // restarted without a goodbye, the hub is still joined for the router, which refuses it once and then forgets it: asked
+    // again at once, in place of another search of 5 s (14 s from the start to an address became 8; esp_wifi_connect() again
+    // from the event doesn't do: the driver passes over the one that refused)
+    wc.sta.failure_retry_cnt = 2;
     // with the screen off pm.c puts the radio in modem sleep: the min one (the default) wakes at every DTIM beacon; the
     // max one (setting "pm.ps" "max") every listen interval, in beacons (setting "pm.listen", 3 by default), which the
     // access point learns as the device joins
