@@ -1,6 +1,7 @@
 // The device's own settings the system UI changes: volume (0…10, "vol"; settings_app.c) and brightness (1…8; bright.c),
 // kept in settings and applied at boot.
 #pragma once
+#include "fig_nav.h"
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -23,6 +24,12 @@ void fig__brightness_init(void);
 void fig__brightness_step(double tn);
 void fig__brightness_wake(double tn);
 void fig__brightness_sweep(void);
+/// Each frame, from the frame loop: a block that n screens share, given back once none of them is on the stack and nothing has
+/// moved there for half a second (the knob's and the lights' last frames still point into it).
+void fig__page_sweep(void **block, const fig_screen_t *const *of, int n);
+void fig__settings_sweep(void);                          // settings_app.c
+void fig__datetime_sweep(void);                          // datetime_ui.c
+void fig__system_sweep(void);                            // recovery_ui.c
 /// The screen-off timer (Settings › Display › Screen off after): seconds with no touch or press before the screen
 /// locks (10, 15, 30, 60, 300; 15 by default, as Wear). 0: never; after a minute the clock comes back (os.c).
 /// The harness's scenarios that don't set "scr.off" stay on and don't rest.

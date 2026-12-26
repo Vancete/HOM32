@@ -24,7 +24,7 @@ static uint32_t shownVer;
 static const fig_radio_scan_t NOTHING = { .level = { -128, -128, -128, -128, -128, -128, -128, -128, -128, -128, -128, -128, -128, -128, -128, -128 } };
 const fig_radio_scan_t *fig_radio_last(void) { return shown ? shown : &NOTHING; }
 uint32_t fig_radio_version(void) { return shownVer; }
-const char *fig_radio_kind_name(int k) { return k == FIG_RADIO_ZIGBEE ? "Zigbee" : k == FIG_RADIO_THREAD ? "Thread" : "Other"; }
+const char *fig_radio_kind_name(int k) { return k == FIG_RADIO_ZIGBEE ? "Zigbee" : k == FIG_RADIO_THREAD ? "Thread" : TR("Other"); }
 
 int fig_radio_best(void)
 {

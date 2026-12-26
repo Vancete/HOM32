@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "console.h"
+#include "fig_lang.h"
 #include "settings.h"
 
 static void keys(int i, char *ks, char *kp)
@@ -91,5 +92,5 @@ bool net_saved_forget(int i)
 
 const char *net_why_str(net_why_t w)
 {
-    return w == NET_WHY_PASSWORD ? "Wrong password" : w == NET_WHY_NOT_FOUND ? "Not found" : "Couldn't connect";
+    return w == NET_WHY_PASSWORD ? TR("Wrong password") : w == NET_WHY_NOT_FOUND ? TR("Not found") : TR("Couldn't connect");
 }

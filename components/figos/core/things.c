@@ -1,5 +1,6 @@
 // The home's things (fig_things.h): the list, kept in order, between the drivers that report and the apps that show it.
 #include "fig_os.h"
+#include "fig_lang.h"
 #include "fig_things.h"
 
 #include <math.h>
@@ -8,6 +9,7 @@
 #include <strings.h>
 
 #include "esp_heap_caps.h"
+#include "lang.h"
 #include "settings.h"
 
 #define DRIVERS 4
@@ -30,16 +32,38 @@ static void key_of(const char *id, char k[12])
     for (; *id; id++) h = (h ^ (uint8_t)*id) * 16777619u;
     snprintf(k, 12, "th%08x", (unsigned)h);
 }
+// The hub's own words among the names and rooms: what a thing is called before it has a name, and the usual rooms.
+static const char *const KIND[] = { TRN("Plug"), TRN("Light"), TRN("Blinds"), TRN("Thermostat"), TRN("Climate"), TRN("Door"), TRN("Motion sensor"),
+                                    TRN("Leak sensor"), TRN("Smoke alarm"), TRN("Device") };
+static const char *const ROOM[] = { TRN("Living room"), TRN("Kitchen"), TRN("Bedroom"), TRN("Bathroom"), TRN("Hall"), TRN("Office"), TRN("Garden") };
+#define KINDS (int)(sizeof KIND / sizeof KIND[0])
+#define ROOMS (int)(sizeof ROOM / sizeof ROOM[0])
+const char *fig_thing_usual_room(int i) { return i >= 0 && i < ROOMS ? TR(ROOM[i]) : NULL; }
+/// One of those ("Kitchen", "Light 2"), in whichever language it was kept: said in the one of now. Else it's the user's.
+static void ours(char *s, size_t n, const char *const *words, int nw)
+{
+    for (int w = 0; w < nw; w++)
+        for (int l = 0; l < FIG_LANGS; l++) {
+            const char *k = fig_tr_to(l, words[w]);
+            const size_t at = strlen(k);
+            char rest[8];
+            if (strncmp(s, k, at) || (s[at] && (s[at] != ' ' || strlen(s + at) > 3 || !s[at + 1] || strspn(s + at + 1, "0123456789") != strlen(s + at + 1)))) continue;
+            snprintf(rest, sizeof rest, "%.3s", s + at);
+            snprintf(s, n, "%s%s", TR(words[w]), rest);
+            return;
+        }
+}
 static void named(fig_thing_t *t)
 {
     char k[12], v[64];
     key_of(t->id, k);
-    if (!settings_get(k, v, sizeof v)) return;
-    char *tab = strchr(v, '\t');
-    if (!tab) return;
-    *tab = 0;
-    if (v[0]) snprintf(t->room, sizeof t->room, "%.19s", v);
-    if (tab[1]) snprintf(t->name, sizeof t->name, "%.31s", tab + 1);
+    char *tab = settings_get(k, v, sizeof v) ? strchr(v, '\t') : NULL;
+    if (tab) {
+        *tab = 0;
+        if (v[0]) snprintf(t->room, sizeof t->room, "%.19s", v);
+        if (tab[1]) snprintf(t->name, sizeof t->name, "%.31s", tab + 1);
+    }
+    ours(t->name, sizeof t->name, KIND, KINDS); ours(t->room, sizeof t->room, ROOM, ROOMS);
 }
 
 static int order(const fig_thing_t *a, const fig_thing_t *b)
@@ -57,6 +81,18 @@ static void place(int i)
     while (i > 0 && order(&t, &list[i - 1]) < 0) { list[i] = list[i - 1]; i--; }
     while (i + 1 < count && order(&t, &list[i + 1]) > 0) { list[i] = list[i + 1]; i++; }
     list[i] = t;
+}
+
+void fig__things_lang(void)
+{
+    for (int i = 0; i < count; i++) { ours(list[i].name, sizeof list[i].name, KIND, KINDS); ours(list[i].room, sizeof list[i].room, ROOM, ROOMS); }
+    for (int i = 1; i < count; i++) {                        // (in order again, by its new words)
+        const fig_thing_t t = list[i];
+        int k = i;
+        for (; k > 0 && order(&t, &list[k - 1]) < 0; k--) list[k] = list[k - 1];
+        list[k] = t;
+    }
+    ver++;
 }
 
 void fig_things_driver(const fig_things_driver_t *d)
@@ -169,44 +205,43 @@ fig_err_t fig_things_join(int seconds)
 
 const char *fig_thing_kind_name(int k)
 {
-    static const char *const K[] = { "Plug", "Light", "Blinds", "Thermostat", "Climate", "Door", "Motion sensor", "Leak sensor", "Smoke alarm", "Device" };
-    return k >= 0 && k < (int)(sizeof K / sizeof K[0]) ? K[k] : "Device";
+    return TR(KIND[k >= 0 && k < KINDS ? k : KINDS - 1]);
 }
 void fig_thing_words(const fig_thing_t *t, char *out, int n)
 {
     const int pct = (int)lroundf((t->kind == FIG_THING_BLINDS ? t->position : t->level) * 100);
-    if (!t->reachable) { snprintf(out, n, "Not answering"); return; }
-    if (t->kind == FIG_THING_OTHER) { snprintf(out, n, "In the network"); return; }
+    if (!t->reachable) { snprintf(out, n, TR("Not answering")); return; }
+    if (t->kind == FIG_THING_OTHER) { snprintf(out, n, TR("In the network")); return; }
     // what its words are made of, not heard since the hub started: a sensor on a battery says it when it next wakes
     static const uint16_t MAIN[] = { FIG_THING_ON, FIG_THING_ON, FIG_THING_POSITION, FIG_THING_TARGET, FIG_THING_TEMPERATURE | FIG_THING_HUMIDITY,
                                      FIG_THING_ACTIVE, FIG_THING_ACTIVE, FIG_THING_ACTIVE, FIG_THING_ACTIVE };
-    if (t->kind < sizeof MAIN / sizeof MAIN[0] && !(t->has & MAIN[t->kind])) { snprintf(out, n, "Nothing heard yet"); return; }
+    if (t->kind < sizeof MAIN / sizeof MAIN[0] && !(t->has & MAIN[t->kind])) { snprintf(out, n, TR("Nothing heard yet")); return; }
     switch (t->kind) {
     case FIG_THING_LIGHT:
-        if (t->on && t->has & FIG_THING_LEVEL) snprintf(out, n, "On, %d %%", pct < 1 ? 1 : pct);
-        else snprintf(out, n, "%s", t->on ? "On" : "Off");
+        if (t->on && t->has & FIG_THING_LEVEL) snprintf(out, n, TR("On, %d %%"), pct < 1 ? 1 : pct);
+        else snprintf(out, n, "%s", t->on ? TRC("light", "On") : TRC("light", "Off"));
         break;
     case FIG_THING_PLUG:
-        if (t->on && t->has & FIG_THING_POWER) snprintf(out, n, "On, %d W", (int)lroundf(t->power));
-        else snprintf(out, n, "%s", t->on ? "On" : "Off");
+        if (t->on && t->has & FIG_THING_POWER) snprintf(out, n, TR("On, %d W"), (int)lroundf(t->power));
+        else snprintf(out, n, "%s", t->on ? TR("On") : TR("Off"));
         break;
     case FIG_THING_BLINDS:
-        if (pct > 0 && pct < 100) snprintf(out, n, "%d %% open", pct);
-        else snprintf(out, n, "%s", pct ? "Open" : "Closed");
+        if (pct > 0 && pct < 100) snprintf(out, n, TR("%d %% open"), pct);
+        else snprintf(out, n, "%s", pct ? TR("Open") : TR("Closed"));
         break;
     case FIG_THING_THERMOSTAT:
-        if (t->has & FIG_THING_TEMPERATURE) snprintf(out, n, "%.1f\xC2\xB0, set to %.1f\xC2\xB0", t->temperature, t->target);
-        else snprintf(out, n, "Set to %.1f\xC2\xB0", t->target);
+        if (t->has & FIG_THING_TEMPERATURE) snprintf(out, n, TR("%.1f\xC2\xB0, set to %.1f\xC2\xB0"), t->temperature, t->target);
+        else snprintf(out, n, TR("Set to %.1f\xC2\xB0"), t->target);
         break;
     case FIG_THING_CLIMATE:
-        if (!(t->has & FIG_THING_TEMPERATURE)) snprintf(out, n, "%d %% RH", (int)lroundf(t->humidity));
-        else if (t->has & FIG_THING_HUMIDITY) snprintf(out, n, "%.1f\xC2\xB0, %d %% RH", t->temperature, (int)lroundf(t->humidity));
+        if (!(t->has & FIG_THING_TEMPERATURE)) snprintf(out, n, TR("%d %% RH"), (int)lroundf(t->humidity));
+        else if (t->has & FIG_THING_HUMIDITY) snprintf(out, n, TR("%.1f\xC2\xB0, %d %% RH"), t->temperature, (int)lroundf(t->humidity));
         else snprintf(out, n, "%.1f\xC2\xB0", t->temperature);
         break;
-    case FIG_THING_DOOR: snprintf(out, n, "%s", t->active ? "Open" : "Closed"); break;
-    case FIG_THING_MOTION: snprintf(out, n, "%s", t->active ? "Motion" : "No motion"); break;
-    case FIG_THING_LEAK: snprintf(out, n, "%s", t->active ? "Water found" : "Dry"); break;
-    case FIG_THING_SMOKE: snprintf(out, n, "%s", t->active ? "Smoke found" : "No smoke"); break;
+    case FIG_THING_DOOR: snprintf(out, n, "%s", t->active ? TR("Open") : TR("Closed")); break;
+    case FIG_THING_MOTION: snprintf(out, n, "%s", t->active ? TR("Motion") : TR("No motion")); break;
+    case FIG_THING_LEAK: snprintf(out, n, "%s", t->active ? TR("Water found") : TR("Dry")); break;
+    case FIG_THING_SMOKE: snprintf(out, n, "%s", t->active ? TR("Smoke found") : TR("No smoke")); break;
     default: snprintf(out, n, "%s", "");
     }
 }

@@ -49,8 +49,8 @@ figures that wide, shows Modular (Tall, from the console, is drawn at 0.85 there
 
 All four draw the time from a type role of its own, the date as the day's name and its number in a tonal chip, the OS's
 unread dot at 9 o'clock and the ongoing chip at 6 o'clock. None shows seconds, so a face sends nothing between minutes
-unless a slot, the chip or the hero changes. The time is 12-hour without a leading zero (9:41) unless the clock is set
-to 24-hour (`fig__clock_24h`). Bold pads the hour (09 over 41).
+unless a slot, the chip or the hero changes. The time is 24-hour (09:41) unless the user turned that off (`fig__clock_24h`):
+then it has no leading zero (9:41). Bold pads the hour (09 over 41).
 
 | Face | Code | Time | Slots: id, shape, centre, size, type order, default providers | Hero |
 | --- | --- | --- | --- | --- |

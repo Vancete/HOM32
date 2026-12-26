@@ -7,7 +7,6 @@
   "host_note": "the simulator is built with make BOARD=<id> in build-c6: its size, its renderer and its square glass (tools/host/Makefile)",
   "unverified": {
     "touch": "the edges: a finger moved through the screens and typed a password on the keyboard on 2026-12-25, so the orientation is right; how near the edges it reads wasn't measured (console trace on, touch near the top and the right edge: @T must read y near 0, then x near 465)",
-    "buttons": "the three buttons never pressed by hand; their levels were read at rest, and the console's in button presses them in software",
     "glass_corner": "the glass's corner radius (66 px) is estimated from Waveshare's drawing; no photograph of the panel lit",
     "imu_xy": "the IMU's x and y axes are the schematic's and Waveshare's example's; only z was checked (face up reads +1 g)",
     "charging": "no battery fitted: the percent, charging and the low battery never seen; nor light sleep on a battery",
@@ -21,6 +20,7 @@
                "pins": { "sclk": 0, "d0": 1, "d1": 2, "d2": 3, "d3": 4, "cs": 15, "rst": "the AXP2101's ALDO3 rail" }, "te": false,
                "te_note": "the panel's tearing-effect line only reaches a test point" },
   "inputs": { "touch": "CST9217, I2C SDA 8 SCL 7, INT 5, RST 11", "buttons": ["PWR (the PMU's key, GPIO 18): top", "BOOT (GPIO 9): bottom", "GPIO 10: side"],
+              "buttons_verified": "2026-12-26, pressed by hand: PWR is the middle one, BOOT the left one, GPIO 10 the right one, as Settings › Buttons names them",
               "rotary": null, "crown": null },
   "caps": ["touch", "top", "bottom", "side", "imu", "speaker", "battery", "power_off", "emissive", "card", "radio"],
   "sensors": ["QMI8658 IMU", "AXP2101 battery", "PCF85063 RTC"],

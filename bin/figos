@@ -557,7 +557,7 @@ def edge_labels(code):
     out = []
     line_of = lambda pos: code.count('\n', 0, pos) + 1
     for m in re.finditer(r'\b(?:fig_edge_button|fig_edge_button_stacked)\s*\([^;]*?"([^"]+)"', code): out.append((line_of(m.start()), m.group(1)))
-    for m in re.finditer(r'\bfig_list_footer\s*\([^,]+,[^,]+,\s*"([^"]+)"', code): out.append((line_of(m.start()), m.group(1)))
+    for m in re.finditer(r'\bfig_list_footer\s*\([^,]+,[^,]+,\s*(?:TRC?\(\s*(?:"[^"]+",\s*)?)?"([^"]+)"', code): out.append((line_of(m.start()), m.group(1)))
     for fm in re.finditer(r'\n(?:static\s+)?const\s+char\s*\*\s*(\w*(?:edge|tile_button)\w*)\s*\([^)]*\)\s*\{', code):
         depth, j = 1, fm.end()
         while j < len(code) and depth:
@@ -658,8 +658,13 @@ def top_bar_pattern(code):
 
 
 def lint(quiet=False):
-    """The hub's screens (hub/, without its radio's side and the generated icon)."""
+    """The hub's screens (hub/, without its radio's side and the generated icon), and every word on screen in each language."""
     errors = warns = 0
+    words = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'check-lang.py')], capture_output=True, text=True, encoding='utf-8',
+                           env={**os.environ, 'PYTHONUTF8': '1'})
+    if words.returncode:
+        errors += max(1, words.stdout.count('\n  '))
+        if not quiet: print(words.stdout + words.stderr)
     for path in sorted(glob.glob(os.path.join(HUB, '*.c'))):
         if os.path.basename(path) not in ('zb_port.c', 'zigbee.c', 'hub_icon.c'):
             raw = open(path, encoding='utf-8').read().splitlines()

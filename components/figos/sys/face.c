@@ -83,12 +83,12 @@ static bool battery_get(fig_comp_type_t type, fig_comp_data_t *d)
     d->icon = charging ? FIG_ICON_BOLT : FIG_ICON_BATTERY;
     d->value = (float)b; d->min = 0; d->max = 100;
     d->tint = b <= 15 && !charging ? FIG_TINT_ERROR : FIG_TINT_NORMAL;
-    snprintf(d->desc, sizeof d->desc, "Battery %d%%%s", b, charging ? ", charging" : "");
+    snprintf(d->desc, sizeof d->desc, charging ? TR("Battery %d %%, charging") : TR("Battery %d %%"), b);
     (void)type;
     return true;
 }
 static void battery_tap(void) { fig_nav_push(&FIG_SCREEN_BATTERY, FIG_ENTER_PUSH); }
-static const fig_comp_provider_t SYS_BATTERY = { .id = "sys.battery", .name = "Battery",
+static const fig_comp_provider_t SYS_BATTERY = { .id = "sys.battery", .name = TRN("Battery"),
     .types = FIG_COMP_T(FIG_COMP_SHORT_TEXT) | FIG_COMP_T(FIG_COMP_RANGED_VALUE), .get = battery_get, .on_tap = battery_tap };
 
 // app shortcuts (API 1.6, Wear's "App shortcut"): for each app with artwork (fig_app_t.icon_image), "<app>.app", a
@@ -729,7 +729,7 @@ static void draw_date(const fig_xf_t *f, float a, float top)
     time_t t = time(NULL);
     if (t < FIG_CLOCK_MIN) {                        // no time: the date's place says so, in tertiary (needs you)
         fig_text_style_t st = fig_text_scaled(&FIG_TYPE_TITLE_SMALL, 26.0f / 28);
-        const fig_text_layer_t *l = fig_text_layer(&st, "Time not set", 0, 1, FIG_TEXT_LEFT);
+        const fig_text_layer_t *l = fig_text_layer(&st, TR("Time not set"), 0, 1, FIG_TEXT_LEFT);
         float dt, dh;
         digit_box(&st, &dt, &dh);
         if (l) fig_layer(l, f, C - l->box_w / 2, top + 18 - dt - dh / 2, TER, a);
@@ -737,17 +737,17 @@ static void draw_date(const fig_xf_t *f, float a, float top)
     }
     struct tm tm;
     localtime_r(&t, &tm);
-    static const char *DAYS[] = { "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" };
+    static const char *DAYS[] = { TRN("SUN"), TRN("MON"), TRN("TUE"), TRN("WED"), TRN("THU"), TRN("FRI"), TRN("SAT") };
     char dn[4];
     snprintf(dn, sizeof dn, "%d", tm.tm_mday);
     fig_text_style_t st = fig_text_scaled(&FIG_TYPE_TITLE_SMALL, 26.0f / 28);
     st.tracking = 1;
-    const fig_text_layer_t *dl = fig_text_layer(&st, DAYS[tm.tm_wday], 0, 1, FIG_TEXT_LEFT);
+    const fig_text_layer_t *dl = fig_text_layer(&st, TR(DAYS[tm.tm_wday]), 0, 1, FIG_TEXT_LEFT);
     fig_text_style_t sn = fig_text_scaled(&FIG_TYPE_TITLE_SMALL, 26.0f / 28);
     const fig_text_layer_t *nl = fig_text_layer(&sn, dn, 0, 1, FIG_TEXT_LEFT);
     if (!dl || !nl) return;
     float chipW = nl->box_w + 16, w = dl->box_w + 10 + chipW, x = C - w / 2, cy = top + 18;
-    dl = fig_text_layer(&st, DAYS[tm.tm_wday], 0, 1, FIG_TEXT_LEFT);
+    dl = fig_text_layer(&st, TR(DAYS[tm.tm_wday]), 0, 1, FIG_TEXT_LEFT);
     float dt, dh;
     digit_box(&st, &dt, &dh);
     fig_layer(dl, f, x, cy - dt - dh / 2, FC[FC_INK], a);
@@ -893,10 +893,10 @@ static void draw_face(int fi, const fig_xf_t *f, float a)
         time_t t = time(NULL);
         struct tm tm;
         localtime_r(&t, &tm);
-        static const char *DAYS[] = { "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" };
-        char ds[16] = "";
-        if (t >= FIG_CLOCK_MIN) snprintf(ds, sizeof ds, "%s %d", DAYS[tm.tm_wday], tm.tm_mday);
-        else snprintf(ds, sizeof ds, "TIME NOT SET");      // (in tertiary: needs you)
+        static const char *DAYS[] = { TRN("SUN"), TRN("MON"), TRN("TUE"), TRN("WED"), TRN("THU"), TRN("FRI"), TRN("SAT") };
+        char ds[32] = "";
+        if (t >= FIG_CLOCK_MIN) snprintf(ds, sizeof ds, "%s %d", TR(DAYS[tm.tm_wday]), tm.tm_mday);
+        else snprintf(ds, sizeof ds, "%s", TR("TIME NOT SET"));      // (in tertiary: needs you)
         fig_text_style_t st = FIG_TYPE_TITLE_MEDIUM;
         st.tracking = 1;
         const fig_text_layer_t *dl = ds[0] ? fig_text_layer(&st, ds, 0, 1, FIG_TEXT_LEFT) : NULL;

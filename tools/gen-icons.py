@@ -45,6 +45,9 @@ def rect(x, y, w, h, r=0.0): return poly([(x, y), (x + w, y), (x + w, y + h), (x
 def circle(cx, cy, r): return [(cx + r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a))) for a in range(0, 360, STEP)]
 
 
+def oval(cx, cy, rx, ry): return [(cx + rx * math.cos(math.radians(a)), cy + ry * math.sin(math.radians(a))) for a in range(0, 360, STEP)]
+
+
 def bar(x0, y0, x1, y1, w):
     """A line with round ends."""
     a = math.atan2(y1 - y0, x1 - x0)
@@ -94,6 +97,9 @@ ICONS = {
     'HUB': [(circle(12, 12, 3.4), 0)] + [(circle(12 + 8 * math.cos(math.radians(a)), 12 + 8 * math.sin(math.radians(a)), 2.4), 0) for a in (-90, -18, 54, 126, 198)]
            + [(bar(12, 12, 12 + 7 * math.cos(math.radians(a)), 12 + 7 * math.sin(math.radians(a)), 1.4), 0) for a in (-90, -18, 54, 126, 198)],
     'BAR_CHART': [(rect(4, 12, 3.6, 8.5, 1), 0), (rect(10.2, 3.5, 3.6, 17, 1), 0), (rect(16.4, 8, 3.6, 12.5, 1), 0)],
+    'LANGUAGE': [(circle(12, 12, 9.5), 0), (circle(12, 12, 7.7), 1)]      # a globe: its edge, three meridians, two parallels
+                + [(oval(12, 12, 4.7, 9.4), 0), (oval(12, 12, 2.9, 7.7), 1), (rect(11.1, 3.4, 1.8, 17.2), 0),
+                   (rect(3.6, 8.1, 16.8, 1.8), 0), (rect(3.6, 14.1, 16.8, 1.8), 0)],
 }
 
 

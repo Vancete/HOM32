@@ -66,7 +66,7 @@ B := $(abspath $(B))
 OS_SRCS = core/gfx.c core/gfx_bands.c core/glyphs.c core/imu.c core/place.c core/shapes.c core/shapes_ref.c core/text.c core/text_fonts.c core/theme.c \
           ui/spring.c ui/curved_text.c ui/scaling_list.c ui/icons.c ui/list.c ui/widgets.c ui/glass.c ui/pill.c ui/circ.c ui/carousel.c ui/dot_dial.c ui/wheels.c ui/mode_dial.c ui/thermo.c ui/ring.c ui/slices.c ui/pad.c ui/dialog.c ui/sheet.c ui/loading.c \
           sys/nav.c sys/rotary.c sys/leds.c sys/os.c sys/home.c sys/qs.c sys/settings_app.c sys/bright.c sys/buttons.c sys/clock.c sys/datetime_ui.c sys/notify.c sys/power.c sys/tour.c sys/face.c sys/tall.c ui/menu.c ui/top_bar.c ui/app_icon.c sys/settings_icon.c sys/keyboard.c sys/wifi_ui.c \
-          sys/recovery.c sys/recovery_ui.c sys/store_api.c sys/fig_err.c core/part.c core/recstore.c core/store.c core/logring.c core/hwinfo.c core/cdinfo.c core/files.c core/radio.c core/things.c core/net_saved.c \
+          sys/recovery.c sys/recovery_ui.c sys/store_api.c sys/fig_err.c core/part.c core/recstore.c core/store.c core/logring.c core/hwinfo.c core/cdinfo.c core/files.c core/radio.c core/things.c core/net_saved.c core/lang.c core/lang_es.c sys/lang_ui.c \
           hub/hub.c hub/hub_icon.c hub/rows.c hub/control.c hub/device.c hub/pair.c hub/zigbee.c
 HOST_SRCS = src/host.c src/host_ext.c src/rtos.c src/board_host.c src/png.c src/probe.c src/sim.c src/sys_test.c src/zb_fake.c src/net_host.c \
             src/sem.c src/colour.c src/thread_clock.c src/leds_view.c
@@ -211,12 +211,14 @@ endif
 # another size: every scenario with the damage checks (no ESP_LOGE, nothing drawn outside what is sent, the panel equal
 # to a full render every frame); no goldens yet (phase 7 of design/os/multi-size.md)
 test: $(TB)/figos-host
+	@$(PYTHON) $(FIGOS)/tools/check-lang.py
 	$(BOARD_TEST) ./test.sh $(TB) --no-goldens
 else
 test: $(TB)/figos-host
 	@$(PYTHON) $(FIGOS)/tools/gen-app-icons.py --check
 	@$(PYTHON) $(FIGOS)/tools/static-ram.py host $(TB)/os --budget $(OS_STATIC_KB)
 	@$(PYTHON) $(FIGOS)/tools/check-sensors.py
+	@$(PYTHON) $(FIGOS)/tools/check-lang.py
 	$(TB)/figos-host sys-test
 	@$(MAKE) -s fuzz
 	@$(PYTHON) $(FIGOS)/tools/board/test_migrate.py

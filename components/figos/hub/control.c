@@ -13,7 +13,7 @@ static const fig_top_bar_t *name_bar(void)
 {
     static fig_top_bar_t b;
     const fig_thing_t *t = shown();
-    b = (fig_top_bar_t){ .n = 1, .slot = { { .kind = FIG_SLOT_STATUS, .icon = -1, .label = t ? t->name : "Gone", .a11y = "The device" } } };
+    b = (fig_top_bar_t){ .n = 1, .slot = { { .kind = FIG_SLOT_STATUS, .icon = -1, .label = t ? t->name : TR("Gone"), .a11y = "The device" } } };
     return &b;
 }
 /// Gone, or out of reach, while its page shows: back to where that's said.
@@ -28,9 +28,9 @@ static bool blinds(void) { const fig_thing_t *t = shown(); return t && t->kind =
 static void level_format(float v, char *o, int n)
 {
     const int p = (int)lroundf(v * 100);
-    if (p) snprintf(o, n, "%d", p); else snprintf(o, n, "%s", blinds() ? "Closed" : "Off");
+    if (p) snprintf(o, n, "%d", p); else snprintf(o, n, "%s", blinds() ? TR("Closed") : TRC("light", "Off"));
 }
-static void warm_format(float v, char *o, int n) { snprintf(o, n, "%s", v < 0.34f ? "Cool" : v < 0.67f ? "White" : "Warm"); }
+static void warm_format(float v, char *o, int n) { snprintf(o, n, "%s", v < 0.34f ? TR("Cool") : v < 0.67f ? TR("White") : TR("Warm")); }
 static void level_changed(float v, bool done, void *ctx)
 {
     if (!done) return;

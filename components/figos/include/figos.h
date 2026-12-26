@@ -13,6 +13,7 @@
 #include "fig_gfx.h"
 #include "fig_theme.h"
 #include "fig_text.h"
+#include "fig_lang.h"
 #include "fig_curved_text.h"
 #include "fig_icons.h"
 #include "fig_nav.h"

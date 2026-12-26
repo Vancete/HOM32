@@ -1,0 +1,27 @@
+# Safe mode in the user's language (fig_lang.h): why it's in it, what it offers, the power menu's way out. The language is one
+# of the settings, read before the first screen. (--profile waveshare-c6-amoled-2.16)
+boot set lang es
+boot streak 3
+boot crash -
+wait 1
+expect text Modo seguro
+expect text Se reinició 4 veces
+shot safe-mode
+find Borrar la red
+shot safe-mode-scrolled
+drag 233 380 233 60 0.3
+wait 1.5
+expect text Último arranque: un fallo.
+shot safe-mode-end
+touch Borrar dispositivos
+wait 1
+expect dialog
+shot reset-devices
+press top
+wait 1
+expect no-dialog
+button bottom hold
+wait 1.5
+expect dialog
+expect text Modo normal
+shot safe-mode-power

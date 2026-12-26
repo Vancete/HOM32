@@ -286,7 +286,7 @@ static void draw_alert(const fig_xf_t *f, float a)
         if (A.text) fig_layer(fig_text_layer(&FIG_TYPE_BODY_MEDIUM, A.text, 374, 4, FIG_TEXT_CENTER), f, 46, L.top + L.titleH + 16, th->onBackground, a);
     }
     if (A.dismiss_only) {                // the dismiss alone: at the bottom edge, so an EdgeButton ("Cancel")
-        fig_edge_button(f, a, 112, FIG_ICON_CLOSE, "Cancel", true, pressed < 0);
+        fig_edge_button(f, a, 112, FIG_ICON_CLOSE, TR("Cancel"), true, pressed < 0);
         return;
     }
     // the pair: dismiss (CornerMedium 120 × 120) and confirm (a 126 × 108 stadium turned −45°)

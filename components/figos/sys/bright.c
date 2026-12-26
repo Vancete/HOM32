@@ -135,15 +135,15 @@ static void day_save(void)
 /// How it goes now, in words: the row's second line, and what the page says over its curve.
 void fig__brightness_words(char *out, size_t n)
 {
-    if (!byHour) { snprintf(out, n, "Off"); return; }
-    if (!fig__clock_known()) { snprintf(out, n, "Waiting for the time"); return; }
-    if (!held) { snprintf(out, n, "Now %d of %d", fig_brightness(), LEVELS); return; }
+    if (!byHour) { snprintf(out, n, TRC("hours", "Off")); return; }
+    if (!fig__clock_known()) { snprintf(out, n, TR("Waiting for the time")); return; }
+    if (!held) { snprintf(out, n, TR("Now %d of %d"), fig_brightness(), LEVELS); return; }
     char hm[12];
     struct tm tm;
     const time_t t = heldTo;
     localtime_r(&t, &tm);
     fig__clock_hm(&tm, hm, sizeof hm, true);
-    snprintf(out, n, "%d of %d until %s", held, LEVELS, hm);
+    snprintf(out, n, TR("%d of %d until %s"), held, LEVELS, hm);
 }
 
 // ----- the page: the day from left to right, a point every two hours. A finger draws it: the point under it takes its
@@ -288,9 +288,9 @@ static void moving(const fig_xf_t *f, float a)
         char hm[12];
         const struct tm tm = { .tm_hour = P->sel * 2 };
         fig__clock_hm(&tm, hm, sizeof hm, true);
-        snprintf(s, sizeof s, "%s · %d of %d", hm, day[P->sel], LEVELS);
+        snprintf(s, sizeof s, TR("%s · %d of %d"), hm, day[P->sel], LEVELS);
     } else if (byHour) fig__brightness_words(s, sizeof s);
-    else snprintf(s, sizeof s, "By the hour");
+    else snprintf(s, sizeof s, "%s", TR("By the hour"));
     fig_text_c(&FIG_TYPE_TITLE_MEDIUM, s, f, C, WORDS_Y, th->onSurface, a);
 }
 static int boxes(int b[][4], int max)
@@ -332,7 +332,7 @@ static bool drag(int phase, int axis, float dx, float dy, float v)
 }
 static bool claim(float x, float y) { return on_curve(x, y); }
 
-static const char *edge(int *icon, bool *tonal) { (void)icon; *tonal = byHour; return byHour ? "Turn off" : "Turn on"; }
+static const char *edge(int *icon, bool *tonal) { (void)icon; *tonal = byHour; return byHour ? TRC("hours", "Turn off") : TR("Turn on"); }
 static void edge_tap(void) { by_hour_set(!byHour); }
 
 const fig_screen_t FIG_SCREEN_BRIGHT_HOURS = { .name = "by the hour", .time = true, .enter = enter, .step = step, .draw = still,

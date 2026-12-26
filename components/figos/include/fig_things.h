@@ -73,7 +73,8 @@ uint32_t fig_things_version(void);
 
 /// FIG_ERR_NOT_FOUND, FIG_ERR_UNSUPPORTED (it can't), FIG_ERR_OFFLINE (not reachable), or the driver's own.
 fig_err_t fig_thing_set(const char *id, int what, float v);
-/// The user's name and room for it, kept through restarts and over what its driver calls it. NULL: as it was.
+/// The user's name and room for it, kept through restarts and over what its driver calls it. NULL: as it was. A name or a
+/// room that is one of the hub's own words ("Light 2", "Kitchen") follows the language.
 void fig_thing_name(const char *id, const char *name, const char *room);
 /// Out of the home, with its name and room; its driver tells it to leave.
 fig_err_t fig_thing_forget(const char *id);
@@ -89,6 +90,8 @@ void fig_thing_gone(const char *id);
 
 /// What a thing of that kind is called before it has a name ("Light").
 const char *fig_thing_kind_name(int kind);
+/// The usual rooms, for a list to choose from ("Kitchen"); NULL past the last.
+const char *fig_thing_usual_room(int i);
 /// Its state in a few words ("On, 60 %", "21.4 °C, 48 %", "Open"), and its icon.
 void fig_thing_words(const fig_thing_t *t, char *out, int n);
 int fig_thing_icon(const fig_thing_t *t);

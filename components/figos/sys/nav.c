@@ -18,6 +18,7 @@
 #include "fig_list_detail.h"
 #include "figos.h"
 #include "widgets.h"
+#include "fig_device.h"
 #include "menu.h"
 #include "top_bar.h"
 
@@ -56,6 +57,17 @@ const fig_screen_t *fig_nav_root(void) { return stack[0].s; }
 bool fig_nav_has(const fig_screen_t *s) { for (int i = 0; i < depth; i++) if (stack[i].s == s) return true; return false; }
 int fig_nav_depth(void) { return depth; }
 bool fig_nav_moving(void) { return T.k != T_NONE; }
+void fig__page_sweep(void **block, const fig_screen_t *const *of, int n)
+{
+    static double at;
+    static const fig_screen_t *top;
+    const fig_screen_t *now = depth ? stack[depth - 1].s : NULL;
+    if (fig_nav_moving() || now != top) { at = fig_now(); top = now; }      // (one leaving is still drawn)
+    if (!*block || fig_now() - at < 0.5) return;
+    for (int i = 0; i < n; i++) if (fig_nav_has(of[i])) return;
+    heap_caps_free(*block);
+    *block = NULL;
+}
 const char *fig__nav_transition(void)
 {
     static const char *const N[] = { "", "push", "pop", "sheet in", "sheet out", "rise in", "rise out", "open", "close", "home" };

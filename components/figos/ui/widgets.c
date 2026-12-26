@@ -140,9 +140,9 @@ void fig_time_text_at(const fig_xf_t *f, float alpha, const char *leads, float f
     // no time (no RTC: a power loss, no Wi-Fi since): a state, not a blank (design/os/time-setting.md); beside a top
     // bar's button, where the room is short, the dashes
     bool known = fig__clock_now(&tm), side0 = !isnan(from) && beside > 0.004f;
-    char clock_[16];
+    char clock_[32];
     if (known) fig__clock_hm(&tm, clock_, sizeof clock_, false);
-    else snprintf(clock_, sizeof clock_, "%s", side0 ? "--:--" : "Time not set");
+    else snprintf(clock_, sizeof clock_, "%s", side0 ? "--:--" : TR("Time not set"));
     fig_curved_style_t st = fig_curved_top(&FIG_TYPE_ARC_MEDIUM);
     fig_curved_xf(&st, f);   // (ScrollAway scales it in 0.05 steps)
     float wt = fig_curved_sweep(&st, clock_), wd = fig_curved_sweep(&st, " · ");

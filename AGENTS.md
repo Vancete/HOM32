@@ -21,17 +21,18 @@ ESP32-S3 boards still build; they have no 802.15.4 radio, so their hub has no de
 7. Whatever came over the radio is untrusted: check every length before reading it. After a change there, or to who frees a
    buffer: `make -C tools/host BOARD=waveshare-c6-amoled-2.16 asan`.
 8. Memory is about 200 KB in all. Make a buffer when its page opens, free it once the page has left, handle NULL.
-9. A change to a screen has a scenario that plays it (`tools/host/scenarios-480/h*.scn`), and you have looked at its sheet.
-10. `bin/figos check` passes before a change is done.
+9. Every word on screen goes through `TR` and has its Spanish ([Words](#words-and-languages-fig_langh)); `tools/check-lang.py` says what's missing.
+10. A change to a screen has a scenario that plays it (`tools/host/scenarios-480/h*.scn`), and you have looked at its sheet.
+11. `bin/figos check` passes before a change is done.
 
 ## What is where
 
 | Path | What |
 | --- | --- |
 | `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the water and smoke alarm), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
-| `components/figos/sys/` | the system: `os.c` (the frame loop), `nav.c` (screens), `face.c`, `home.c`, `settings_app.c`, `bright.c` (the brightness and its curve), `buttons.c` (what the buttons do), `wifi_ui.c`, `keyboard.c`, `qs.c` (quick settings), `recovery.c`, `tour.c` … |
+| `components/figos/sys/` | the system: `os.c` (the frame loop), `nav.c` (screens), `face.c`, `home.c`, `settings_app.c`, `bright.c` (the brightness and its curve), `buttons.c` (what the buttons do), `wifi_ui.c`, `lang_ui.c` (the language), `keyboard.c`, `qs.c` (quick settings), `recovery.c`, `tour.c` … |
 | `components/figos/ui/` | the toolkit: lists, dialogs, sliders, the circular controls, the top bar, the glass's outline |
-| `components/figos/core/` | the boards, drawing (`gfx_bands.c` on the C6), text, theme, audio, settings, store, Wi-Fi, the things (`things.c`), the radio's scan (`radio.c`), the console |
+| `components/figos/core/` | the boards, drawing (`gfx_bands.c` on the C6), text, theme, audio, settings, store, Wi-Fi, the things (`things.c`), the radio's scan (`radio.c`), the words' Spanish (`lang_es.c`), the console |
 | `components/figos/include/` | the public headers; `figos.h` brings them all |
 | `main/main.c` | registers the hub and starts figOS |
 | `tools/host/` | the simulator and the tests ([tools/host/README.md](tools/host/README.md)) |
@@ -86,6 +87,9 @@ fig_things_driver(&DRV); fig_thing_report(&DRV, &t);         // a driver's side:
 `.has` is what a thing has said so far, `.can` what can be asked of it. The user's names and rooms are kept by
 `core/things.c`, whatever the driver calls the thing. All of it is on the frame loop.
 
+The usual rooms and the kinds' names ("Kitchen", "Light 2") are the hub's own words, so they follow the language; what the user
+typed never does.
+
 ### Zigbee (`hub/zigbee.c`, `hub/zb_port.h`)
 
 - `zb_port.h` is a thin port: start the coordinator, let devices in, ask for endpoints and clusters, bind, send a frame,
@@ -107,6 +111,7 @@ radio is the stack's, and a scan answers `FIG_ERR_BUSY`.
 `hub_rows_new(max)` when the page opens (`hub_rows_grow(&R, max)` when its rows can become more: a list points into itself, so
 never copy one), `hub_rows_begin`, `hub_row(R, kind, tag, icon, label, sub)` …, `hub_rows_end`,
 `hub_rows_hit` in the tap, and `hub_rows_sweep(&R, &SCREEN)` each frame, which frees it once the page has left the stack.
+A block of the system's pages does the same with `fig__page_sweep` (`sys/fig_device.h`): walk through every page and the memory comes back.
 
 ## How the screens fit together
 
@@ -305,7 +310,7 @@ THUNDERSTORM` and `GRID STRAIGHTEN TARGET TIMELAPSE COFFEE LOCATION REFRESH LOCK
 SKIP_PREVIOUS VOLUME_UP VOLUME_DOWN KEYBOARD TERMINAL DEVICES OPEN_IN_NEW MUSIC_NOTE SCREENSHOT_MONITOR`, and
 `LAPTOP_OFF`, and `CHEVRON_LEFT` and `UNDO BACKSPACE`, and
 `WATCH`, and `LIGHTBULB`, and the home's and the files' `SCHEDULE HOME FOLDER DESCRIPTION SD_CARD OUTLET THERMOSTAT DOOR
-BLINDS MOTION WATER_DROP HUB BAR_CHART`.
+BLINDS MOTION WATER_DROP HUB BAR_CHART LANGUAGE`.
 New ones are generated from Material Symbols by `tools/gen-icons.py`.
 
 A list item's draw callback gets its own coordinates `(0, 0)…(w, h)` through `f` (which carries the item's chord
@@ -452,6 +457,29 @@ static const fig_screen_t MAIN = { …, .draw = still, .draw_moving = moving, .m
 The CrowPanel's **knob** turns lists and every toolkit control by itself, and its five **lights** follow
 (design/os/leds.md, `fig_leds_*`). A control of your own: `fig_rotary_offer(ctl, turn)` in its screen's `.step`.
 
+## Words and languages (`fig_lang.h`)
+
+The hub speaks English and Spanish (Settings › Language; English until the user picks). **The English in the code is the key**,
+and `core/lang_es.c` has the Spanish of each word, in order.
+
+```c
+fig_list_header(f, a, TR("Settings"), w / 2, 32);              // a word where it is drawn
+snprintf(b, n, TR("Channel %d"), ch);                          // a format: the same values, in the same order
+TRC("light", "Off")                                            // one English word, two Spanish ones ("Apagada", not "Apagado")
+static const char *const K[] = { TRN("Plug"), TRN("Light") };  // in a table: marked here, TR(K[i]) where it is drawn
+```
+
+- A word new or changed: its line in `lang_es.c`, then `tools/check-lang.py --fix` (it puts the table in order and says what is missing,
+  left over or too long; `--new` prints the empty lines to fill). `make test` and `figos check` run it.
+- Whole sentences, never pieces joined: another language puts them in another order. Spanish is about a quarter longer: leave
+  the room, and give a buffer twice the English.
+- An EdgeButton's label is 11 letters at most in both, a confirmation's 17.
+- Rows built once are built again when `fig_lang_version()` changes (`fig_things_version()` moves with it).
+- Logs, the console, `.name`, `.a11y` and what the user typed stay as they are.
+- A day or a date: `fig__clock_date`, `_day`, `_weekday` (`sys/fig_clock.h`), never `strftime`'s names.
+
+`h10-language.scn` plays the pages in Spanish. In a scenario: `console lang es`, or `boot set lang es` for the first screen.
+
 ## Colour, type, spacing and motion tokens
 
 - **Colour**: `const fig_theme_t *th = fig_theme();` inside draw. The roles in `fig_theme_t` (`fig_theme.h`), all of
@@ -581,6 +609,7 @@ board (`--target board`).
 | `radio net CHANNEL KIND PAN RSSI [NAME\|-] [join]`, `radio noise CHANNEL DBM` | what a scan finds |
 | `expect screen NAME`, `text WORDS`, `no-text WORDS`, `target WORDS`, `dialog`, `no-dialog`, `still`, `setting KEY VALUE`, `brightness PCT` | what must be true now. One after each tap that opens something: a missed tap then fails the run |
 | `set KEY VALUE`, `set home/KEY VALUE`, `console CMD ARGS` | a setting, the hub's, a console command |
+| `boot set KEY VALUE` | a setting as it was kept before the start (the others of `boot`: how the last run ended) |
 | `console wifi sim up\|joining\|wrong-password\|not-found\|lost` | the network |
 | `card FOLDER`, `card out`, `battery N [charging]\|out`, `tilt G`, `accel X Y Z`, `knob +N\|press`, `leds` | the board's inputs |
 | `http reply MATCH STATUS FILE\|-`, `http fail MATCH`, `http offline on\|off` | the HTTPS client's answers |
@@ -603,7 +632,7 @@ FIGOS_BOARD=waveshare-c6-amoled-2.16 idf.py -B build-waveshare-c6-amoled build  
 
 The console (`bin/figos dev --target board console CMD`): `zb` (the network and its devices), `zb open [S]`, `zb close`,
 `heap`, `info`, `wifi`, `radio`, `gfxprof` (where drawing's time goes), `power`, `store`, `boot`, `logs [N]`, `imu`, `card`,
-`tone`, `time`, `safe`, `reset network|appdata|factory`, `crash …` (tests).
+`tone`, `time`, `lang en\|es`, `safe`, `reset network|appdata|factory`, `crash …` (tests).
 
 **The memory is one pool** of about 200 KB free at the start, 150 with the network up. `MALLOC_CAP_SPIRAM` in a call means
 "a big buffer": on the C6 it comes from that pool (`core/nopsram.h`). `heap` lists the largest blocks. design/os/esp32-c6.md has

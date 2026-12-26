@@ -31,18 +31,18 @@ static void build(bool keep)
     hub_rows_begin(Dv, t->name);
     if (t->reachable) {
         if (t->has & FIG_THING_TEMPERATURE && t->kind != FIG_THING_CLIMATE && t->kind != FIG_THING_THERMOSTAT) { snprintf(b, sizeof b, "%.1f\xC2\xB0", t->temperature); add(more, sizeof more, b); }
-        if (t->has & FIG_THING_HUMIDITY && t->kind != FIG_THING_CLIMATE) { snprintf(b, sizeof b, "%d %% RH", (int)lroundf(t->humidity)); add(more, sizeof more, b); }
+        if (t->has & FIG_THING_HUMIDITY && t->kind != FIG_THING_CLIMATE) { snprintf(b, sizeof b, TR("%d %% RH"), (int)lroundf(t->humidity)); add(more, sizeof more, b); }
         if (t->has & FIG_THING_POWER && !(t->kind == FIG_THING_PLUG && t->on)) { snprintf(b, sizeof b, "%d W", (int)lroundf(t->power)); add(more, sizeof more, b); }
     }
-    if (t->has & FIG_THING_BATTERY) { snprintf(b, sizeof b, "Battery %d %%", (int)lroundf(t->battery)); add(more, sizeof more, b); }
-    if (about.signal >= 0 && t->reachable) add(more, sizeof more, about.signal > 170 ? "strong signal" : about.signal > 80 ? "good signal" : "weak signal");
+    if (t->has & FIG_THING_BATTERY) { snprintf(b, sizeof b, TR("Battery %d %%"), (int)lroundf(t->battery)); add(more, sizeof more, b); }
+    if (about.signal >= 0 && t->reachable) add(more, sizeof more, about.signal > 170 ? TR("strong signal") : about.signal > 80 ? TR("good signal") : TR("weak signal"));
     if (more[0] >= 'a' && more[0] <= 'z') more[0] -= 32;
     const int c = hub_row(Dv, HUB_CARD, -1, -1, words, more);
     if (!t->reachable || (t->active && (t->kind == FIG_THING_LEAK || t->kind == FIG_THING_SMOKE))) Dv->r[c].b.sub_role = 2;
-    if (hub_opens(t) && t->reachable) hub_row(Dv, HUB_BUTTON, T_CONTROL, fig_thing_icon(t), t->kind == FIG_THING_BLINDS ? "Position" : t->kind == FIG_THING_THERMOSTAT ? "Temperature" : "Brightness", NULL);
-    hub_row(Dv, HUB_BUTTON, T_NAME, FIG_ICON_EDIT, "Name", t->name);
-    hub_row(Dv, HUB_BUTTON, T_ROOM, FIG_ICON_HOME, "Room", t->room[0] ? t->room : "None");
-    if (t->driver && t->driver->forget) hub_row(Dv, HUB_BUTTON, T_REMOVE, FIG_ICON_CLOSE, "Remove", NULL);
+    if (hub_opens(t) && t->reachable) hub_row(Dv, HUB_BUTTON, T_CONTROL, fig_thing_icon(t), t->kind == FIG_THING_BLINDS ? TR("Position") : t->kind == FIG_THING_THERMOSTAT ? TR("Temperature") : TR("Brightness"), NULL);
+    hub_row(Dv, HUB_BUTTON, T_NAME, FIG_ICON_EDIT, TR("Name"), t->name);
+    hub_row(Dv, HUB_BUTTON, T_ROOM, FIG_ICON_HOME, TR("Room"), t->room[0] ? t->room : TR("None"));
+    if (t->driver && t->driver->forget) hub_row(Dv, HUB_BUTTON, T_REMOVE, FIG_ICON_CLOSE, TR("Remove"), NULL);
     if (about.maker[0] || about.model[0]) {
         snprintf(b, sizeof b, "%s%s%s", about.maker, about.maker[0] && about.model[0] ? " " : "", about.model);
         hub_row(Dv, HUB_NOTE, -1, -1, NULL, b);
@@ -65,8 +65,8 @@ static void remove_yes(void *ctx)
 {
     (void)ctx;
     const fig_err_t e = fig_thing_forget(id);
-    if (e == FIG_OK) fig_confirm_show(true, "Removed", &HUB_APP);
-    else fig_confirm_show(false, "Not removed", &HUB_APP);
+    if (e == FIG_OK) fig_confirm_show(true, TR("Removed"), &HUB_APP);
+    else fig_confirm_show(false, TR("Not removed"), &HUB_APP);
 }
 static void tap(float x, float y)
 {
@@ -75,13 +75,13 @@ static void tap(float x, float y)
     if (!t || k < 1) return;
     fig_sfx(FIG_SFX_CLICK);
     if (k == T_CONTROL) hub_control(id);
-    else if (k == T_NAME) fig_keyboard_open(&(fig_keyboard_t){ .title = t->room[0] ? t->room : "Name", .hint = "Name", .action = "Save", .text = t->name, .min = 1, .max = 28,
-                                                                .too_short = "A letter or more", .submit = name_done });
+    else if (k == T_NAME) fig_keyboard_open(&(fig_keyboard_t){ .title = t->room[0] ? t->room : TR("Name"), .hint = TR("Name"), .action = TR("Save"), .text = t->name, .min = 1, .max = 28,
+                                                                .too_short = TR("A letter or more"), .submit = name_done });
     else if (k == T_ROOM) fig_nav_push(&ROOM, FIG_ENTER_PUSH);
     else if (k == T_REMOVE) {
         char q[60];
-        snprintf(q, sizeof q, "Remove %s?", t->name);
-        fig_alert_open(&(fig_alert_t){ .app = &HUB_APP, .icon = FIG_ICON_CLOSE, .title = q, .text = "It leaves the home. Pair it again to bring it back.", .on_confirm = remove_yes });
+        snprintf(q, sizeof q, TR("Remove %s?"), t->name);
+        fig_alert_open(&(fig_alert_t){ .app = &HUB_APP, .icon = FIG_ICON_CLOSE, .title = q, .text = TR("It leaves the home. Pair it again to bring it back."), .on_confirm = remove_yes });
     }
 }
 const fig_screen_t FIG_SCREEN_DEVICE = { .name = "device", .app = &HUB_APP, .enter = enter, .step = step, .draw = draw, .press = press, .tap = tap, .drag = drag };
@@ -105,21 +105,20 @@ static void rooms_add(int *n, const char *r)
 }
 static void room_enter(void)
 {
-    static const char *const USUAL[] = { "Living room", "Kitchen", "Bedroom", "Bathroom", "Hall", "Office", "Garden" };
     const fig_thing_t *t = shown();
     int n = 0;
     if (!Rm) Rm = hub_rows_new(ROOMS + 3);
     if (!Rm || !t) return;
     for (int i = 0; i < fig_things_count(); i++) rooms_add(&n, fig_things_at(i)->room);
-    for (int i = 0; i < (int)(sizeof USUAL / sizeof USUAL[0]); i++) rooms_add(&n, USUAL[i]);
-    hub_rows_begin(Rm, "Room");
+    for (int i = 0; fig_thing_usual_room(i); i++) rooms_add(&n, fig_thing_usual_room(i));
+    hub_rows_begin(Rm, TR("Room"));
     for (int i = -1; i < n; i++) {
         const bool now = i < 0 ? !t->room[0] : !strcmp(names[i], t->room);
-        const int k = hub_row(Rm, HUB_BUTTON, i < 0 ? T_NONE : T_FIRST + i, -1, i < 0 ? "None" : names[i], NULL);
+        const int k = hub_row(Rm, HUB_BUTTON, i < 0 ? T_NONE : T_FIRST + i, -1, i < 0 ? TR("None") : names[i], NULL);
         Rm->r[k].b.kind = now ? FIG_BTN_TONAL : FIG_BTN_CONTAINER;
         Rm->r[k].b.trailing = now ? FIG_TRAIL_RADIO_ON : FIG_TRAIL_RADIO_OFF;
     }
-    hub_row(Rm, HUB_BUTTON, T_OTHER, FIG_ICON_ADD, "Another room", NULL);
+    hub_row(Rm, HUB_BUTTON, T_OTHER, FIG_ICON_ADD, TR("Another room"), NULL);
     hub_rows_end(Rm, false);
 }
 static void room_step(float dt) { if (Rm) fig_list_step(&Rm->L, dt); }
@@ -132,7 +131,7 @@ static void room_tap(float x, float y)
     const int k = hub_rows_hit(Rm, x, y);
     if (k < 1) return;
     fig_sfx(FIG_SFX_CLICK);
-    if (k == T_OTHER) { fig_keyboard_open(&(fig_keyboard_t){ .title = "Room", .hint = "Name", .action = "Save", .min = 1, .max = 18, .too_short = "A letter or more", .submit = room_done }); return; }
+    if (k == T_OTHER) { fig_keyboard_open(&(fig_keyboard_t){ .title = TR("Room"), .hint = TR("Name"), .action = TR("Save"), .min = 1, .max = 18, .too_short = TR("A letter or more"), .submit = room_done }); return; }
     fig_thing_name(id, NULL, k == T_NONE ? "" : names[k - T_FIRST]);
     fig_nav_back();
 }

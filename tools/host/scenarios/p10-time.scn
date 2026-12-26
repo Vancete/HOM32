@@ -3,6 +3,8 @@
 # top bar's capsule, Next while the other half isn't known either, then Set); the zone from the table built in; 12/24 h;
 # where the time came from (Wi-Fi, by hand, kept through a restart) on the card.
 console time unset
+# (12 h first: the clock comes with 24)
+console time 24h off
 wait 1.0
 shot 01-modular-unset
 face bd

@@ -43,9 +43,9 @@ static void draw_content(const fig_xf_t *f, float a, float top, float scroll, vo
     const int down = fig_alert_pressed(&px, &py) ? btn_at(px, py) : -1;
     const bool noOff = !fig_has(FIG_HW_POWER_OFF);     // (the CrowPanel runs while it has 5 V: Lock instead of Turn off)
     const fig_button_t B[] = {
-        [B_LEAVE] = { .icon = FIG_ICON_RESTART, .label = "Leave safe mode", .kind = FIG_BTN_TONAL },
-        [B_RESTART] = { .icon = FIG_ICON_RESTART, .label = "Restart", .kind = FIG_BTN_TONAL },
-        [B_OFF] = { .icon = noOff ? FIG_ICON_LOCK : FIG_ICON_POWER, .label = noOff ? "Lock" : "Turn off", .kind = FIG_BTN_FILLED },
+        [B_LEAVE] = { .icon = FIG_ICON_RESTART, .label = TR("Leave safe mode"), .kind = FIG_BTN_TONAL },
+        [B_RESTART] = { .icon = FIG_ICON_RESTART, .label = TR("Restart"), .kind = FIG_BTN_TONAL },
+        [B_OFF] = { .icon = noOff ? FIG_ICON_LOCK : FIG_ICON_POWER, .label = noOff ? TR("Lock") : TR("Turn off"), .kind = FIG_BTN_FILLED },
     };
     for (int i = first(); i <= B_OFF; i++) fig_button_draw(f, a, &B[i], BX, btn_y(i), BW, btn_h(), FIG_RADIUS_FULL(btn_h()), 1, down == i);
 }
@@ -63,7 +63,7 @@ static void content_tap(float x, float y, void *ctx)
     pending = i == B_OFF ? PW_OFF : PW_RESTART;
     at = fig_now() + 1.2;
     open_ = false;
-    fig_confirm_show(true, i == B_OFF ? "Turning off" : "Restarting", NULL);
+    fig_confirm_show(true, i == B_OFF ? TR("Turning off") : TR("Restarting"), NULL);
 }
 
 void fig_power_menu(void)

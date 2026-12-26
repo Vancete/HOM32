@@ -28,82 +28,82 @@ extern void host_wall_set(time_t t);
 
 static const fig_zone_t ZONES[] = {
     { "UTC", "UTC", "UTC0", FIG_REGION_UTC },
-    { "Pacific/Honolulu", "Honolulu", "HST10", FIG_REGION_AMERICAS },
-    { "America/Anchorage", "Anchorage", "AKST9AKDT,M3.2.0,M11.1.0", FIG_REGION_AMERICAS },
-    { "America/Los_Angeles", "Los Angeles", "PST8PDT,M3.2.0,M11.1.0", FIG_REGION_AMERICAS },
-    { "America/Vancouver", "Vancouver", "MST7", FIG_REGION_AMERICAS },
-    { "America/Phoenix", "Phoenix", "MST7", FIG_REGION_AMERICAS },
-    { "America/Denver", "Denver", "MST7MDT,M3.2.0,M11.1.0", FIG_REGION_AMERICAS },
-    { "America/Edmonton", "Edmonton", "CST6", FIG_REGION_AMERICAS },
-    { "America/Chicago", "Chicago", "CST6CDT,M3.2.0,M11.1.0", FIG_REGION_AMERICAS },
-    { "America/Mexico_City", "Mexico City", "CST6", FIG_REGION_AMERICAS },
-    { "America/New_York", "New York", "EST5EDT,M3.2.0,M11.1.0", FIG_REGION_AMERICAS },
-    { "America/Toronto", "Toronto", "EST5EDT,M3.2.0,M11.1.0", FIG_REGION_AMERICAS },
-    { "America/Halifax", "Halifax", "AST4ADT,M3.2.0,M11.1.0", FIG_REGION_AMERICAS },
-    { "America/St_Johns", "St. John\xE2\x80\x99s", "NST3:30NDT,M3.2.0,M11.1.0", FIG_REGION_AMERICAS },
-    { "America/Bogota", "Bogot\xC3\xA1", "STD5", FIG_REGION_AMERICAS },
-    { "America/Lima", "Lima", "STD5", FIG_REGION_AMERICAS },
-    { "America/Caracas", "Caracas", "STD4", FIG_REGION_AMERICAS },
-    { "America/Santiago", "Santiago", "STD4DST,M9.1.6/24,M4.1.6/24", FIG_REGION_AMERICAS },
-    { "America/Sao_Paulo", "S\xC3\xA3o Paulo", "STD3", FIG_REGION_AMERICAS },
-    { "America/Argentina/Buenos_Aires", "Buenos Aires", "STD3", FIG_REGION_AMERICAS },
-    { "Atlantic/Reykjavik", "Reykjav\xC3\xADk", "GMT0", FIG_REGION_EUROPE },
-    { "Europe/London", "London", "GMT0BST,M3.5.0/1,M10.5.0", FIG_REGION_EUROPE },
-    { "Europe/Dublin", "Dublin", "GMT0IST,M3.5.0/1,M10.5.0", FIG_REGION_EUROPE },
-    { "Europe/Lisbon", "Lisbon", "WET0WEST,M3.5.0/1,M10.5.0", FIG_REGION_EUROPE },
-    { "Europe/Madrid", "Madrid", "CET-1CEST,M3.5.0,M10.5.0/3", FIG_REGION_EUROPE },
-    { "Europe/Paris", "Paris", "CET-1CEST,M3.5.0,M10.5.0/3", FIG_REGION_EUROPE },
-    { "Europe/Brussels", "Brussels", "CET-1CEST,M3.5.0,M10.5.0/3", FIG_REGION_EUROPE },
-    { "Europe/Amsterdam", "Amsterdam", "CET-1CEST,M3.5.0,M10.5.0/3", FIG_REGION_EUROPE },
-    { "Europe/Berlin", "Berlin", "CET-1CEST,M3.5.0,M10.5.0/3", FIG_REGION_EUROPE },
-    { "Europe/Zurich", "Zurich", "CET-1CEST,M3.5.0,M10.5.0/3", FIG_REGION_EUROPE },
-    { "Europe/Rome", "Rome", "CET-1CEST,M3.5.0,M10.5.0/3", FIG_REGION_EUROPE },
-    { "Europe/Stockholm", "Stockholm", "CET-1CEST,M3.5.0,M10.5.0/3", FIG_REGION_EUROPE },
-    { "Europe/Warsaw", "Warsaw", "CET-1CEST,M3.5.0,M10.5.0/3", FIG_REGION_EUROPE },
-    { "Europe/Athens", "Athens", "EET-2EEST,M3.5.0/3,M10.5.0/4", FIG_REGION_EUROPE },
-    { "Europe/Helsinki", "Helsinki", "EET-2EEST,M3.5.0/3,M10.5.0/4", FIG_REGION_EUROPE },
-    { "Europe/Kyiv", "Kyiv", "EET-2EEST,M3.5.0/3,M10.5.0/4", FIG_REGION_EUROPE },
-    { "Europe/Istanbul", "Istanbul", "STD-3", FIG_REGION_EUROPE },
-    { "Europe/Moscow", "Moscow", "MSK-3", FIG_REGION_EUROPE },
-    { "Africa/Lagos", "Lagos", "WAT-1", FIG_REGION_AFRICA },
-    { "Africa/Cairo", "Cairo", "EET-2EEST,M4.5.5/0,M10.5.4/24", FIG_REGION_AFRICA },
-    { "Africa/Johannesburg", "Johannesburg", "SAST-2", FIG_REGION_AFRICA },
-    { "Africa/Nairobi", "Nairobi", "EAT-3", FIG_REGION_AFRICA },
-    { "Asia/Jerusalem", "Jerusalem", "IST-2IDT,M3.4.4/26,M10.5.0", FIG_REGION_AFRICA },
-    { "Asia/Riyadh", "Riyadh", "STD-3", FIG_REGION_AFRICA },
-    { "Asia/Dubai", "Dubai", "STD-4", FIG_REGION_AFRICA },
-    { "Asia/Tehran", "Tehran", "STD-3:30", FIG_REGION_AFRICA },
-    { "Asia/Karachi", "Karachi", "PKT-5", FIG_REGION_ASIA },
-    { "Asia/Kolkata", "Kolkata", "IST-5:30", FIG_REGION_ASIA },
-    { "Asia/Kathmandu", "Kathmandu", "STD-5:45", FIG_REGION_ASIA },
-    { "Asia/Dhaka", "Dhaka", "STD-6", FIG_REGION_ASIA },
-    { "Asia/Bangkok", "Bangkok", "STD-7", FIG_REGION_ASIA },
-    { "Asia/Jakarta", "Jakarta", "WIB-7", FIG_REGION_ASIA },
-    { "Asia/Ho_Chi_Minh", "Ho Chi Minh City", "STD-7", FIG_REGION_ASIA },
-    { "Asia/Singapore", "Singapore", "STD-8", FIG_REGION_ASIA },
-    { "Asia/Kuala_Lumpur", "Kuala Lumpur", "STD-8", FIG_REGION_ASIA },
-    { "Asia/Hong_Kong", "Hong Kong", "HKT-8", FIG_REGION_ASIA },
-    { "Asia/Shanghai", "Shanghai", "CST-8", FIG_REGION_ASIA },
-    { "Asia/Taipei", "Taipei", "CST-8", FIG_REGION_ASIA },
-    { "Asia/Manila", "Manila", "PST-8", FIG_REGION_ASIA },
-    { "Asia/Seoul", "Seoul", "KST-9", FIG_REGION_ASIA },
-    { "Asia/Tokyo", "Tokyo", "JST-9", FIG_REGION_ASIA },
-    { "Australia/Perth", "Perth", "AWST-8", FIG_REGION_PACIFIC },
-    { "Australia/Darwin", "Darwin", "ACST-9:30", FIG_REGION_PACIFIC },
-    { "Australia/Adelaide", "Adelaide", "ACST-9:30ACDT,M10.1.0,M4.1.0/3", FIG_REGION_PACIFIC },
-    { "Australia/Brisbane", "Brisbane", "AEST-10", FIG_REGION_PACIFIC },
-    { "Australia/Sydney", "Sydney", "AEST-10AEDT,M10.1.0,M4.1.0/3", FIG_REGION_PACIFIC },
-    { "Australia/Melbourne", "Melbourne", "AEST-10AEDT,M10.1.0,M4.1.0/3", FIG_REGION_PACIFIC },
-    { "Australia/Hobart", "Hobart", "AEST-10AEDT,M10.1.0,M4.1.0/3", FIG_REGION_PACIFIC },
-    { "Pacific/Auckland", "Auckland", "NZST-12NZDT,M9.5.0,M4.1.0/3", FIG_REGION_PACIFIC },
-    { "Pacific/Fiji", "Fiji", "STD-12", FIG_REGION_PACIFIC },
+    { "Pacific/Honolulu", TRN("Honolulu"), "HST10", FIG_REGION_AMERICAS },
+    { "America/Anchorage", TRN("Anchorage"), "AKST9AKDT,M3.2.0,M11.1.0", FIG_REGION_AMERICAS },
+    { "America/Los_Angeles", TRN("Los Angeles"), "PST8PDT,M3.2.0,M11.1.0", FIG_REGION_AMERICAS },
+    { "America/Vancouver", TRN("Vancouver"), "MST7", FIG_REGION_AMERICAS },
+    { "America/Phoenix", TRN("Phoenix"), "MST7", FIG_REGION_AMERICAS },
+    { "America/Denver", TRN("Denver"), "MST7MDT,M3.2.0,M11.1.0", FIG_REGION_AMERICAS },
+    { "America/Edmonton", TRN("Edmonton"), "CST6", FIG_REGION_AMERICAS },
+    { "America/Chicago", TRN("Chicago"), "CST6CDT,M3.2.0,M11.1.0", FIG_REGION_AMERICAS },
+    { "America/Mexico_City", TRN("Mexico City"), "CST6", FIG_REGION_AMERICAS },
+    { "America/New_York", TRN("New York"), "EST5EDT,M3.2.0,M11.1.0", FIG_REGION_AMERICAS },
+    { "America/Toronto", TRN("Toronto"), "EST5EDT,M3.2.0,M11.1.0", FIG_REGION_AMERICAS },
+    { "America/Halifax", TRN("Halifax"), "AST4ADT,M3.2.0,M11.1.0", FIG_REGION_AMERICAS },
+    { "America/St_Johns", TRN("St. John\xE2\x80\x99s"), "NST3:30NDT,M3.2.0,M11.1.0", FIG_REGION_AMERICAS },
+    { "America/Bogota", TRN("Bogot\xC3\xA1"), "STD5", FIG_REGION_AMERICAS },
+    { "America/Lima", TRN("Lima"), "STD5", FIG_REGION_AMERICAS },
+    { "America/Caracas", TRN("Caracas"), "STD4", FIG_REGION_AMERICAS },
+    { "America/Santiago", TRN("Santiago"), "STD4DST,M9.1.6/24,M4.1.6/24", FIG_REGION_AMERICAS },
+    { "America/Sao_Paulo", TRN("S\xC3\xA3o Paulo"), "STD3", FIG_REGION_AMERICAS },
+    { "America/Argentina/Buenos_Aires", TRN("Buenos Aires"), "STD3", FIG_REGION_AMERICAS },
+    { "Atlantic/Reykjavik", TRN("Reykjav\xC3\xADk"), "GMT0", FIG_REGION_EUROPE },
+    { "Europe/London", TRN("London"), "GMT0BST,M3.5.0/1,M10.5.0", FIG_REGION_EUROPE },
+    { "Europe/Dublin", TRN("Dublin"), "GMT0IST,M3.5.0/1,M10.5.0", FIG_REGION_EUROPE },
+    { "Europe/Lisbon", TRN("Lisbon"), "WET0WEST,M3.5.0/1,M10.5.0", FIG_REGION_EUROPE },
+    { "Europe/Madrid", TRN("Madrid"), "CET-1CEST,M3.5.0,M10.5.0/3", FIG_REGION_EUROPE },
+    { "Europe/Paris", TRN("Paris"), "CET-1CEST,M3.5.0,M10.5.0/3", FIG_REGION_EUROPE },
+    { "Europe/Brussels", TRN("Brussels"), "CET-1CEST,M3.5.0,M10.5.0/3", FIG_REGION_EUROPE },
+    { "Europe/Amsterdam", TRN("Amsterdam"), "CET-1CEST,M3.5.0,M10.5.0/3", FIG_REGION_EUROPE },
+    { "Europe/Berlin", TRN("Berlin"), "CET-1CEST,M3.5.0,M10.5.0/3", FIG_REGION_EUROPE },
+    { "Europe/Zurich", TRN("Zurich"), "CET-1CEST,M3.5.0,M10.5.0/3", FIG_REGION_EUROPE },
+    { "Europe/Rome", TRN("Rome"), "CET-1CEST,M3.5.0,M10.5.0/3", FIG_REGION_EUROPE },
+    { "Europe/Stockholm", TRN("Stockholm"), "CET-1CEST,M3.5.0,M10.5.0/3", FIG_REGION_EUROPE },
+    { "Europe/Warsaw", TRN("Warsaw"), "CET-1CEST,M3.5.0,M10.5.0/3", FIG_REGION_EUROPE },
+    { "Europe/Athens", TRN("Athens"), "EET-2EEST,M3.5.0/3,M10.5.0/4", FIG_REGION_EUROPE },
+    { "Europe/Helsinki", TRN("Helsinki"), "EET-2EEST,M3.5.0/3,M10.5.0/4", FIG_REGION_EUROPE },
+    { "Europe/Kyiv", TRN("Kyiv"), "EET-2EEST,M3.5.0/3,M10.5.0/4", FIG_REGION_EUROPE },
+    { "Europe/Istanbul", TRN("Istanbul"), "STD-3", FIG_REGION_EUROPE },
+    { "Europe/Moscow", TRN("Moscow"), "MSK-3", FIG_REGION_EUROPE },
+    { "Africa/Lagos", TRN("Lagos"), "WAT-1", FIG_REGION_AFRICA },
+    { "Africa/Cairo", TRN("Cairo"), "EET-2EEST,M4.5.5/0,M10.5.4/24", FIG_REGION_AFRICA },
+    { "Africa/Johannesburg", TRN("Johannesburg"), "SAST-2", FIG_REGION_AFRICA },
+    { "Africa/Nairobi", TRN("Nairobi"), "EAT-3", FIG_REGION_AFRICA },
+    { "Asia/Jerusalem", TRN("Jerusalem"), "IST-2IDT,M3.4.4/26,M10.5.0", FIG_REGION_AFRICA },
+    { "Asia/Riyadh", TRN("Riyadh"), "STD-3", FIG_REGION_AFRICA },
+    { "Asia/Dubai", TRN("Dubai"), "STD-4", FIG_REGION_AFRICA },
+    { "Asia/Tehran", TRN("Tehran"), "STD-3:30", FIG_REGION_AFRICA },
+    { "Asia/Karachi", TRN("Karachi"), "PKT-5", FIG_REGION_ASIA },
+    { "Asia/Kolkata", TRN("Kolkata"), "IST-5:30", FIG_REGION_ASIA },
+    { "Asia/Kathmandu", TRN("Kathmandu"), "STD-5:45", FIG_REGION_ASIA },
+    { "Asia/Dhaka", TRN("Dhaka"), "STD-6", FIG_REGION_ASIA },
+    { "Asia/Bangkok", TRN("Bangkok"), "STD-7", FIG_REGION_ASIA },
+    { "Asia/Jakarta", TRN("Jakarta"), "WIB-7", FIG_REGION_ASIA },
+    { "Asia/Ho_Chi_Minh", TRN("Ho Chi Minh City"), "STD-7", FIG_REGION_ASIA },
+    { "Asia/Singapore", TRN("Singapore"), "STD-8", FIG_REGION_ASIA },
+    { "Asia/Kuala_Lumpur", TRN("Kuala Lumpur"), "STD-8", FIG_REGION_ASIA },
+    { "Asia/Hong_Kong", TRN("Hong Kong"), "HKT-8", FIG_REGION_ASIA },
+    { "Asia/Shanghai", TRN("Shanghai"), "CST-8", FIG_REGION_ASIA },
+    { "Asia/Taipei", TRN("Taipei"), "CST-8", FIG_REGION_ASIA },
+    { "Asia/Manila", TRN("Manila"), "PST-8", FIG_REGION_ASIA },
+    { "Asia/Seoul", TRN("Seoul"), "KST-9", FIG_REGION_ASIA },
+    { "Asia/Tokyo", TRN("Tokyo"), "JST-9", FIG_REGION_ASIA },
+    { "Australia/Perth", TRN("Perth"), "AWST-8", FIG_REGION_PACIFIC },
+    { "Australia/Darwin", TRN("Darwin"), "ACST-9:30", FIG_REGION_PACIFIC },
+    { "Australia/Adelaide", TRN("Adelaide"), "ACST-9:30ACDT,M10.1.0,M4.1.0/3", FIG_REGION_PACIFIC },
+    { "Australia/Brisbane", TRN("Brisbane"), "AEST-10", FIG_REGION_PACIFIC },
+    { "Australia/Sydney", TRN("Sydney"), "AEST-10AEDT,M10.1.0,M4.1.0/3", FIG_REGION_PACIFIC },
+    { "Australia/Melbourne", TRN("Melbourne"), "AEST-10AEDT,M10.1.0,M4.1.0/3", FIG_REGION_PACIFIC },
+    { "Australia/Hobart", TRN("Hobart"), "AEST-10AEDT,M10.1.0,M4.1.0/3", FIG_REGION_PACIFIC },
+    { "Pacific/Auckland", TRN("Auckland"), "NZST-12NZDT,M9.5.0,M4.1.0/3", FIG_REGION_PACIFIC },
+    { "Pacific/Fiji", TRN("Fiji"), "STD-12", FIG_REGION_PACIFIC },
 };
 #define NZONES (int)(sizeof ZONES / sizeof ZONES[0])
-static const char *const REGION[FIG_REGION_N] = { "UTC", "Americas", "Europe", "Africa & Middle East", "Asia", "Australia & Pacific" };
+static const char *const REGION[FIG_REGION_N] = { "UTC", TRN("Americas"), TRN("Europe"), TRN("Africa & Middle East"), TRN("Asia"), TRN("Australia & Pacific") };
 
 int fig__zone_count(void) { return NZONES; }
 const fig_zone_t *fig__zone_at(int i) { return i >= 0 && i < NZONES ? &ZONES[i] : NULL; }
-const char *fig__zone_region_name(int r) { return r >= 0 && r < FIG_REGION_N ? REGION[r] : ""; }
+const char *fig__zone_region_name(int r) { return r >= 0 && r < FIG_REGION_N ? TR(REGION[r]) : ""; }
 
 // ----- the state -----
 
@@ -248,13 +248,15 @@ void fig__zone_offset(const char *posix, char *out, size_t n)
     if (!s) snprintf(o, sizeof o, "UTC");
     else if (a % 3600) snprintf(o, sizeof o, "UTC%s%d:%02d", s < 0 ? "\xE2\x88\x92" : "+", a / 3600, a % 3600 / 60);
     else snprintf(o, sizeof o, "UTC%s%d", s < 0 ? "\xE2\x88\x92" : "+", a / 3600);
-    snprintf(out, n, dst ? "%s \xC2\xB7 daylight saving" : "%s", o);
+    snprintf(out, n, dst ? TR("%s \xC2\xB7 daylight saving") : "%s", o);
 }
 
 // ----- formats -----
 
-static const char *const MON[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
-static const char *const DAY[7] = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
+static const char *const MON[12] = { TRN("Jan"), TRN("Feb"), TRN("Mar"), TRN("Apr"), TRN("May"), TRN("Jun"), TRN("Jul"), TRN("Aug"), TRN("Sep"), TRN("Oct"), TRN("Nov"), TRN("Dec") };
+static const char *const DAY[7] = { TRN("Sun"), TRN("Mon"), TRN("Tue"), TRN("Wed"), TRN("Thu"), TRN("Fri"), TRN("Sat") };
+static const char *const MONTH[12] = { TRN("January"), TRN("February"), TRN("March"), TRN("April"), "May", TRN("June"), TRN("July"), TRN("August"), TRN("September"), TRN("October"), TRN("November"), TRN("December") };
+static const char *const WEEKDAY[7] = { TRN("Sunday"), TRN("Monday"), TRN("Tuesday"), TRN("Wednesday"), TRN("Thursday"), TRN("Friday"), TRN("Saturday") };
 
 void fig__clock_hm(const struct tm *tm, char *out, size_t n, bool ampm)
 {
@@ -265,7 +267,16 @@ void fig__clock_hm(const struct tm *tm, char *out, size_t n, bool ampm)
 }
 void fig__clock_date(const struct tm *tm, char *out, size_t n)
 {
-    snprintf(out, n, "%s %d %s %d", DAY[tm->tm_wday % 7], tm->tm_mday, MON[tm->tm_mon % 12], tm->tm_year + 1900);
+    snprintf(out, n, "%s %d %s %d", TR(DAY[tm->tm_wday % 7]), tm->tm_mday, TR(MON[tm->tm_mon % 12]), tm->tm_year + 1900);
+}
+void fig__clock_day(const struct tm *tm, char *out, size_t n)
+{
+    snprintf(out, n, "%s %d %s", TR(DAY[tm->tm_wday % 7]), tm->tm_mday, TR(MON[tm->tm_mon % 12]));
+}
+void fig__clock_weekday(const struct tm *tm, char *out, size_t n)
+{
+    const int m = tm->tm_mon % 12;
+    snprintf(out, n, "%s, %s", TR(WEEKDAY[tm->tm_wday % 7]), m == 4 ? TRC("month", "May") : TR(MONTH[m]));     // (Spanish shortens only the other one)
 }
 bool fig__clock_now(struct tm *tm)
 {
@@ -356,7 +367,7 @@ static void on_sntp(struct timeval *tv) { (void)tv; synced = true; }
 void fig__clock_init(void)
 {
     char b[24] = "";
-    h24 = settings_get("clock.24", b, sizeof b) && b[0] == '1';
+    h24 = !settings_get("clock.24", b, sizeof b) || b[0] != '0';
     if (settings_get("clock.last", b, sizeof b)) lastKnown = (time_t)atoll(b);
     zone_load();
 #if defined BOARD_HAS_RTC && !defined HOST

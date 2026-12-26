@@ -103,8 +103,8 @@ static void scroll_to(fig_list_t *L, scroll_t s) { if (s.anchor < L->n) { L->sl.
 static void wait_str(float s, char *out, size_t n)
 {
     int k = (int)ceilf(s);
-    if (k >= 60) snprintf(out, n, "next try in %d min", (k + 59) / 60);
-    else snprintf(out, n, "next try in %d s", k);
+    if (k >= 60) snprintf(out, n, TR("next try in %d min"), (k + 59) / 60);
+    else snprintf(out, n, TR("next try in %d s"), k);
 }
 
 /// The current network's state in words, for its row and its page.
@@ -112,10 +112,10 @@ static void state_words(const net_status_t *st, char *out, size_t n)
 {
     char w[32];
     switch (st->state) {
-    case NET_UP: snprintf(out, n, "Connected"); break;
-    case NET_JOINING: snprintf(out, n, "Connecting"); break;
+    case NET_UP: snprintf(out, n, TR("Connected")); break;
+    case NET_JOINING: snprintf(out, n, TR("Connecting")); break;
     case NET_WAITING: wait_str(st->retry_in, w, sizeof w); snprintf(out, n, "%s · %s", net_why_str(st->why), w); break;
-    default: snprintf(out, n, "No network saved");
+    default: snprintf(out, n, TR("No network saved"));
     }
 }
 static int status_hash(const net_status_t *st)
@@ -161,15 +161,15 @@ static void wifi_fill(void)
         i = add(R, R_BUTTON, joining ? T_CURRENT : T_RETRY);
         R->b[i].icon = FIG_ICON_WIFI;
         snprintf(R->label[i], sizeof R->label[i], "%s", tried);
-        snprintf(R->sub[i], sizeof R->sub[i], "%s", joining ? "Connecting" : failed);
+        snprintf(R->sub[i], sizeof R->sub[i], "%s", joining ? TR("Connecting") : failed);
         R->b[i].sub_role = joining ? 0 : 2;
     }
     if (!joining && !(failed && st.state == NET_NONE)) {
         i = add(R, R_BUTTON, T_CURRENT);
         bool up = st.state == NET_UP;
         R->b[i].icon = st.state == NET_NONE ? FIG_ICON_WIFI_OFF : FIG_ICON_WIFI;
-        snprintf(R->label[i], sizeof R->label[i], "%s", st.state == NET_NONE ? "Not connected" : st.ssid[0] ? st.ssid : "Wi-Fi");
-        if (st.state == NET_NONE) snprintf(R->sub[i], sizeof R->sub[i], "Pick a network");
+        snprintf(R->label[i], sizeof R->label[i], "%s", st.state == NET_NONE ? TR("Not connected") : st.ssid[0] ? st.ssid : "Wi-Fi");
+        if (st.state == NET_NONE) snprintf(R->sub[i], sizeof R->sub[i], TR("Pick a network"));
         else state_words(&st, R->sub[i], sizeof R->sub[i]);
         R->b[i].kind = up ? FIG_BTN_TONAL : FIG_BTN_CONTAINER;
         R->b[i].trailing = up ? FIG_TRAIL_CHECK : FIG_TRAIL_NONE;
@@ -184,15 +184,15 @@ static void wifi_fill(void)
             i = add(R, R_BUTTON, T_AP + k); rows++;
             R->b[i].icon = near_[k].secure ? FIG_ICON_LOCK : FIG_ICON_WIFI;
             snprintf(R->label[i], sizeof R->label[i], "%s", near_[k].ssid);
-            snprintf(R->sub[i], sizeof R->sub[i], "%s%s", net_saved_find(near_[k].ssid) >= 0 ? "Saved · " : near_[k].secure ? "" : "Open · ",
-                     near_[k].rssi >= -60 ? "Strong" : near_[k].rssi >= -72 ? "Good" : "Weak");
+            snprintf(R->sub[i], sizeof R->sub[i], "%s%s", net_saved_find(near_[k].ssid) >= 0 ? TR("Saved · ") : near_[k].secure ? "" : TR("Open · "),
+                     near_[k].rssi >= -60 ? TR("Strong") : near_[k].rssi >= -72 ? TR("Good") : TR("Weak"));
         }
-        snprintf(R->label[head], sizeof R->label[head], "%s", found == NET_SCAN_PENDING || waitJoin ? "Looking for networks" :
-                 found < 0 ? "Couldn't look around" : rows ? "In reach" : "No other network");
+        snprintf(R->label[head], sizeof R->label[head], "%s", found == NET_SCAN_PENDING || waitJoin ? TR("Looking for networks") :
+                 found < 0 ? TR("Couldn't look around") : rows ? TR("In reach") : TR("No other network"));
         if (found != NET_SCAN_PENDING && !waitJoin) {
             i = add(R, R_BUTTON, T_AGAIN);
             R->b[i].icon = FIG_ICON_REFRESH;
-            snprintf(R->label[i], sizeof R->label[i], "Look again");
+            snprintf(R->label[i], sizeof R->label[i], TRC("wifi", "Look again"));
         }
     }
     int n = net_saved_count();
@@ -201,11 +201,11 @@ static void wifi_fill(void)
         if (!net_saved_at(k, s, NULL)) continue;
         for (int j = 0; j < found && !joining; j++) shown |= !strcmp(near_[j].ssid, s);
         if (shown) continue;
-        if (first) { i = add(R, R_SUB, -1); snprintf(R->label[i], sizeof R->label[i], "Saved"); first = 0; }
+        if (first) { i = add(R, R_SUB, -1); snprintf(R->label[i], sizeof R->label[i], TR("Saved")); first = 0; }
         i = add(R, R_BUTTON, T_SAVED + k);
         R->b[i].icon = FIG_ICON_WIFI;
         snprintf(R->label[i], sizeof R->label[i], "%s", s);
-        snprintf(R->sub[i], sizeof R->sub[i], "%s", joining || found < 0 ? "Saved" : "Not in reach");
+        snprintf(R->sub[i], sizeof R->sub[i], "%s", joining || found < 0 ? TR("Saved") : TR("Not in reach"));
     }
     rows_layout(R);
     wShown = status_hash(&st);
@@ -237,17 +237,17 @@ static void wifi_press(float x, float y, bool d) { if (Wp) fig_list_press(&Wp->L
 static const char *join(const char *pass, void *ctx)
 {
     (void)ctx;
-    if (strlen(pass) == 64 && strspn(pass, "0123456789abcdefABCDEF") != 64) return "63 characters at most";   // (64: the key itself, in hex)
+    if (strlen(pass) == 64 && strspn(pass, "0123456789abcdefABCDEF") != 64) return TR("63 characters at most");   // (64: the key itself, in hex)
     net_try_clear();
-    if (joining || !net_try(tried, pass)) return "Busy, try again";
+    if (joining || !net_try(tried, pass)) return TR("Busy, try again");
     joining = true; failed = NULL;
     if (Wp) wifi_fill();
     return NULL;
 }
 static void ask_password(void)
 {
-    fig_keyboard_open(&(fig_keyboard_t){ .title = tried, .hint = "Password", .action = "Connect", .min = 8, .max = 64,
-                                         .too_short = "Use at least 8", .secret = true, .submit = join });
+    fig_keyboard_open(&(fig_keyboard_t){ .title = tried, .hint = TR("Password"), .action = TR("Connect"), .min = 8, .max = 64,
+                                         .too_short = TR("Use at least 8"), .secret = true, .submit = join });
 }
 static void wifi_tap(float x, float y)
 {
@@ -300,34 +300,34 @@ static void net_fill(void)
         char a[20];
         net_addr(&ip, NULL, NULL);
         ip_str(ip, a, sizeof a);
-        snprintf(R->label[i], sizeof R->label[i], "Connected");
-        snprintf(R->sub[i], sizeof R->sub[i], "Address %s\nSignal %d dBm", a, net_rssi());
+        snprintf(R->label[i], sizeof R->label[i], TR("Connected"));
+        snprintf(R->sub[i], sizeof R->sub[i], TR("Address %s\nSignal %d dBm"), a, net_rssi());
     } else if (current && st.state == NET_WAITING) {
         char w[32];
         wait_str(st.retry_in, w, sizeof w);
         snprintf(R->label[i], sizeof R->label[i], "%s", net_why_str(st.why));
         w[0] = (char)(w[0] - 'a' + 'A');         // ("Next try in 30 s")
-        snprintf(R->sub[i], sizeof R->sub[i], "%s%s.", st.why == NET_WHY_PASSWORD ? "The network refused the password. " :
-                 st.why == NET_WHY_NOT_FOUND ? "The network isn't in range. " : "", w);
+        snprintf(R->sub[i], sizeof R->sub[i], "%s%s.", st.why == NET_WHY_PASSWORD ? TR("The network refused the password. ") :
+                 st.why == NET_WHY_NOT_FOUND ? TR("The network isn't in range. ") : "", w);
     } else if (current) {
-        snprintf(R->label[i], sizeof R->label[i], "Connecting");
-        snprintf(R->sub[i], sizeof R->sub[i], "Joining this network now.");
+        snprintf(R->label[i], sizeof R->label[i], TR("Connecting"));
+        snprintf(R->sub[i], sizeof R->sub[i], TR("Joining this network now."));
     } else {
-        snprintf(R->label[i], sizeof R->label[i], "Saved");
-        snprintf(R->sub[i], sizeof R->sub[i], "Joined when the networks above it in the list fail three times in a row.");
+        snprintf(R->label[i], sizeof R->label[i], TR("Saved"));
+        snprintf(R->sub[i], sizeof R->sub[i], TR("Joined when the networks above it in the list fail three times in a row."));
     }
     if (!current || st.state == NET_WAITING) {
         i = add(R, R_BUTTON, 1);
         R->b[i].icon = FIG_ICON_WIFI;
-        snprintf(R->label[i], sizeof R->label[i], current ? "Try now" : "Join now");
+        snprintf(R->label[i], sizeof R->label[i], current ? TR("Try now") : TR("Join now"));
     }
     if (current) {
         i = add(R, R_BUTTON, 2);
         R->b[i].icon = FIG_ICON_WIFI_OFF;
-        snprintf(R->label[i], sizeof R->label[i], st.state == NET_UP ? "Disconnect" : "Stop trying");
-        snprintf(R->sub[i], sizeof R->sub[i], "Until you join one, or a restart");
+        snprintf(R->label[i], sizeof R->label[i], st.state == NET_UP ? TR("Disconnect") : TR("Stop trying"));
+        snprintf(R->sub[i], sizeof R->sub[i], TR("Until you join one, or a restart"));
     }
-    fig_list_footer(&R->L, -1, "Forget", false);
+    fig_list_footer(&R->L, -1, TR("Forget"), false);
     rows_layout(R);
     nShown = status_hash(&st);
 }
@@ -358,7 +358,7 @@ static void forget_yes(void *ctx)
     int k = net_saved_find(netSsid);
     if (k < 0 || !net_forget(k)) return;
     fig_nav_back();
-    fig_confirm_show(true, "Forgotten", NULL);
+    fig_confirm_show(true, TR("Forgotten"), NULL);
 }
 static void netpage_tap(float x, float y)
 {
@@ -366,8 +366,8 @@ static void netpage_tap(float x, float y)
     if (i == FIG_LIST_FOOTER) {
         fig_sfx(FIG_SFX_CLICK);
         char t[64];
-        snprintf(t, sizeof t, "Forget %s?", netSsid);
-        fig_alert_open(&(fig_alert_t){ .icon = FIG_ICON_CLOSE, .title = t, .text = "The device leaves this network and won't join it again.", .on_confirm = forget_yes });
+        snprintf(t, sizeof t, TR("Forget %s?"), netSsid);
+        fig_alert_open(&(fig_alert_t){ .icon = FIG_ICON_CLOSE, .title = t, .text = TR("The device leaves this network and won't join it again."), .on_confirm = forget_yes });
         return;
     }
     if (i < 1 || Np->kind[i] != R_BUTTON) return;
@@ -405,7 +405,7 @@ void fig__wifi_frame(void)
             bool here = fig_nav_showing(&FIG_SCREEN_WIFI);
             failed = t == NET_TRY_OK ? NULL : net_why_str(why);
             net_try_clear();
-            if (here) { fig_sfx(failed ? FIG_SFX_FAILURE : FIG_SFX_SUCCESS); if (!failed) fig_confirm_show(true, "Connected", NULL); }
+            if (here) { fig_sfx(failed ? FIG_SFX_FAILURE : FIG_SFX_SUCCESS); if (!failed) fig_confirm_show(true, TR("Connected"), NULL); }
             if (Wp) { if (found < 0) look(); wifi_fill(); }
         }
     }

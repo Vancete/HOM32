@@ -20,10 +20,10 @@ static const uint8_t DEFAULTS[SB_COUNT][SB_GESTURES] = {
 static const char *const WORDS[] = { [DO_NOTHING] = "none", [DO_HUB] = "devices", [DO_CLOCK] = "clock", [DO_QS] = "qs", [DO_OFF] = "off",
                                      [DO_POWER] = "power", [DO_LIGHTS] = "lights" };
 static const struct { const char *label; int icon; } SHOWN[] = {
-    [DO_NOTHING] = { "Nothing", FIG_ICON_REMOVE }, [DO_HUB] = { "Devices", FIG_ICON_HOME }, [DO_CLOCK] = { "Clock", FIG_ICON_WATCH },
-    [DO_QS] = { "Quick settings", FIG_ICON_SETTINGS }, [DO_OFF] = { "Screen off", FIG_ICON_CLEAR_NIGHT },
-    [DO_POWER] = { "Power menu", FIG_ICON_POWER }, [DO_LIGHTS] = { "All lights off", FIG_ICON_LIGHTBULB } };
-static const char *const GESTURE[SB_GESTURES] = { "Press", "Press twice", "Hold" };
+    [DO_NOTHING] = { TRN("Nothing"), FIG_ICON_REMOVE }, [DO_HUB] = { TRN("Devices"), FIG_ICON_HOME }, [DO_CLOCK] = { TRN("Clock"), FIG_ICON_WATCH },
+    [DO_QS] = { TRN("Quick settings"), FIG_ICON_SETTINGS }, [DO_OFF] = { TRN("Screen off"), FIG_ICON_CLEAR_NIGHT },
+    [DO_POWER] = { TRN("Power menu"), FIG_ICON_POWER }, [DO_LIGHTS] = { TRN("All lights off"), FIG_ICON_LIGHTBULB } };
+static const char *const GESTURE[SB_GESTURES] = { TRN("Press"), TRN("Press twice"), TRN("Hold") };
 
 static void key_of(int b, int g, char out[16])
 {
@@ -63,16 +63,16 @@ static bool here(int b) { return b != SB_SIDE || fig_has(FIG_HW_SIDE_BUTTON); }
 /// As they lie for a person looking at the screen: three in a row on the top edge, or two down the right side.
 static const char *name_of(int b)
 {
-    static const char *const ROW[] = { "Middle button", "Left button", "Right button" }, *const SIDE[] = { "Top button", "Bottom button", "" };
-    return (fig_has(FIG_HW_SIDE_BUTTON) ? ROW : SIDE)[b];
+    static const char *const ROW[] = { TRN("Middle button"), TRN("Left button"), TRN("Right button") }, *const SIDE[] = { TRN("Top button"), TRN("Bottom button"), "" };
+    return TR((fig_has(FIG_HW_SIDE_BUTTON) ? ROW : SIDE)[b]);
 }
 
 /// Short enough for a line that says it's on, under the check mark (the glass's corners bend a longer one).
-static bool fits(const char *name)
+static int letters(const char *s) { int n = 0; for (; *s; s++) n += ((unsigned char)*s & 0xC0) != 0x80; return n; }
+static bool fits(const char *name, const char *on, const char *off)
 {
-    int n = 0;
-    for (; *name; name++) n += ((unsigned char)*name & 0xC0) != 0x80;
-    return n <= 13;
+    const int a = letters(on), b = letters(off);
+    return letters(name) + (a > b ? a : b) - 2 <= 17;                // (less its %s; both or neither: a switch says the same each way)
 }
 void fig__button_switch(const button_does_t *d, bool quiet)
 {
@@ -81,14 +81,15 @@ void fig__button_switch(const button_does_t *d, bool quiet)
     if (d->what == DO_LIGHTS) {
         const int n = hub_lights_off(true);
         ok = n >= 0;
-        snprintf(say, sizeof say, ok ? n ? "Lights off" : "No lights on" : "Not all went off");
+        snprintf(say, sizeof say, ok ? n ? TRC("done", "Lights off") : TR("No lights on") : TR("Not all went off"));
     } else {
         const fig_thing_t *t = fig_thing(d->id);
-        const bool on = t && !t->on;
-        if (t && fits(t->name)) snprintf(say, sizeof say, on ? "%s on" : "%s off", t->name);    // (its name is good until the change)
-        else snprintf(say, sizeof say, on ? "On" : "Off");
+        const bool on = t && !t->on, light = t && t->kind == FIG_THING_LIGHT;
+        const char *const yes = light ? TRC("light", "%s on") : TR("%s on"), *const no = light ? TRC("light", "%s off") : TR("%s off");
+        if (t && fits(t->name, yes, no)) snprintf(say, sizeof say, on ? yes : no, t->name);    // (its name is good until the change)
+        else snprintf(say, sizeof say, "%s", light ? on ? TRC("light", "On") : TRC("light", "Off") : on ? TR("On") : TR("Off"));
         ok = t && fig_thing_set(d->id, FIG_THING_ON, on) == FIG_OK;
-        if (!ok) snprintf(say, sizeof say, t ? "Not answering" : "Device removed");
+        if (!ok) snprintf(say, sizeof say, t ? TR("Not answering") : TR("Device removed"));
     }
     if (!quiet || !ok) fig_sfx(ok ? FIG_SFX_CLICK : FIG_SFX_FAILURE);
     // the hub's own screens show it; an alert (water, smoke) isn't covered
@@ -109,7 +110,7 @@ static void build(bool keep)
     static const uint8_t ORDER[2][SB_COUNT] = { { SB_TOP, SB_BOTTOM, SB_SIDE }, { SB_BOTTOM, SB_TOP, SB_SIDE } };
     char b[64];
     seen = ver; thingsSeen = fig_things_version();
-    hub_rows_begin(R, "Buttons");
+    hub_rows_begin(R, TR("Buttons"));
     for (int k = 0; k < SB_COUNT; k++) {
         const int n = ORDER[fig_has(FIG_HW_SIDE_BUTTON)][k];
         if (!here(n)) continue;
@@ -118,14 +119,14 @@ static void build(bool keep)
             const button_does_t d = fig__button_does(n, g);
             const fig_thing_t *t = d.what == DO_THING ? fig_thing(d.id) : NULL;
             const bool gone = d.what == DO_THING && !t;
-            if (t) snprintf(b, sizeof b, "%s, on or off", t->name);
-            else snprintf(b, sizeof b, "%s", gone ? "Device removed" : SHOWN[d.what].label);
-            const int r = hub_row(R, HUB_BUTTON, n * SB_GESTURES + g, t ? fig_thing_icon(t) : gone ? FIG_ICON_CLOSE : SHOWN[d.what].icon, GESTURE[g], b);
+            if (t) snprintf(b, sizeof b, TR("%s, on or off"), t->name);
+            else snprintf(b, sizeof b, "%s", gone ? TR("Device removed") : TR(SHOWN[d.what].label));
+            const int r = hub_row(R, HUB_BUTTON, n * SB_GESTURES + g, t ? fig_thing_icon(t) : gone ? FIG_ICON_CLOSE : SHOWN[d.what].icon, TR(GESTURE[g]), b);
             if (gone) R->r[r].b.sub_role = 2;
         }
     }
     if (fig_has(FIG_HW_POWER_OFF))
-        hub_row(R, HUB_NOTE, -1, -1, NULL, fig_has(FIG_HW_SIDE_BUTTON) ? "Held for 10 s, the middle button always cuts the power." : "Held for 10 s, the top button always cuts the power.");
+        hub_row(R, HUB_NOTE, -1, -1, NULL, fig_has(FIG_HW_SIDE_BUTTON) ? TR("Held for 10 s, the middle button always cuts the power.") : TR("Held for 10 s, the top button always cuts the power."));
     hub_rows_end(R, keep);
 }
 static void enter(void) { build(false); }
@@ -163,21 +164,21 @@ static void does_build(bool keep)
     const button_does_t now = fig__button_does(cb, cg);
     chSeen = fig_things_version();
     hub_rows_begin(Ch, name_of(cb));
-    hub_row(Ch, HUB_SUB, -1, -1, GESTURE[cg], NULL);
+    hub_row(Ch, HUB_SUB, -1, -1, TR(GESTURE[cg]), NULL);
     for (int i = 0; i < (int)sizeof ORDER; i++)
-        does_row(ORDER[i], SHOWN[ORDER[i]].icon, SHOWN[ORDER[i]].label, ORDER[i] == DO_CLOCK ? "Again: devices" : NULL, now.what == ORDER[i]);
-    hub_row(Ch, HUB_SUB, -1, -1, "On and off", NULL);
+        does_row(ORDER[i], SHOWN[ORDER[i]].icon, TR(SHOWN[ORDER[i]].label), ORDER[i] == DO_CLOCK ? TR("Again: devices") : NULL, now.what == ORDER[i]);
+    hub_row(Ch, HUB_SUB, -1, -1, TR("On and off"), NULL);
     bool light = false, any = false;
     for (int i = 0; i < fig_things_count(); i++) light |= fig_things_at(i)->kind == FIG_THING_LIGHT;
-    if (light || now.what == DO_LIGHTS) does_row(DO_LIGHTS, SHOWN[DO_LIGHTS].icon, SHOWN[DO_LIGHTS].label, NULL, now.what == DO_LIGHTS);
+    if (light || now.what == DO_LIGHTS) does_row(DO_LIGHTS, SHOWN[DO_LIGHTS].icon, TR(SHOWN[DO_LIGHTS].label), NULL, now.what == DO_LIGHTS);
     for (int i = 0; i < fig_things_count() && Ch->n < Ch->max - 2; i++) {
         const fig_thing_t *t = fig_things_at(i);
         if (!(t->can & FIG_THING_ON)) continue;
         any = true;
         does_row(T_THING + i, fig_thing_icon(t), t->name, t->room, now.what == DO_THING && !strcmp(now.id, t->id));
     }
-    if (!any) hub_row(Ch, HUB_NOTE, -1, -1, NULL, "A light or a plug appears here once it has been added.");
-    if (cg == SB_TWICE && now.what != DO_NOTHING) hub_row(Ch, HUB_NOTE, -1, -1, NULL, "One press waits a quarter of a second for the second.");
+    if (!any) hub_row(Ch, HUB_NOTE, -1, -1, NULL, TR("A light or a plug appears here once it has been added."));
+    if (cg == SB_TWICE && now.what != DO_NOTHING) hub_row(Ch, HUB_NOTE, -1, -1, NULL, TR("One press waits a quarter of a second for the second."));
     hub_rows_end(Ch, keep);
 }
 static void does_enter(void) { does_build(false); }

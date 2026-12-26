@@ -71,36 +71,36 @@ static bool d_turned(void) { return fig__rotary_turns() != turns0 && still(); }
 static bool d_hub_turned(void) { return fig_nav_top() == &FIG_SCREEN_HUB && d_turned(); }
 static bool d_qs_turned(void) { return fig_nav_top() == &FIG_SCREEN_QS && d_turned(); }
 static const step_t KSTEPS[] = {
-    { "Press the knob for devices", { 0 }, B_TOP, d_hub },
-    { "Turn the knob to scroll", { 0 }, B_KNOB, d_hub_turned },
-    { "Press it again for the face", { 0 }, B_TOP, d_home },
-    { "Turn the knob for tiles", { 0 }, B_KNOB, d_tiles },
-    { "Turn back for notifications", { 0 }, B_KNOB, d_notes },
-    { "Turn to the face again", { 0 }, B_KNOB, d_face },
-    { "Swipe down from the top", { 233, 20, 233, 260 }, B_NONE, d_qs },
-    { "Turn the knob for brightness", { 0 }, B_KNOB, d_qs_turned },
-    { "Swipe up to close", { 233, 330, 233, 120 }, B_NONE, d_qs_closed },
-    { "Hold the knob for power", { 0 }, B_TOP, d_power, true },
-    { "Tap Cancel", { 0 }, B_NONE, d_cancel, true },
+    { TRN("Press the knob for devices"), { 0 }, B_TOP, d_hub },
+    { TRN("Turn the knob to scroll"), { 0 }, B_KNOB, d_hub_turned },
+    { TRN("Press it again for the face"), { 0 }, B_TOP, d_home },
+    { TRN("Turn the knob for tiles"), { 0 }, B_KNOB, d_tiles },
+    { TRN("Turn back for notifications"), { 0 }, B_KNOB, d_notes },
+    { TRN("Turn to the face again"), { 0 }, B_KNOB, d_face },
+    { TRN("Swipe down from the top"), { 233, 20, 233, 260 }, B_NONE, d_qs },
+    { TRN("Turn the knob for brightness"), { 0 }, B_KNOB, d_qs_turned },
+    { TRN("Swipe up to close"), { 233, 330, 233, 120 }, B_NONE, d_qs_closed },
+    { TRN("Hold the knob for power"), { 0 }, B_TOP, d_power, true },
+    { TRN("Tap Cancel"), { 0 }, B_NONE, d_cancel, true },
 };
 #define NKSTEPS (int)(sizeof KSTEPS / sizeof KSTEPS[0])
 
 static const step_t STEPS[] = {
-    { "Swipe up for devices", { 233, 330, 233, 120 }, B_NONE, d_hub },
-    { "Swipe right to go back", { 60, 270, 360, 270 }, B_NONE, d_home },
-    { "Press this button", { 0 }, B_BOTTOM, d_hub },
-    { "Press here", { 0 }, B_TOP, d_home },          // (the top button sits at 48°: the capsule must end before it)
-    { "Press this button", { 0 }, B_SIDE, d_side, false, FIG_HW_SIDE_BUTTON },
-    { "Press it again", { 0 }, B_SIDE, d_home, false, FIG_HW_SIDE_BUTTON },
-    { "Swipe down from the top", { 233, 20, 233, 260 }, B_NONE, d_qs },
-    { "Swipe up to close", { 233, 330, 233, 120 }, B_NONE, d_qs_closed, true },   // (Skip would sit on quick settings)
-    { "Swipe right for notifications", { 120, 270, 380, 270 }, B_NONE, d_notes },
-    { "Swipe left for the face", { 380, 270, 120, 270 }, B_NONE, d_face },
-    { "Swipe left for tiles", { 380, 270, 120, 270 }, B_NONE, d_tiles },
-    { "Press this button twice", { 0 }, B_BOTTOM, d_locked },
-    { "Press a button to wake it", { 0 }, B_NONE, d_woke },
-    { "Hold this button", { 0 }, B_BOTTOM, d_power, true },
-    { "Tap Cancel", { 0 }, B_NONE, d_cancel, true },
+    { TRN("Swipe up for devices"), { 233, 330, 233, 120 }, B_NONE, d_hub },
+    { TRN("Swipe right to go back"), { 60, 270, 360, 270 }, B_NONE, d_home },
+    { TRN("Press this button"), { 0 }, B_BOTTOM, d_hub },
+    { TRN("Press here"), { 0 }, B_TOP, d_home },          // (the top button sits at 48°: the capsule must end before it)
+    { TRN("Press this button"), { 0 }, B_SIDE, d_side, false, FIG_HW_SIDE_BUTTON },
+    { TRN("Press it again"), { 0 }, B_SIDE, d_home, false, FIG_HW_SIDE_BUTTON },
+    { TRN("Swipe down from the top"), { 233, 20, 233, 260 }, B_NONE, d_qs },
+    { TRN("Swipe up to close"), { 233, 330, 233, 120 }, B_NONE, d_qs_closed, true },   // (Skip would sit on quick settings)
+    { TRN("Swipe right for notifications"), { 120, 270, 380, 270 }, B_NONE, d_notes },
+    { TRN("Swipe left for the face"), { 380, 270, 120, 270 }, B_NONE, d_face },
+    { TRN("Swipe left for tiles"), { 380, 270, 120, 270 }, B_NONE, d_tiles },
+    { TRN("Press this button twice"), { 0 }, B_BOTTOM, d_locked },
+    { TRN("Press a button to wake it"), { 0 }, B_NONE, d_woke },
+    { TRN("Hold this button"), { 0 }, B_BOTTOM, d_power, true },
+    { TRN("Tap Cancel"), { 0 }, B_NONE, d_cancel, true },
 };
 #define NSTEPS (int)(sizeof STEPS / sizeof STEPS[0])
 #define SKIP_ARM_S 0.8f              // Skip answers only this long after a step begins
@@ -216,16 +216,16 @@ static void instruction(const step_t *s, const fig_theme_t *th)
     const bool btn = s->btn != B_NONE && s->btn != B_KNOB && !knobTour();   // (the knob's press lights the whole rim)
 #if FIG_GLASS_CORNER
     if (btn && (BOARD_BTN_TOP_DEG < 34 || BOARD_BTN_BOTTOM_DEG > 326)) {      // the buttons are over it: straight, below their hint
-        const float y = FIG_REF_C - BAND_MID + 28, w = fig_text_width(&FIG_TYPE_ARC_SMALL, s->text) + 2 * FIG_PAD_SCREEN;
+        const float y = FIG_REF_C - BAND_MID + 28, w = fig_text_width(&FIG_TYPE_ARC_SMALL, TR(s->text)) + 2 * FIG_PAD_SCREEN;
         fig_rrect(&FIG_XF_ID, FIG_REF_C - w / 2, y - BAND_THICK / 2, w, BAND_THICK, FIG_RADIUS_FULL(BAND_THICK), th->primary, 1);
-        fig_text_mid(&FIG_TYPE_ARC_SMALL, s->text, &FIG_XF_ID, FIG_REF_C, y, th->onPrimary, 1);
+        fig_text_mid(&FIG_TYPE_ARC_SMALL, TR(s->text), &FIG_XF_ID, FIG_REF_C, y, th->onPrimary, 1);
         return;
     }
 #endif
     st.radius = BAND_MID - cap / 2 + fig_curved_ascent(&st);                       // the caps centred on the band's middle
     st.max_sweep = 0;
     float px2deg = fig_rim_rad(1, BAND_MID) * 180 / FIG_PI;
-    float text = fig_curved_sweep(&st, s->text), half = text / 2 + FIG_PAD_SCREEN * px2deg;   // the capsule's tips
+    float text = fig_curved_sweep(&st, TR(s->text)), half = text / 2 + FIG_PAD_SCREEN * px2deg;   // the capsule's tips
     float limit = BAND_MAX;
     if (btn) {                                             // and clear of the button's arc
         float deg = btn_deg(s->btn);
@@ -234,13 +234,13 @@ static void instruction(const step_t *s, const fig_theme_t *th)
     }
     if (half > limit && !T.told) {
         T.told = true;
-        ESP_LOGE("tour", "the instruction \"%s\" spans ±%.0f°, past ±%.0f°: shorter words", s->text, half, limit);
+        ESP_LOGE("tour", "the instruction \"%s\" spans ±%.0f°, past ±%.0f°: shorter words", TR(s->text), half, limit);
     }
     float capd = BAND_THICK / 2 * px2deg;                                     // the round caps' share of the sweep
     float t0 = (-90 - half + capd) * FIG_PI / 180, t1 = (-90 + half - capd) * FIG_PI / 180;
     fig_rim_arc(&FIG_XF_ID, BAND_MID, BAND_THICK, t0, t1, th->primary, 1);
     st.angle = -90;
-    fig_curved_draw(&st, s->text, th->onPrimary, 1);
+    fig_curved_draw(&st, TR(s->text), th->onPrimary, 1);
 }
 
 void fig_tour_draw(void)
@@ -275,7 +275,7 @@ void fig_tour_draw(void)
         fig_gfx_arc(gx, gy, 32, 3, 0, 6.2832f, th->onSurface, 0.55f * go);
     }
     fig__edge_hidden = false;
-    if (skip_shown()) fig_edge_button(&f, 1, SKIP_H, -1, "Skip", true, T.skipDown);
+    if (skip_shown()) fig_edge_button(&f, 1, SKIP_H, -1, TR("Skip"), true, T.skipDown);
     own_bottom();
     fig__set_theme(NULL);
 }
@@ -288,8 +288,8 @@ static void skip_no(void *ctx) { (void)ctx; T.asking = false; }
 static void skip_ask(void)
 {
     T.asking = true;
-    fig_alert_open(&(fig_alert_t){ .icon = FIG_ICON_CLOSE, .title = "End the tour?",
-                                   .text = "It shows only on the first start.",
+    fig_alert_open(&(fig_alert_t){ .icon = FIG_ICON_CLOSE, .title = TR("End the tour?"),
+                                   .text = TR("It shows only on the first start."),
                                    .on_confirm = skip_yes, .on_dismiss = skip_no, .on_swiped = skip_no });
 }
 

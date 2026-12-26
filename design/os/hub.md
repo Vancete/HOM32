@@ -13,6 +13,7 @@ follows about other kinds was tested with made-up ones in the simulator, which s
 | The watch face | the time as large as the glass, taking turns with what the user picked: the date, the lights that are on, a temperature, a humidity | `sys/tall.c`, `sys/face.c` |
 | Settings › Clock shows | what takes turns with the time, and how often | `sys/tall.c` |
 | Settings › Buttons | what each button does: pressed, pressed twice, held | `sys/buttons.c` |
+| Settings › Language | English or Spanish, there and then on every screen; the usual rooms and the names the hub gave follow it, the user's own don't | `sys/lang_ui.c`, `core/lang_es.c` |
 | Home | the devices by room. A tap switches what switches, opens what has only a value; holding one opens its page. The rooms are in the blind of the top bar's button; Settings is a row, Add device the bottom button | `hub/hub.c` |
 | A device | its state, name, room, brightness, how well it is heard, its battery, maker and model, Remove | `hub/device.c` |
 | A light, blinds, a thermostat | the value as the whole screen | `hub/control.c` |

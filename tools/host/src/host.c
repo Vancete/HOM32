@@ -642,6 +642,8 @@ static int cmd_run(const char *scn)
             if (strncmp(l, "boot ", 5)) continue;
             a[0] = 0; c3 = 1;
             if (sscanf(l + 5, "%31s %31s %d", w, a, &c3) < 1) continue;
+            char v[64];
+            if (sscanf(l + 5, "set %31s %63s", a, v) == 2) { settings_set(a, v); continue; }        // set KEY VALUE: a setting as it was kept
             if (!strcmp(w, "crash")) { host_boot_reason = 1; snprintf(host_boot_blame, sizeof host_boot_blame, "%s", a); host_boot_blame_n = c3; }   // crash APP [N in a row]
             else if (!strcmp(w, "streak")) host_boot_streak = atoi(a);
             else if (!strcmp(w, "safe")) host_boot_safe = 1;

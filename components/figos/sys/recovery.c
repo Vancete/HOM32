@@ -70,7 +70,7 @@ const char *fig__blamed_id(void) { const fig_app_t *a = app_by_ptr(rtc.blame); r
 
 // ----- the system record -----
 
-static struct { fig_sysrec_t R; recstore_t RS; char why[96], lastBoot[64]; } *G;   // PSRAM (internal RAM is the scarce kind)
+static struct { fig_sysrec_t R; recstore_t RS; char why[96], lastBoot[64]; const char *whyIs, *bootIs; char bootIn[RECOVERY_ID]; int restarts; } *G;   // PSRAM (internal RAM is the scarce kind)
 #define R (G->R)
 #define RS (G->RS)
 #define why (G->why)
@@ -159,7 +159,7 @@ bool recovery_policy_apps_healthy(fig_sysrec_t *r)
 // the hub's (home/*, th*). A new system key belongs here, or that reset erases it. A product built with
 // figOS that keeps settings of its own there (a server's address, an account) keeps them with recovery_product_key.
 static const char *const SYSTEM_KEYS[] = { "ssid", "pass", "ssid.1", "pass.1", "ssid.2", "pass.2", "ssid.3", "pass.3", "name", "bright", "bright.day", "bright.hours", "vol",
-    "face.show", "face.every", "fc.col", "scr.off", "pm", "pm.ps", "pm.listen", "tz", "tz.id", "clock.24", "clock.last", "place.lat", "place.lon",
+    "face.show", "face.every", "fc.col", "scr.off", "pm", "pm.ps", "pm.listen", "tz", "tz.id", "clock.24", "clock.last", "lang", "place.lat", "place.lon",
     "place.name", "imu.axes", "seed", "pclk", "pio", "te", "fps", "dbg.grid", "tour.done", "leds", "knob.accel", "knob.cpd", "knob.dir",
     "lcd.mx", "tp.mx", "tp.my", NULL };
 // This weak definition keeps none; a product's own definition replaces it.
@@ -181,15 +181,15 @@ bool recovery_system_key(const char *key)
 typedef struct { const char *part; const char *what; } step_t;      // part NULL: a step of keys
 static const step_t NET_STEPS[] = { { NULL, "Wi-Fi" } };
 #if FIG_BOARD_WS_C6_216                      // (the one with a Zigbee radio: its network and keys, hub/zb_port.c)
-#define ZB_STEP { "zb_storage", "the Zigbee network" },
+#define ZB_STEP { "zb_storage", TRN("the Zigbee network") },
 #define NZB 1
 #else
 #define ZB_STEP
 #define NZB 0
 #endif
-static const step_t APP_STEPS[] = { ZB_STEP { "storage", "the devices" }, { NULL, "their names and rooms" } };
-static const step_t FACTORY_STEPS[] = { ZB_STEP { "figstore", "the old message store" }, { "storage", "the devices" },
-    { "coredump", "the crash report" }, { "nvs_keys", "keys" }, { "nvs", "settings, Wi-Fi" } };
+static const step_t APP_STEPS[] = { ZB_STEP { "storage", TRN("the devices") }, { NULL, TRN("their names and rooms") } };
+static const step_t FACTORY_STEPS[] = { ZB_STEP { "figstore", TRN("the old message store") }, { "storage", TRN("the devices") },
+    { "coredump", TRN("the crash report") }, { "nvs_keys", TRN("keys") }, { "nvs", TRN("settings, Wi-Fi") } };
 static const step_t *steps_of(fig_reset_t k, int *n)
 {
     switch (k) {
@@ -263,20 +263,20 @@ static const char *reason_words(int r)
 {
 #ifndef HOST
     switch (r) {
-    case ESP_RST_POWERON: return "power on";
-    case ESP_RST_SW: return "a restart";
-    case ESP_RST_PANIC: return "a crash";
-    case ESP_RST_INT_WDT: return "the interrupt watchdog";
-    case ESP_RST_TASK_WDT: return "the watchdog";
-    case ESP_RST_WDT: return "the RTC watchdog";
-    case ESP_RST_BROWNOUT: return "low voltage (brownout)";
-    case ESP_RST_USB: return "the USB port";
-    case ESP_RST_DEEPSLEEP: return "deep sleep";
-    case ESP_RST_EXT: return "the reset pin";
-    default: return "an unknown reset";
+    case ESP_RST_POWERON: return TRN("power on");
+    case ESP_RST_SW: return TRN("a restart");
+    case ESP_RST_PANIC: return TRN("a crash");
+    case ESP_RST_INT_WDT: return TRN("the interrupt watchdog");
+    case ESP_RST_TASK_WDT: return TRN("the watchdog");
+    case ESP_RST_WDT: return TRN("the RTC watchdog");
+    case ESP_RST_BROWNOUT: return TRN("low voltage (brownout)");
+    case ESP_RST_USB: return TRN("the USB port");
+    case ESP_RST_DEEPSLEEP: return TRN("deep sleep");
+    case ESP_RST_EXT: return TRN("the reset pin");
+    default: return TRN("an unknown reset");
     }
 #else
-    return r == 1 ? "a crash" : "power on";
+    return r == 1 ? TRN("a crash") : TRN("power on");
 #endif
 }
 
@@ -411,9 +411,12 @@ void recovery_early(void)
     if (fault) snprintf(lastBoot, sizeof lastBoot, "%s%s%s", reason_words(reason), blamed[0] ? " in " : "", blamed[0] ? name_of(blamed) : "");
     else snprintf(lastBoot, sizeof lastBoot, "%s", reason_words(reason));
     if (q[0]) ESP_LOGW(TAG, "%s crashed %d times: turned off (quarantined)", q, RECOVERY_BLAME_QUARANTINE);
-    if (stuckReset) snprintf(why, sizeof why, "A reset stopped with an error");
-    else if (safe && R.streak >= RECOVERY_STREAK_SAFE) snprintf(why, sizeof why, "It restarted %d times after errors", R.streak);
-    else if (safe) snprintf(why, sizeof why, "You asked for safe mode");
+    // (said in the user's language when it's shown: the settings, and so the language, can't be read yet)
+    G->bootIs = reason_words(reason);
+    snprintf(G->bootIn, sizeof G->bootIn, "%s", fault ? blamed : "");
+    G->restarts = R.streak;
+    G->whyIs = stuckReset ? TRN("A reset stopped with an error") : safe && R.streak >= RECOVERY_STREAK_SAFE ? TRN("It restarted %d times after errors")
+               : safe ? TRN("You asked for safe mode") : "";
     ESP_LOGI(TAG, "boot: %s; fault streak %d%s%s%s; %d app%s turned off%s", lastBoot, R.streak, R.blame[0] ? ", blamed " : "",
              R.blame, R.blame[0] ? "" : "", recovery_quarantine_count(), recovery_quarantine_count() == 1 ? "" : "s",
              resetting ? "; a reset is under way" : safe ? "; SAFE MODE" : "");
@@ -426,8 +429,19 @@ void recovery_early(void)
 
 bool fig_safe_mode(void) { return safe; }
 bool fig_resetting(void) { return resetting; }
-const char *recovery_why(void) { return G ? why : ""; }
-const char *recovery_last_boot(void) { return G ? lastBoot : ""; }
+const char *recovery_why(void)
+{
+    if (!G) return "";
+    if (G->whyIs) snprintf(why, sizeof why, TR(G->whyIs), G->restarts);
+    return why;
+}
+const char *recovery_last_boot(void)
+{
+    static char b[64];
+    if (!G) return "";
+    if (G->bootIn[0]) snprintf(b, sizeof b, TR("%s in %s"), TR(G->bootIs), TR(name_of(G->bootIn))); else snprintf(b, sizeof b, "%s", TR(G->bootIs));
+    return b;
+}
 
 // ----- the frame loop -----
 
@@ -449,7 +463,7 @@ static float reset_stop(const char *what, float at)
     ESP_LOGE(TAG, "reset stopped: %s", what);
     R.reset_err = 1;
     if (save()) { ESP_LOGW(TAG, "the reset's journal kept: safe mode offers to try again"); esp_restart(); }
-    snprintf(resetError, sizeof resetError, "It stopped: %s. Restart it to try again.", what);
+    snprintf(resetError, sizeof resetError, TR("It stopped: %s. Restart it to try again."), what);
     resetting = false;                       // (no more steps this boot)
     return at;
 }
@@ -511,7 +525,7 @@ float recovery_frame(double uptime)
         fig_sysrec_t was = R;                        // (its journal, kept if the end can't be written)
         if (factory) R = (fig_sysrec_t){ .version = SYSREC_VERSION };
         R.reset_kind = FIG_RESET_NONE; R.reset_step = 0; R.reset_err = 0;
-        if (!save() || !completion_durable()) { R = was; return reset_stop("its end couldn't be written to the system record", 1); }
+        if (!save() || !completion_durable()) { R = was; return reset_stop(TR("its end couldn't be written to the system record"), 1); }
         if (factory) {                               // nothing of before in RAM that a restart keeps: the log's tail, the blame
             logring_wipe();
             rtc = (rtcrec_t){ .magic = RTC_MAGIC, .fw = fw_id() };
@@ -525,7 +539,7 @@ float recovery_frame(double uptime)
     if (s->part) {
         part_t p;
         if (!part_open(s->part, &p)) {                   // (a partition it must erase isn't there: never a silent pass)
-            char w[64]; snprintf(w, sizeof w, "%s has no partition", s->what);
+            char w[64]; snprintf(w, sizeof w, TR("%s has no partition"), TR(s->what));
             return reset_stop(w, (float)R.reset_step / (float)n);
         }
         {
@@ -538,7 +552,7 @@ float recovery_frame(double uptime)
                 ESP_LOGE(TAG, "reset: erasing %s at %lu failed (%d)", s->part, (unsigned long)eraseAt, ++stepFails);
                 if (stepFails < 5) return ((float)R.reset_step) / (float)n;   // again next frame, the same block
                 stepFails = 0;
-                char w[64]; snprintf(w, sizeof w, "%s didn't erase", s->what);
+                char w[64]; snprintf(w, sizeof w, TR("%s didn't erase"), TR(s->what));
                 return reset_stop(w, (float)R.reset_step / (float)n);
             }
             stepFails = 0;
@@ -556,14 +570,14 @@ float recovery_frame(double uptime)
         if (!key_step((fig_reset_t)R.reset_kind)) {
             if (++stepFails < 3) return ((float)R.reset_step) / (float)n;
             stepFails = 0;
-            char w[64]; snprintf(w, sizeof w, "%s couldn't be erased", s->what);
+            char w[64]; snprintf(w, sizeof w, TR("%s couldn't be erased"), TR(s->what));
             return reset_stop(w, (float)R.reset_step / (float)n);
         }
         stepFails = 0;
     }
     if (done) {
         R.reset_step++; eraseAt = 0; within = 0;
-        if (!save()) { R.reset_step--; return reset_stop("the system record couldn't be written", (float)R.reset_step / (float)n); }
+        if (!save()) { R.reset_step--; return reset_stop(TR("the system record couldn't be written"), (float)R.reset_step / (float)n); }
     }
     return ((float)R.reset_step + within) / (float)n;
 }
@@ -672,7 +686,8 @@ void recovery_settings_failed(const char *w)
     if (resetting && R.reset_kind == FIG_RESET_FACTORY) return;   // (it erases the settings' partition itself)
     if (resetting) { resetting = false; stuckReset = true; }       // a reset of keys can't run on them: safe mode, kept
     safe = true;
-    snprintf(why, sizeof why, "%s", w);
+    G->whyIs = NULL;
+    snprintf(why, sizeof why, "%s", w);                            // (in English: the language is one of the settings)
     rtc.crash_test = CT_NONE;
     ESP_LOGE(TAG, "%s: SAFE MODE (the settings' partition is kept as it is; a factory reset erases it)", w);
 }

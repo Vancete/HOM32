@@ -20,7 +20,7 @@ checked are in `tools/figos/profiles/waveshare-c6-amoled-2.16.json` (`make test`
 | ES8311, speaker | sounds, the water and smoke alarm | a tone played was heard by the board's own microphones, when the firmware still recorded |
 | ES7210, two microphones | nothing: the hub records nothing, and the chip isn't started | |
 | microSD slot | Settings › Memory card shows it (`fig_files.h`) | an 8 GB card mounted, its folder listed and its free space counted (2026-12-25); nothing written yet |
-| PWR, BOOT and a third button | top, bottom and side (`FIG_HW_SIDE_BUTTON`) | through the console, not by hand |
+| PWR, BOOT and a third button | top, bottom and side (`FIG_HW_SIDE_BUTTON`) | pressed by hand: each is where Settings › Buttons says, left, middle and right (2026-12-26) |
 | 802.15.4 radio | Zigbee, as the coordinator (`hub/zb_port.c`), and the scan that picks its channel | the scan found two Zigbee and two Thread networks; the hub formed its own on channel 16 and had it again after a restart; a thermometer paired (2026-12-25) |
 | Wi-Fi | the time | a network joined with the password typed on the glass (2026-12-25) |
 

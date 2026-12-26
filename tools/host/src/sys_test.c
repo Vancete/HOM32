@@ -106,7 +106,7 @@ static void test_policy(void)
     fig_sysrec_t v = { .version = 1, .safe_next = 1 };
     CHECK(recovery_policy_boot(&v, false, "", &q) && !recovery_policy_boot(&v, false, "", &q), "safe by hand: one boot");
     // the keys Reset app data keeps
-    CHECK(recovery_system_key("ssid") && recovery_system_key("pass") && recovery_system_key("tz.id") && recovery_system_key("clock.24") && recovery_system_key("fc.dig.1") &&
+    CHECK(recovery_system_key("ssid") && recovery_system_key("pass") && recovery_system_key("tz.id") && recovery_system_key("clock.24") && recovery_system_key("lang") && recovery_system_key("fc.dig.1") &&
           !recovery_system_key("home/zb") && !recovery_system_key("th00c0ffee"), "system keys");
     CHECK(recovery_reset_steps(FIG_RESET_FACTORY) == 5 && recovery_reset_steps(FIG_RESET_NETWORK) == 1, "reset steps");
 }

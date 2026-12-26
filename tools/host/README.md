@@ -337,7 +337,7 @@ tools/host/
   stubs/, stubs-net/ ESP-IDF headers
   scenarios/         the system's 18 scenarios (below), on every board
   scenarios-240/     p9-knob, run on the CrowPanel's profile
-  scenarios-480/     the hub's ten, p15-tour and p15-memory-card: BOARD=waveshare-c6-amoled-2.16
+  scenarios-480/     the hub's twelve, p15-tour and p15-memory-card: BOARD=waveshare-c6-amoled-2.16
   mistakes/          the mistakes the harness must catch
   golden/            reference PNGs
 ```
@@ -358,6 +358,8 @@ Each file's first lines say what it covers. The hub's own, in `scenarios-480/`:
 | `h8-brightness` | the brightness: the user's, by the hour (the curve tapped, held, drawn along, over the day, by hand meanwhile, over a screen that was off), never dimmed before the screen goes off |
 | `h9-buttons` | the three buttons as they come, Settings in its order, Settings › Buttons and each thing a button can do |
 | `h9-switch` | a light and a plug switched by a press, two or a hold, from the dark, under an alert, on the light's page; one that doesn't answer, one removed |
+| `h10-language` | Settings › Language: English and Spanish, the hub's own names and rooms with it and the user's never; the pages in Spanish, a power cut, back |
+| `h10-safe-mode` | safe mode in the user's language from its first screen |
 | `p15-tour`, `p15-memory-card` | the gesture tour on the square glass, with its third button; Settings › Memory card |
 
 The system's, in `scenarios/`:

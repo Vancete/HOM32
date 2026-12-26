@@ -63,14 +63,14 @@ static void build(bool keep)
     listVer = fig_things_version();
     const int things = fig_things_count(), on = lights_on(false);
     char words[40], b[32];
-    hub_rows_begin(M, room[0] ? room : "Home");
-    if (on > 1) { snprintf(b, sizeof b, "%d are on", on); hub_row(M, HUB_BUTTON, T_LIGHTS, FIG_ICON_POWER, "Lights off", b); }
+    hub_rows_begin(M, room[0] ? room : TR(HUB_APP.name));
+    if (on > 1) { snprintf(b, sizeof b, TR("%d are on"), on); hub_row(M, HUB_BUTTON, T_LIGHTS, FIG_ICON_POWER, TR("Lights off"), b); }
     const char *last = "";
     for (int i = 0; i < things && M->n < M->max - 3; i++) {
         const fig_thing_t *t = fig_things_at(i);
         if (!here(t)) continue;
-        if (!room[0] && strcmp(last, t->room)) hub_row(M, HUB_SUB, -1, -1, t->room[0] ? t->room : "No room", NULL);
-        else if (!room[0] && nr && !i && !t->room[0]) hub_row(M, HUB_SUB, -1, -1, "No room", NULL);
+        if (!room[0] && strcmp(last, t->room)) hub_row(M, HUB_SUB, -1, -1, t->room[0] ? t->room : TR("No room"), NULL);
+        else if (!room[0] && nr && !i && !t->room[0]) hub_row(M, HUB_SUB, -1, -1, TR("No room"), NULL);
         last = t->room;
         fig_thing_words(t, words, sizeof words);
         fig_button_t *k = &M->r[hub_row(M, HUB_BUTTON, i, fig_thing_icon(t), t->name, words)].b;
@@ -81,10 +81,10 @@ static void build(bool keep)
         else if (t->active && t->kind == FIG_THING_DOOR) k->sub_role = 1;
     }
     const bool can = fig_things_can_join();
-    if (!things) hub_row(M, HUB_NOTE, -1, -1, NULL, can ? "No devices yet" : "This board has no radio for devices.");
-    if (!room[0]) hub_row(M, HUB_BUTTON, T_SETTINGS, FIG_ICON_SETTINGS, "Settings", NULL);
-    if (things) hub_row(M, HUB_NOTE, -1, -1, NULL, "Hold a device for its page: brightness, name, room.");
-    if (can) fig_list_footer(&M->L, FIG_ICON_ADD, "Add device", false);
+    if (!things) hub_row(M, HUB_NOTE, -1, -1, NULL, can ? TR("No devices yet") : TR("This board has no radio for devices."));
+    if (!room[0]) hub_row(M, HUB_BUTTON, T_SETTINGS, FIG_ICON_SETTINGS, TR("Settings"), NULL);
+    if (things) hub_row(M, HUB_NOTE, -1, -1, NULL, TR("Hold a device for its page: brightness, name, room."));
+    if (can) fig_list_footer(&M->L, FIG_ICON_ADD, TR("Add device"), false);
     hub_rows_end(M, keep);
 }
 
@@ -134,7 +134,7 @@ static void room_item(int i, fig_menu_item_t *o)
     const char *r[ROOMS];
     const int n = rooms(r);
     o->icon = i ? -1 : FIG_ICON_HOME;
-    o->label = i == 0 ? "All rooms" : i <= n ? r[i - 1] : "";
+    o->label = i == 0 ? TR("All rooms") : i <= n ? r[i - 1] : "";
     o->checked = i == 0 ? !room[0] : i <= n && !strcmp(room, r[i - 1]);
 }
 static void room_pick(int i)
@@ -144,13 +144,13 @@ static void room_pick(int i)
     snprintf(room, sizeof room, "%s", i > 0 && i <= n ? r[i - 1] : "");
     build(false);
 }
-static const fig_menu_t ROOMS_M = { .app = &HUB_APP, .title = "Rooms", .count = room_count, .item = room_item, .pick = room_pick };
+static const fig_menu_t ROOMS_M = { .app = &HUB_APP, .title = TRN("Rooms"), .count = room_count, .item = room_item, .pick = room_pick };
 static const fig_top_bar_t *bar(void)
 {
     static fig_top_bar_t b;
     const char *r[ROOMS];
     if (!rooms(r)) return NULL;                                // (nothing to choose: TimeText alone)
-    b = (fig_top_bar_t){ .n = 2, .slot = { { .kind = FIG_SLOT_BLIND, .icon = FIG_ICON_HOME, .label = room[0] ? room : "Home", .menu = &ROOMS_M }, { .kind = FIG_SLOT_TIME } } };
+    b = (fig_top_bar_t){ .n = 2, .slot = { { .kind = FIG_SLOT_BLIND, .icon = FIG_ICON_HOME, .label = room[0] ? room : TR(HUB_APP.name), .menu = &ROOMS_M }, { .kind = FIG_SLOT_TIME } } };
     return &b;
 }
 const fig_screen_t FIG_SCREEN_HUB = { .name = "home", .app = &HUB_APP, .time = true, .enter = enter, .step = step, .draw = draw, .press = press,
@@ -167,7 +167,7 @@ static bool on_get(fig_comp_type_t type, fig_comp_data_t *d)
     const int n = lights_on(true);
     d->icon = FIG_ICON_LIGHTBULB;
     snprintf(d->text, sizeof d->text, "%d", n);
-    snprintf(d->desc, sizeof d->desc, n == 1 ? "1 light on" : "%d lights on", n);
+    snprintf(d->desc, sizeof d->desc, n == 1 ? TR("1 light on") : TR("%d lights on"), n);
     return true;
 }
 /// The first thermometer there is, by room.
@@ -179,14 +179,14 @@ static bool warm_get(fig_comp_type_t type, fig_comp_data_t *d)
         if (!(t->has & FIG_THING_TEMPERATURE) || !t->reachable) continue;
         d->icon = FIG_ICON_THERMOSTAT;
         snprintf(d->text, sizeof d->text, "%.1f\xC2\xB0", t->temperature);
-        snprintf(d->desc, sizeof d->desc, "%.20s, %.1f degrees", t->room[0] ? t->room : t->name, t->temperature);
+        snprintf(d->desc, sizeof d->desc, TR("%.20s, %.1f degrees"), t->room[0] ? t->room : t->name, t->temperature);
         return true;
     }
     d->type = FIG_COMP_EMPTY;
     return true;
 }
-static const fig_comp_provider_t LIGHTS_ON = { .id = "home.on", .name = "Lights on", .types = FIG_COMP_T(FIG_COMP_SHORT_TEXT), .get = on_get };
-static const fig_comp_provider_t WARMTH = { .id = "home.warm", .name = "Temperature", .types = FIG_COMP_T(FIG_COMP_SHORT_TEXT), .get = warm_get };
+static const fig_comp_provider_t LIGHTS_ON = { .id = "home.on", .name = TRN("Lights on"), .types = FIG_COMP_T(FIG_COMP_SHORT_TEXT), .get = on_get };
+static const fig_comp_provider_t WARMTH = { .id = "home.warm", .name = TRN("Temperature"), .types = FIG_COMP_T(FIG_COMP_SHORT_TEXT), .get = warm_get };
 static const fig_comp_provider_t *const COMPS[] = { &LIGHTS_ON, &WARMTH, NULL };
 
 static void open(void) { if (fig_nav_has(&FIG_SCREEN_HUB)) fig_nav_jump(NULL); fig_nav_push(&FIG_SCREEN_HUB, FIG_ENTER_PUSH); }
@@ -203,7 +203,7 @@ static void note_tap(void *data) { open(); hub_device(data); }
 static void alarm_for(const fig_thing_t *t)
 {
     char text[80];
-    const char *title = t->kind == FIG_THING_SMOKE ? "Smoke detected" : "Water leak";
+    const char *title = t->kind == FIG_THING_SMOKE ? TR("Smoke detected") : TR("Water leak");
     if (t->room[0]) snprintf(text, sizeof text, "%s, %s", t->name, t->room); else snprintf(text, sizeof text, "%s", t->name);
     ESP_LOGW("hub", "%s: %s", title, text);
     extern void fig__wake(void);
@@ -258,6 +258,6 @@ static void on_start(void) { hold.row = -1; zb_init(); }
 
 extern const fig_app_icon_t HUB_ICON;          // hub_icon.c (tools/gen-app-icons.py, design/round-shell/icons/home.svg)
 const fig_app_t HUB_APP = { .icon_image = &HUB_ICON,
-    .id = "home", .name = "Home", .icon = FIG_ICON_HOME, .seed = 0xF3AE07,
+    .id = "home", .name = TRN("Home"), .icon = FIG_ICON_HOME, .seed = 0xF3AE07,
     .on_start = on_start, .on_frame = on_frame, .on_open = open, .complications = COMPS,
 };

@@ -40,6 +40,7 @@ simulator. [docs/known-issues.md](docs/known-issues.md) lists what isn't verifie
 | Swipe right | back |
 | Middle button | the clock, and from the clock the devices |
 | Settings › Buttons | what each button does, pressed, pressed twice or held: a light or a plug on and off too |
+| Settings › Language | English or Spanish |
 
 Wi-Fi is only for the time. It is joined in Settings › Wi-Fi, by typing the password on the screen, or from a computer over USB.
 

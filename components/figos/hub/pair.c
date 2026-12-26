@@ -19,7 +19,7 @@ static int shownLeft = -1, readyWas;
 static int left(void) { const zb_net_t *n = zb_net(); return n->open_until > 0 ? (int)ceilf((float)(n->open_until - fig_now())) : 0; }
 _Static_assert(FIG_THINGS_MAX == 40, "the words below say how many");
 static bool opening(void) { const zb_state_t s = zb_net()->state; return s == ZB_LISTENING || s == ZB_STARTING; }
-static const char *failed(void) { return zb_net()->error == FIG_ERR_NO_MEM ? "Not enough memory. Restart the hub." : "The radio didn\xE2\x80\x99t start."; }
+static const char *failed(void) { return zb_net()->error == FIG_ERR_NO_MEM ? TR("Not enough memory. Restart the hub.") : TR("The radio didn\xE2\x80\x99t start."); }
 
 static void pair_build(bool keep)
 {
@@ -28,27 +28,27 @@ static void pair_build(bool keep)
     const int s = left(), k = zb_new_count();
     char b[120];
     ver = zb_version() + fig_things_version(); shownLeft = s;
-    hub_rows_begin(Pr, "Add a device");
-    if (n->state == ZB_NONE) hub_row(Pr, HUB_CARD, -1, -1, "No radio", "This board has no Zigbee radio.");
-    else if (n->state == ZB_FAILED) { const int c = hub_row(Pr, HUB_CARD, -1, -1, "Something went wrong", failed()); Pr->r[c].b.sub_role = 2; }
-    else if (opening()) hub_row(Pr, HUB_CARD, -1, -1, "Making the network", n->state == ZB_LISTENING ? "Looking for the quietest channel." : "Starting it. This happens once.");
-    else if (fig_things_count() >= FIG_THINGS_MAX) hub_row(Pr, HUB_CARD, -1, -1, "The hub is full", "It has 40 devices. Remove one first.");
+    hub_rows_begin(Pr, TR("Add a device"));
+    if (n->state == ZB_NONE) hub_row(Pr, HUB_CARD, -1, -1, TR("No radio"), TR("This board has no Zigbee radio."));
+    else if (n->state == ZB_FAILED) { const int c = hub_row(Pr, HUB_CARD, -1, -1, TR("Something went wrong"), failed()); Pr->r[c].b.sub_role = 2; }
+    else if (opening()) hub_row(Pr, HUB_CARD, -1, -1, TR("Making the network"), n->state == ZB_LISTENING ? TR("Looking for the quietest channel.") : TR("Starting it. This happens once."));
+    else if (fig_things_count() >= FIG_THINGS_MAX) hub_row(Pr, HUB_CARD, -1, -1, TR("The hub is full"), TR("It has 40 devices. Remove one first."));
     else if (s > 0) {
-        snprintf(b, sizeof b, k ? "%d:%02d left" : "%d:%02d left. Put the device in pairing mode, close to the hub.", s / 60, s % 60);
-        hub_row(Pr, HUB_CARD, -1, -1, k ? "Looking for more" : "Looking for devices", b);
-    } else hub_row(Pr, HUB_CARD, -1, -1, k ? "Done" : "Nothing found", k ? "Tap a device to name it." : "Reset the device as its instructions say, and look again.");
+        snprintf(b, sizeof b, k ? TR("%d:%02d left") : TR("%d:%02d left. Put the device in pairing mode, close to the hub."), s / 60, s % 60);
+        hub_row(Pr, HUB_CARD, -1, -1, k ? TR("Looking for more") : TR("Looking for devices"), b);
+    } else hub_row(Pr, HUB_CARD, -1, -1, k ? TR("Done") : TR("Nothing found"), k ? TR("Tap a device to name it.") : TR("Reset the device as its instructions say, and look again."));
     for (int i = 0; i < k && i < Pr->max - 3; i++) {
         zb_new_t d;
         if (!zb_new_at(i, &d)) break;
         const fig_thing_t *t = d.id[0] ? fig_thing(d.id) : NULL;
-        if (d.failed) snprintf(b, sizeof b, "It stopped answering. Try nearer.");
-        else if (!d.ready) snprintf(b, sizeof b, "Setting up, %d %%", d.pct);
-        else snprintf(b, sizeof b, "Tap to name it");
-        const int r = hub_row(Pr, HUB_BUTTON, T_NEW + i, t ? fig_thing_icon(t) : FIG_ICON_HUB, t && d.ready ? t->name : d.model[0] ? d.model : "New device", b);
+        if (d.failed) snprintf(b, sizeof b, TR("It stopped answering. Try nearer."));
+        else if (!d.ready) snprintf(b, sizeof b, TR("Setting up, %d %%"), d.pct);
+        else snprintf(b, sizeof b, TR("Tap to name it"));
+        const int r = hub_row(Pr, HUB_BUTTON, T_NEW + i, t ? fig_thing_icon(t) : FIG_ICON_HUB, t && d.ready ? t->name : d.model[0] ? d.model : TR("New device"), b);
         if (d.failed) Pr->r[r].b.sub_role = 2;
         if (d.ready) Pr->r[r].b.kind = FIG_BTN_TONAL;
     }
-    if (n->state != ZB_NONE) fig_list_footer(&Pr->L, -1, s > 0 || opening() ? "Stop" : n->state == ZB_FAILED ? "Try again" : "Look again", s > 0 || opening());
+    if (n->state != ZB_NONE) fig_list_footer(&Pr->L, -1, s > 0 || opening() ? TR("Stop") : n->state == ZB_FAILED ? TR("Try again") : TR("Look again"), s > 0 || opening());
     hub_rows_end(Pr, keep);
 }
 static int ready_count(void) { int n = 0; zb_new_t d; for (int i = 0; zb_new_at(i, &d); i++) n += d.ready; return n; }
@@ -94,7 +94,7 @@ const fig_screen_t FIG_SCREEN_PAIR = { .name = "add device", .app = &HUB_APP, .e
 
 #define CHART_H 210
 static uint32_t airVer;
-static const char *strength(int rssi) { return rssi > -55 ? "strong" : rssi > -75 ? "good" : rssi > -87 ? "weak" : "very weak"; }
+static const char *strength(int rssi) { return rssi > -55 ? TR("strong") : rssi > -75 ? TR("good") : rssi > -87 ? TR("weak") : TR("very weak"); }
 static void chart(const fig_xf_t *f, float a, float w, float h)
 {
     (void)h;
@@ -125,22 +125,22 @@ static void air_build(bool keep)
     const bool on = zb_net()->state == ZB_ON;
     char t[120], l[28];
     airVer = fig_radio_version();
-    hub_rows_begin(Rd, "Channels");
+    hub_rows_begin(Rd, TR("Channels"));
     const int c = hub_row(Rd, HUB_CUSTOM, -1, -1, NULL, NULL);
     Rd->r[c].h = CHART_H; Rd->r[c].draw = chart;
-    if (s->error) snprintf(t, sizeof t, "The radio didn\xE2\x80\x99t answer. Scan again.");
-    else if (s->running) snprintf(t, sizeof t, "Listening on channel %d", FIG_RADIO_FIRST + (s->done < FIG_RADIO_CHANNELS ? s->done : FIG_RADIO_CHANNELS - 1));
-    else if (on) snprintf(t, sizeof t, "This home is on channel %d. The rest is what was heard when the network was made.", zb_net()->channel);
-    else if (!s->at) snprintf(t, sizeof t, "Not scanned yet");
-    else snprintf(t, sizeof t, "Channel %d is the best for the network. %s", fig_radio_best(), s->n ? "A dot marks one in use." : "No network heard.");
+    if (s->error) snprintf(t, sizeof t, TR("The radio didn\xE2\x80\x99t answer. Scan again."));
+    else if (s->running) snprintf(t, sizeof t, TR("Listening on channel %d"), FIG_RADIO_FIRST + (s->done < FIG_RADIO_CHANNELS ? s->done : FIG_RADIO_CHANNELS - 1));
+    else if (on) snprintf(t, sizeof t, TR("This home is on channel %d. The rest is what was heard when the network was made."), zb_net()->channel);
+    else if (!s->at) snprintf(t, sizeof t, TR("Not scanned yet"));
+    else snprintf(t, sizeof t, TR("Channel %d is the best for the network. %s"), fig_radio_best(), s->n ? TR("A dot marks one in use.") : TR("No network heard."));
     hub_row(Rd, HUB_NOTE, -1, -1, NULL, t);
     for (int i = 0; i < s->n; i++) {
         const fig_radio_net_t *n = &s->net[i];
         snprintf(l, sizeof l, "%s", n->name[0] ? n->name : fig_radio_kind_name(n->kind));
-        snprintf(t, sizeof t, "Channel %d, %s%s", n->channel, strength(n->rssi), n->joinable ? ", open to join" : "");
+        snprintf(t, sizeof t, TR("Channel %d, %s%s"), n->channel, strength(n->rssi), n->joinable ? TR(", open to join") : "");
         hub_row(Rd, HUB_BUTTON, -1, FIG_ICON_HUB, l, t);
     }
-    if (!on) fig_list_footer(&Rd->L, -1, s->running ? "Scanning" : "Scan", s->running);
+    if (!on) fig_list_footer(&Rd->L, -1, s->running ? TR("Scanning") : TR("Scan"), s->running);
     hub_rows_end(Rd, keep);
 }
 static void air_enter(void)
@@ -173,16 +173,18 @@ static void net_build(bool keep)
     netVer = zb_version();
     hub_rows_begin(Nt, "Zigbee");
     if (n->state == ZB_ON) {
-        snprintf(b, sizeof b, "%d device%s, channel %d, network %04X", n->devices, n->devices == 1 ? "" : "s", n->channel, n->pan);
-        hub_row(Nt, HUB_CARD, -1, -1, "On", b);
-    } else if (n->state == ZB_FAILED) { const int c = hub_row(Nt, HUB_CARD, -1, -1, "Not running", failed()); Nt->r[c].b.sub_role = 2; }
-    else if (opening()) hub_row(Nt, HUB_CARD, -1, -1, "Starting", NULL);
-    else if (n->state == ZB_NONE) hub_row(Nt, HUB_CARD, -1, -1, "No radio", "This board has no Zigbee radio.");
-    else hub_row(Nt, HUB_CARD, -1, -1, "No network yet", "Adding the first device makes it.");
+        char k[24];
+        snprintf(k, sizeof k, n->devices == 1 ? TR("1 device") : TR("%d devices"), n->devices);
+        snprintf(b, sizeof b, TR("%s, channel %d, network %04X"), k, n->channel, n->pan);
+        hub_row(Nt, HUB_CARD, -1, -1, TRC("network", "On"), b);
+    } else if (n->state == ZB_FAILED) { const int c = hub_row(Nt, HUB_CARD, -1, -1, TR("Not running"), failed()); Nt->r[c].b.sub_role = 2; }
+    else if (opening()) hub_row(Nt, HUB_CARD, -1, -1, TR("Starting"), NULL);
+    else if (n->state == ZB_NONE) hub_row(Nt, HUB_CARD, -1, -1, TR("No radio"), TR("This board has no Zigbee radio."));
+    else hub_row(Nt, HUB_CARD, -1, -1, TR("No network yet"), TR("Adding the first device makes it."));
     if (n->state != ZB_NONE) {
-        hub_row(Nt, HUB_BUTTON, T_ADD, FIG_ICON_ADD, "Add a device", NULL);
-        if (n->state != ZB_ON || fig_radio_last()->at) hub_row(Nt, HUB_BUTTON, T_RADIO, FIG_ICON_BAR_CHART, "Channels", NULL);
-        if (n->state == ZB_ON || n->devices) hub_row(Nt, HUB_BUTTON, T_RESET, FIG_ICON_RESTART, "Start over", "Forgets the network");
+        hub_row(Nt, HUB_BUTTON, T_ADD, FIG_ICON_ADD, TR("Add a device"), NULL);
+        if (n->state != ZB_ON || fig_radio_last()->at) hub_row(Nt, HUB_BUTTON, T_RADIO, FIG_ICON_BAR_CHART, TR("Channels"), NULL);
+        if (n->state == ZB_ON || n->devices) hub_row(Nt, HUB_BUTTON, T_RESET, FIG_ICON_RESTART, TR("Start over"), TR("Forgets the network"));
     }
     hub_rows_end(Nt, keep);
 }
@@ -191,7 +193,7 @@ static void net_step(float dt) { if (!Nt) return; if (netVer != zb_version()) ne
 static void net_draw(const fig_xf_t *f, float a) { if (Nt) fig_list_draw(&Nt->L, f, a); }
 static void net_press(float x, float y, bool d) { if (Nt) fig_list_press(&Nt->L, x, y, d); }
 static bool net_drag(int p, int axis, float dx, float dy, float v) { (void)dx; (void)v; return Nt && fig_list_drag(&Nt->L, p, axis, dy); }
-static void reset_yes(void *ctx) { (void)ctx; fig_confirm_show(true, "Forgotten", &HUB_APP); zb_reset(); }
+static void reset_yes(void *ctx) { (void)ctx; fig_confirm_show(true, TR("Forgotten"), &HUB_APP); zb_reset(); }
 static void net_tap(float x, float y)
 {
     const int k = hub_rows_hit(Nt, x, y);
@@ -199,8 +201,8 @@ static void net_tap(float x, float y)
     fig_sfx(FIG_SFX_CLICK);
     if (k == T_ADD) fig_nav_push(&FIG_SCREEN_PAIR, FIG_ENTER_PUSH);
     else if (k == T_RADIO) fig_nav_push(&RADIO, FIG_ENTER_PUSH);
-    else if (k == T_RESET) fig_alert_open(&(fig_alert_t){ .app = &HUB_APP, .icon = FIG_ICON_RESTART, .title = "Start over?",
-                                                         .text = "Every device leaves and has to be paired again. The hub restarts.", .on_confirm = reset_yes });
+    else if (k == T_RESET) fig_alert_open(&(fig_alert_t){ .app = &HUB_APP, .icon = FIG_ICON_RESTART, .title = TR("Start over?"),
+                                                         .text = TR("Every device leaves and has to be paired again. The hub restarts."), .on_confirm = reset_yes });
 }
 const fig_screen_t FIG_SCREEN_ZIGBEE = { .name = "zigbee", .app = &HUB_APP, .time = true, .enter = net_enter, .step = net_step, .draw = net_draw, .press = net_press, .tap = net_tap, .drag = net_drag };
 

@@ -1,0 +1,231 @@
+# The language (Settings › Language, fig_lang.h): picked, every page there and then in it, the hub's own words among the names and
+# rooms with it, a name the user typed never; the pages in Spanish, whose words are longer; kept through a restart of the
+# devices; and back to English. The words themselves: tools/check-lang.py. (--profile waveshare-c6-amoled-2.16)
+seed 7
+set tour.done 1
+radio noise 13 -48
+radio noise 18 -61
+radio net 20 thread 3317 -52 Casa
+console clock 1798325874 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
+wait 1
+# two devices, one in a usual room, one with the user's own name
+zb quick on
+zb add bulb lamp
+zb add plug kettle
+zb add trv heat
+zb add climate probe
+open home
+wait 1
+tap 233 420
+wait 9
+wait 8
+swipe back
+wait 1
+expect text Climate
+# the light in one of the usual rooms, with a name of the user's own
+hold 233 200 0.8
+wait 1
+expect screen device
+expect text Light
+touch Room
+wait 1
+touch Kitchen
+wait 1
+touch Name
+wait 1
+expect screen keyboard
+tap 350 322
+wait 0.1
+tap 350 322
+wait 0.1
+tap 350 322
+wait 0.1
+tap 350 322
+wait 0.1
+tap 350 322
+wait 0.1
+type Light lamp
+tap 233 420
+wait 1
+expect screen device
+expect text Light lamp
+swipe back
+wait 1
+expect text Kitchen
+# ===== the page =====
+push settings
+wait 1
+touch Language
+wait 1
+expect screen language
+expect text Language
+shot language-en
+touch Español
+wait 0.5
+expect setting lang es
+expect text Idioma
+expect text English
+shot language-es
+swipe back
+wait 1
+expect screen settings
+expect text Idioma
+expect text Fecha y hora
+expect no-text Date & time
+shot settings-end
+drag 233 120 233 420 0.2
+wait 1.5
+drag 233 120 233 420 0.2
+wait 1.5
+shot settings
+touch Pantalla
+wait 1
+shot display
+find Nunca
+shot display-end
+touch Por horas
+wait 1
+shot hours
+swipe back
+wait 1
+swipe back
+wait 1
+touch El reloj muestra
+wait 1
+shot clock-shows
+touch Fecha
+wait 0.5
+swipe back
+wait 1
+expect text La hora y 1 valor
+touch Botones
+wait 1
+shot buttons
+tap 233 290
+wait 1
+expect screen button does
+shot button-does
+find Apagar todas las luces
+shot button-does-end
+swipe back
+wait 1
+swipe back
+wait 1
+touch Fecha y hora
+wait 1
+shot datetime
+find Formato 24 horas
+shot datetime-end
+touch Zona horaria
+wait 1
+shot regions
+touch África y O. Medio
+wait 1
+expect text El Cairo
+shot zones
+swipe back
+wait 1
+swipe back
+wait 1
+touch Fecha
+wait 1
+shot set-date
+swipe back
+wait 1
+touch Hora
+wait 1
+shot set-time
+swipe back
+wait 1
+swipe back
+wait 1
+touch Acerca de
+wait 1
+shot about
+swipe back
+wait 1
+# ===== the system's: safe mode and what erases =====
+touch Sistema
+wait 1
+shot system
+find Volver a fábrica
+shot system-end
+touch Volver a fábrica
+wait 1
+expect dialog
+expect text ¿Volver a fábrica?
+shot factory-reset
+press top
+wait 1
+expect no-dialog
+swipe back
+wait 1
+# ===== the network's =====
+touch Zigbee
+wait 1
+expect text En marcha
+shot network
+touch Canales
+wait 1
+shot channels
+home
+wait 1
+# ===== the clock, its date, its notifications, the power menu =====
+tap 233 233
+wait 1
+expect text Sábado, diciembre
+shot face-date
+notify home Fuga de agua|Cocina
+wait 1
+shot notification
+wait 5
+swipe right
+wait 1
+shot notifications
+home
+wait 1
+button bottom hold
+wait 1
+expect dialog
+expect text Apagar
+shot power-menu
+press top
+wait 1
+# ===== the devices, their page =====
+open home
+wait 1
+expect text Casa
+expect text Cocina
+expect no-text Kitchen
+expect text Light lamp
+shot home
+find Mantén pulsado
+shot home-end
+touch Añadir
+wait 1
+shot pairing
+home
+wait 1
+open home
+wait 1
+# the blind of the rooms
+tap 180 32
+wait 1
+shot rooms
+press top
+wait 1
+# a power cut: still in Spanish, the names and rooms too
+open home
+wait 1
+zb restart
+wait 6
+expect text Cocina
+expect text Enchufe
+# and back
+console lang en
+wait 1
+expect text Kitchen
+expect text Light lamp
+expect text Plug
+expect no-text Cocina
+shot home-en

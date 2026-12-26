@@ -89,7 +89,7 @@ void fig_note_when(const fig_note_t *n, char *out, int len)
         return;
     }
     int s = (int)(fig_now() - n->t);
-    if (s < 60) snprintf(out, len, "now");
+    if (s < 60) snprintf(out, len, TR("now"));
     else if (s < 3600) snprintf(out, len, "%d min", s / 60);
     else snprintf(out, len, "%d h", s / 3600);
 }

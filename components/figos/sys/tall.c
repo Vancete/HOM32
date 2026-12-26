@@ -104,7 +104,7 @@ static void time_page(page_t *p)
     memset(p, 0, sizeof *p);
     p->icon = -1;
     if (fig__clock_now(&tm)) { fig__clock_hm(&tm, p->s, sizeof p->s, false); return; }
-    snprintf(p->s, sizeof p->s, "--:--"); snprintf(p->label, sizeof p->label, "Time not set");
+    snprintf(p->s, sizeof p->s, "--:--"); snprintf(p->label, sizeof p->label, "%s", TR("Time not set"));
     p->quiet = p->needs = true;
 }
 /// A value's page. False: there is no such thing now (its device left), so it has no turn.
@@ -116,13 +116,13 @@ static bool value_page(const value_t *v, page_t *p)
         struct tm tm;
         if (!fig__clock_now(&tm)) return false;
         snprintf(p->s, sizeof p->s, "%d", tm.tm_mday);
-        strftime(p->label, sizeof p->label, "%A, %B", &tm);
+        fig__clock_weekday(&tm, p->label, sizeof p->label);
         return true;
     }
     if (v->kind == V_LIGHTS) {
         int on;
         if (!lights(&on)) return false;
-        snprintf(p->s, sizeof p->s, "%d", on); snprintf(p->label, sizeof p->label, on == 1 ? "light on" : "lights on");
+        snprintf(p->s, sizeof p->s, "%d", on); snprintf(p->label, sizeof p->label, "%s", on == 1 ? TR("light on") : TR("lights on"));
         p->icon = FIG_ICON_LIGHTBULB;
         return true;
     }
@@ -348,8 +348,8 @@ enum { ROW_DATE = 1000, ROW_LIGHTS, ROW_EVERY = 1100 };       // (a device's: it
 
 void fig__tall_line(char *out, size_t n)
 {
-    if (!init() || !T->n) snprintf(out, n, "The time only");
-    else snprintf(out, n, T->n == 1 ? "The time and 1 value" : "The time and %d values", T->n);
+    if (!init() || !T->n) snprintf(out, n, "%s", TR("The time only"));
+    else snprintf(out, n, T->n == 1 ? TR("The time and 1 value") : TR("The time and %d values"), T->n);
 }
 static void row(int tag, int icon, const char *name, const char *sub, bool on)
 {
@@ -362,19 +362,19 @@ static void build(bool keep)
     char b[64];
     struct tm tm;
     int on;
-    hub_rows_begin(R, "Clock shows");
-    if (fig__clock_now(&tm)) strftime(b, sizeof b, "%a %d %b", &tm); else snprintf(b, sizeof b, "Time not set");
-    row(ROW_DATE, FIG_ICON_SCHEDULE, "Date", b, find(V_DATE, "") >= 0);
-    if (lights(&on)) { snprintf(b, sizeof b, "%d now", on); row(ROW_LIGHTS, FIG_ICON_LIGHTBULB, "Lights on", b, find(V_LIGHTS, "") >= 0); }
+    hub_rows_begin(R, TR("Clock shows"));
+    if (fig__clock_now(&tm)) fig__clock_day(&tm, b, sizeof b); else snprintf(b, sizeof b, "%s", TR("Time not set"));
+    row(ROW_DATE, FIG_ICON_SCHEDULE, TR("Date"), b, find(V_DATE, "") >= 0);
+    if (lights(&on)) { snprintf(b, sizeof b, TR("%d now"), on); row(ROW_LIGHTS, FIG_ICON_LIGHTBULB, TR("Lights on"), b, find(V_LIGHTS, "") >= 0); }
     bool any = false;
     for (int i = 0; i < fig_things_count() && R->n < R->max - 6; i++) {
         const fig_thing_t *t = fig_things_at(i);
-        if (t->has & FIG_THING_TEMPERATURE) { any = true; snprintf(b, sizeof b, "%s, %.1f\xC2\xB0", t->name, t->temperature); row(i * 2, FIG_ICON_THERMOSTAT, "Temperature", b, find(V_TEMPERATURE, t->id) >= 0); }
-        if (t->has & FIG_THING_HUMIDITY) { any = true; snprintf(b, sizeof b, "%s, %d %%", t->name, (int)lroundf(t->humidity)); row(i * 2 + 1, FIG_ICON_WATER_DROP, "Humidity", b, find(V_HUMIDITY, t->id) >= 0); }
+        if (t->has & FIG_THING_TEMPERATURE) { any = true; snprintf(b, sizeof b, "%s, %.1f\xC2\xB0", t->name, t->temperature); row(i * 2, FIG_ICON_THERMOSTAT, TR("Temperature"), b, find(V_TEMPERATURE, t->id) >= 0); }
+        if (t->has & FIG_THING_HUMIDITY) { any = true; snprintf(b, sizeof b, "%s, %d %%", t->name, (int)lroundf(t->humidity)); row(i * 2 + 1, FIG_ICON_WATER_DROP, TR("Humidity"), b, find(V_HUMIDITY, t->id) >= 0); }
     }
-    if (!any) hub_row(R, HUB_NOTE, -1, -1, NULL, "A thermometer's values appear here once it has been added.");
+    if (!any) hub_row(R, HUB_NOTE, -1, -1, NULL, TR("A thermometer's values appear here once it has been added."));
     if (T->n) {
-        hub_row(R, HUB_SUB, -1, -1, "Change every", NULL);
+        hub_row(R, HUB_SUB, -1, -1, TR("Change every"), NULL);
         for (int i = 0; i < 3; i++) {
             snprintf(b, sizeof b, "%d s", EVERY[i]);
             fig_button_t *k = &R->r[hub_row(R, HUB_BUTTON, ROW_EVERY + i, -1, b, NULL)].b;
@@ -402,7 +402,7 @@ static void toggle(char kind, const char *id)
         page_t p;
         int k = 0;
         while (k < T->n && ((T->v[k].kind != V_TEMPERATURE && T->v[k].kind != V_HUMIDITY) || page(k, &p))) k++;
-        if (k == T->n) { fig_confirm_show(false, "8 values at most", NULL); return; }
+        if (k == T->n) { fig_confirm_show(false, TR("8 values at most"), NULL); return; }
         memmove(&T->v[k], &T->v[k + 1], (size_t)(T->n - k - 1) * sizeof T->v[0]);
         T->n--;
         toggle(kind, id);

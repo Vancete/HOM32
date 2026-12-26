@@ -38,7 +38,7 @@ expect brightness 37
 # a point tapped: its hour and level for a moment, and the screen that bright; then the curve again
 tap 238 260
 wait 0.5
-expect text 12:00 PM · 2 of 8
+expect text 12:00 · 2 of 8
 expect brightness 25
 shot point-tapped
 wait 3
@@ -52,7 +52,7 @@ move 353 275
 wait 0.3
 move 353 298
 wait 0.4
-expect text 8:00 PM · 1 of 8
+expect text 20:00 · 1 of 8
 expect brightness 13
 shot point-held
 wait 3
@@ -60,7 +60,7 @@ expect brightness 13
 # …and drawn along: every point the finger passes, however fast
 move 173 130
 wait 0.3
-expect text 8:00 AM · 8 of 8
+expect text 8:00 · 8 of 8
 shot drawn
 up
 wait 3
@@ -83,7 +83,7 @@ tap 60 190
 wait 1
 expect setting bright 3
 expect brightness 13
-expect text 1 of 8 until 12:00 AM
+expect text 1 of 8 until 00:00
 shot by-hand
 console clock 1798416060 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
 wait 3
@@ -111,10 +111,10 @@ touch Display
 wait 1
 touch By the hour
 wait 1
-shot hours-24h
+shot hours-12h
 tap 60 190
 wait 0.5
-expect text 0:00 · 5 of 8
+expect text 12:00 AM · 5 of 8
 tap 233 415
 wait 3
 expect setting bright.hours (not set)

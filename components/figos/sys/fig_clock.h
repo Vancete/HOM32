@@ -32,13 +32,16 @@ void fig__clock_set(time_t t, int source);
 /// Bumps whenever the state above changes (a screen rebuilds its lines).
 uint32_t fig__clock_version(void);
 
+/// 24 h unless the user turned it off.
 bool fig__clock_24h(void);
 void fig__clock_24h_set(bool on);
 
 /// "7:30" (12 h; with ampm "7:30 PM") or "07:30" (24 h).
 void fig__clock_hm(const struct tm *tm, char *out, size_t n, bool ampm);
-/// "Sun 9 Nov 2026".
+/// "Sun 9 Nov 2026", "Sun 9 Nov", and "Sunday, November" (what goes with the day's number), in the user's language.
 void fig__clock_date(const struct tm *tm, char *out, size_t n);
+void fig__clock_day(const struct tm *tm, char *out, size_t n);
+void fig__clock_weekday(const struct tm *tm, char *out, size_t n);
 /// Now, local: false when there is no time.
 bool fig__clock_now(struct tm *tm);
 

@@ -9,6 +9,7 @@
 
 #include "fig_os.h"
 #include "fig_clock.h"
+#include "fig_device.h"
 #include "esp_heap_caps.h"
 #include "fig_circular.h"
 #include "fig_list.h"
@@ -117,10 +118,10 @@ static void zone_line(char *out, size_t n)
         fig__zone_offset(fig__zone_at(z)->posix, o, sizeof o);
         char *dot = strstr(o, " \xC2\xB7");            // (the row: the offset alone)
         if (dot) *dot = 0;
-        snprintf(out, n, "%s \xC2\xB7 %s", fig__zone_name(), o);
+        snprintf(out, n, "%s \xC2\xB7 %s", TR(fig__zone_name()), o);
     } else if (z == 0) snprintf(out, n, "UTC");
     else if (strcmp(fig__zone_name(), "UTC")) snprintf(out, n, "%s", fig__zone_name());
-    else snprintf(out, n, "UTC \xC2\xB7 none chosen");
+    else snprintf(out, n, "%s", TR("UTC \xC2\xB7 none chosen"));
 }
 
 /// The card's lines and the rows' values, from the clock's state now.
@@ -132,30 +133,34 @@ static void dt_fill(void)
     char hm[16] = "", when[16] = "";
     if (known) { fig__clock_hm(&tm, hm, sizeof hm, true); fig__clock_date(&tm, D->date, sizeof D->date); }
     else D->date[0] = 0;
-    snprintf(D->big, sizeof D->big, "%s", known ? hm : "Not set");
+    snprintf(D->big, sizeof D->big, "%s", known ? hm : TR("Not set"));
     time_t at = fig__clock_set_at();
     if (at >= FIG_CLOCK_MIN) { struct tm st; localtime_r(&at, &st); fig__clock_hm(&st, when, sizeof when, true); }
     bool k = fig__clock_kept();
 #ifdef BOARD_HAS_RTC
-#define LOSS "The clock chip keeps it with the power off, while the battery lasts."
-    const char *kept = k ? "Kept through a restart. " : "", *POWER = " " LOSS;
+    const char *const power = TR("The clock chip keeps it with the power off, while the battery lasts.");
 #else
-#define LOSS "A power loss clears it."
-    const char *kept = k ? "Kept through a restart. " : "", *POWER = k ? " A power loss clears it." : " A restart keeps it; a power loss clears it.";
+    const char *const power = k ? TR("A power loss clears it.") : TR("A restart keeps it; a power loss clears it.");
 #endif
+    const char *const kept = k ? TR("Kept through a restart. ") : "";
     switch (fig__clock_source()) {
-    case FIG_CLOCK_WIFI: snprintf(D->facts, sizeof D->facts, "%sFrom the internet over Wi-Fi, checked every hour.%s", kept, POWER); break;
-    case FIG_CLOCK_COMPUTER: snprintf(D->facts, sizeof D->facts, "%sFrom the computer on USB. Wi-Fi replaces it when it connects.%s", kept, POWER); break;
-    case FIG_CLOCK_HAND: snprintf(D->facts, sizeof D->facts, "%sSet by hand at %s. It can drift; Wi-Fi replaces it when it connects.%s", kept, when, POWER); break;
-    case FIG_CLOCK_UNKNOWN: snprintf(D->facts, sizeof D->facts, "Kept through a restart. " LOSS); break;
+    case FIG_CLOCK_WIFI: snprintf(D->facts, sizeof D->facts, "%s%s %s", kept, TR("From the internet over Wi-Fi, checked every hour."), power); break;
+    case FIG_CLOCK_COMPUTER: snprintf(D->facts, sizeof D->facts, "%s%s %s", kept, TR("From the computer on USB. Wi-Fi replaces it when it connects."), power); break;
+    case FIG_CLOCK_HAND: {
+        char by[112];
+        snprintf(by, sizeof by, TR("Set by hand at %s. It can drift; Wi-Fi replaces it when it connects."), when);
+        snprintf(D->facts, sizeof D->facts, "%s%s %s", kept, by, power);
+        break;
+    }
+    case FIG_CLOCK_UNKNOWN: snprintf(D->facts, sizeof D->facts, "%s%s", TR("Kept through a restart. "), power); break;
 #ifdef BOARD_HAS_RTC
-    default: snprintf(D->facts, sizeof D->facts, "Wi-Fi sets it, or set it below. The clock chip then keeps it, while the battery lasts.");
+    default: snprintf(D->facts, sizeof D->facts, "%s", TR("Wi-Fi sets it, or set it below. The clock chip then keeps it, while the battery lasts."));
 #else
-    default: snprintf(D->facts, sizeof D->facts, "This device has no clock battery, so a power loss clears the time. Wi-Fi sets it again, or set it below.");
+    default: snprintf(D->facts, sizeof D->facts, "%s", TR("This device has no clock battery, so a power loss clears the time. Wi-Fi sets it again, or set it below."));
 #endif
     }
-    snprintf(R->sub[ROW_TIME], sizeof R->sub[ROW_TIME], "%s", known ? hm : "Not set");
-    snprintf(R->sub[ROW_DATE], sizeof R->sub[ROW_DATE], "%s", known ? D->date : "Not set");
+    snprintf(R->sub[ROW_TIME], sizeof R->sub[ROW_TIME], "%s", known ? hm : TR("Not set"));
+    snprintf(R->sub[ROW_DATE], sizeof R->sub[ROW_DATE], "%s", known ? D->date : TR("Not set"));
     R->b[ROW_TIME].sub_role = R->b[ROW_DATE].sub_role = known ? 0 : 1;
     zone_line(R->sub[ROW_ZONE], sizeof R->sub[ROW_ZONE]);
     bool on = fig__clock_24h();
@@ -168,13 +173,13 @@ static void dt_enter(void)
     if (!alloc()) return;
     rows_t *R = &D->dt;
     memset(R, 0, sizeof *R);
-    R->head = "Date & time";
+    R->head = TR("Date & time");
     R->L.n = 1;
     rows_add(R, K_CARD, NULL, NULL, -1);
-    rows_add(R, K_BUTTON, "Time", "", -1);
-    rows_add(R, K_BUTTON, "Date", "", -1);
-    rows_add(R, K_BUTTON, "Time zone", "", -1);
-    rows_add(R, K_BUTTON, "24-hour clock", NULL, -1);
+    rows_add(R, K_BUTTON, TR("Time"), "", -1);
+    rows_add(R, K_BUTTON, TR("Date"), "", -1);
+    rows_add(R, K_BUTTON, TR("Time zone"), "", -1);
+    rows_add(R, K_BUTTON, TR("24-hour clock"), NULL, -1);
     dt_fill();
     rows_layout(R, ROWS_DT);
 }
@@ -207,12 +212,12 @@ const fig_screen_t FIG_SCREEN_DATETIME = { .name = "date & time", .time = true, 
 void fig__datetime_row_line(char *out, size_t n)
 {
     struct tm tm;
-    if (!fig__clock_now(&tm)) { snprintf(out, n, "Not set"); return; }
+    if (!fig__clock_now(&tm)) { snprintf(out, n, "%s", TR("Not set")); return; }
     char hm[16];
     fig__clock_hm(&tm, hm, sizeof hm, true);
-    static const char *const SRC[] = { "", "Wi-Fi", "Computer", "By hand", "Kept" };
+    static const char *const SRC[] = { "", "Wi-Fi", TRN("Computer"), TRN("By hand"), TRN("Kept") };
     int s = fig__clock_source();
-    snprintf(out, n, "%s \xC2\xB7 %s", hm, SRC[s >= 0 && s <= FIG_CLOCK_UNKNOWN ? s : 0]);
+    snprintf(out, n, "%s \xC2\xB7 %s", hm, TR(SRC[s >= 0 && s <= FIG_CLOCK_UNKNOWN ? s : 0]));
 }
 
 // ----- the pickers -----
@@ -270,7 +275,7 @@ static void time_label(int side, int k, char *out, int n, void *ctx)
 static int ampm_count(void) { return 2; }
 static void ampm_item(int i, fig_menu_item_t *o) { o->label = i ? "PM" : "AM"; o->icon = -1; o->checked = D && D->pm == i; }
 static void ampm_pick(int i) { if (D) D->pm = i; }
-static const fig_menu_t AMPM = { .title = "AM or PM", .count = ampm_count, .item = ampm_item, .pick = ampm_pick };
+static const fig_menu_t AMPM = { .title = TRN("AM or PM"), .count = ampm_count, .item = ampm_item, .pick = ampm_pick };
 static const fig_top_bar_t *time_bar(void)
 {
     if (!D || D->h24) return NULL;
@@ -299,7 +304,7 @@ static void title(const fig_xf_t *f, float a, const char *s)
     const fig_theme_t *th = fig_theme();
     fig_text_c(&FIG_TYPE_TITLE_MEDIUM, s, f, 233, 60, th->onSurface, a);
 }
-static void time_draw(const fig_xf_t *f, float a) { if (D && D->h24) title(f, a, "Time"); }
+static void time_draw(const fig_xf_t *f, float a) { if (D && D->h24) title(f, a, TR("Time")); }
 static void time_moving(const fig_xf_t *f, float a) { if (D) fig_wheels_draw(f, a, &D->tw); }
 static bool time_box(int b[4]) { return D && fig_wheels_moving_box(&D->tw, b); }
 static void time_press(float x, float y, bool d) { if (D) fig_wheels_press(&D->tw, x, y, d); }
@@ -307,7 +312,7 @@ static void time_tap(float x, float y) { if (D) fig_wheels_tap(&D->tw, x, y); }
 static bool time_drag(int p, int axis, float dx, float dy, float v) { return D && fig_wheels_drag(&D->tw, p, axis, dx, dy, v); }
 /// Next while the date isn't known (and wasn't set on the way here), else Set.
 static bool time_next(void) { return !fig__clock_known() && !D->dateDone; }
-static const char *time_edge(int *icon, bool *tonal) { (void)icon; (void)tonal; return D && time_next() ? "Next" : "Set"; }
+static const char *time_edge(int *icon, bool *tonal) { (void)icon; (void)tonal; return D && time_next() ? TR("Next") : TR("Set"); }
 static void time_edge_tap(void)
 {
     if (!D) return;
@@ -324,8 +329,8 @@ static void date_label(int side, int k, char *out, int n, void *ctx)
 {
     if (side == 0) snprintf(out, n, "%d", k + 1);
     else {                                          // upper case: no descenders (Sep, Aug) reaching into the box
-        static const char *const UP[12] = { "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC" };
-        snprintf(out, n, "%s", UP[k % 12]);
+        static const char *const UP[12] = { TRN("JAN"), TRN("FEB"), TRN("MAR"), TRN("APR"), TRN("MAY"), TRN("JUN"), TRN("JUL"), TRN("AUG"), TRN("SEP"), TRN("OCT"), TRN("NOV"), TRN("DEC") };
+        snprintf(out, n, "%s", TR(UP[k % 12]));
     }
 }
 static void date_changed(void *ctx)
@@ -341,7 +346,7 @@ static void year_item(int i, fig_menu_item_t *o)
     o->label = D->yearLabel[i]; o->icon = -1; o->checked = D->year == YEAR0 + i;
 }
 static void year_pick(int i) { if (D) { D->year = YEAR0 + i; date_changed(NULL); } }
-static const fig_menu_t YEARS = { .title = "Year", .count = year_count, .item = year_item, .pick = year_pick };
+static const fig_menu_t YEARS = { .title = TRN("Year"), .count = year_count, .item = year_item, .pick = year_pick };
 static const fig_top_bar_t *date_bar(void)
 {
     if (!D) return NULL;
@@ -371,7 +376,7 @@ static void date_press(float x, float y, bool d) { if (D) fig_wheels_press(&D->d
 static void date_tap(float x, float y) { if (D) fig_wheels_tap(&D->dw, x, y); }
 static bool date_drag(int p, int axis, float dx, float dy, float v) { return D && fig_wheels_drag(&D->dw, p, axis, dx, dy, v); }
 static bool date_next(void) { return !fig__clock_known() && !D->timeDone; }
-static const char *date_edge(int *icon, bool *tonal) { (void)icon; (void)tonal; return D && date_next() ? "Next" : "Set"; }
+static const char *date_edge(int *icon, bool *tonal) { (void)icon; (void)tonal; return D && date_next() ? TR("Next") : TR("Set"); }
 static void date_edge_tap(void)
 {
     if (!D) return;
@@ -394,11 +399,11 @@ static void rg_fill(void)
         int i = r + 1;
         if (r == FIG_REGION_UTC) {
             bool on = cur == 0;
-            snprintf(R->sub[i], sizeof R->sub[i], "No daylight saving");
+            snprintf(R->sub[i], sizeof R->sub[i], "%s", TR("No daylight saving"));
             R->b[i].kind = on ? FIG_BTN_TONAL : FIG_BTN_CONTAINER;
             R->b[i].trailing = on ? FIG_TRAIL_RADIO_ON : FIG_TRAIL_RADIO_OFF;
-        } else if (cz && cz->region == r) snprintf(R->sub[i], sizeof R->sub[i], "%s", cz->city);
-        else snprintf(R->sub[i], sizeof R->sub[i], "%d zones", region_count(r));
+        } else if (cz && cz->region == r) snprintf(R->sub[i], sizeof R->sub[i], "%s", TR(cz->city));
+        else snprintf(R->sub[i], sizeof R->sub[i], TR("%d zones"), region_count(r));
     }
 }
 static void rg_enter(void)
@@ -406,7 +411,7 @@ static void rg_enter(void)
     if (!alloc()) return;
     rows_t *R = &D->rg;
     memset(R, 0, sizeof *R);
-    R->head = "Time zone";
+    R->head = TR("Time zone");
     R->L.n = 1;
     for (int r = 0; r < FIG_REGION_N; r++) rows_add(R, K_BUTTON, fig__zone_region_name(r), "", -1);
     rg_fill();
@@ -458,7 +463,7 @@ static void zn_enter(void)
         if (Z->region != D->region) continue;
         char o[48];
         fig__zone_offset(Z->posix, o, sizeof o);
-        D->rowZone[rows_add(R, K_BUTTON, Z->city, o, -1)] = z;
+        D->rowZone[rows_add(R, K_BUTTON, TR(Z->city), o, -1)] = z;
     }
     zn_fill();
     rows_layout(R, R->L.n);
@@ -484,3 +489,9 @@ static void zn_tap(float x, float y)
 static bool zn_drag(int p, int axis, float dx, float dy, float v) { return D && fig_list_drag(&D->zn.L, p, axis, dy); }
 const fig_screen_t FIG_SCREEN_TZ_ZONES = { .name = "time zones", .time = true, .enter = zn_enter, .step = zn_step, .draw = zn_draw,
                                            .press = zn_press, .tap = zn_tap, .drag = zn_drag };
+/// Each frame: what these pages share (17 KB) given back once they have all left.
+void fig__datetime_sweep(void)
+{
+    static const fig_screen_t *const OF[] = { &FIG_SCREEN_DATETIME, &FIG_SCREEN_SET_TIME, &FIG_SCREEN_SET_DATE, &FIG_SCREEN_TZ_REGIONS, &FIG_SCREEN_TZ_ZONES };
+    fig__page_sweep((void **)&D, OF, sizeof OF / sizeof OF[0]);
+}

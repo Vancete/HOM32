@@ -154,7 +154,7 @@ static void tap(float x, float y)
         char c[3] = " ";
         const int n = k == K_SPACE ? 1 : char_of(k / 10, k % 10, c);
         if (c[0] == ' ' && !K->k.secret && (!K->n || K->text[K->n - 1] == ' ')) return;
-        if (K->n + n > K->k.max) K->error = "It's full";
+        if (K->n + n > K->k.max) K->error = TR("It's full");
         else {
             memcpy(K->text + K->n, c, (size_t)n + 1);
             K->n += n;

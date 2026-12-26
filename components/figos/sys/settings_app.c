@@ -110,7 +110,7 @@ static void rows_layout(rows_t *R, int n)
 static rows_t *Sp;                        // PSRAM
 #define S (*Sp)
 extern const fig_screen_t FIG_SCREEN_WIFI, FIG_SCREEN_VOLUME, FIG_SCREEN_BRIGHTNESS, FIG_SCREEN_BATTERY, FIG_SCREEN_ABOUT, FIG_SCREEN_DISPLAY, FIG_SCREEN_BRIGHT_HOURS;
-static void off_after_name(char *out, size_t n, int sec) { if (!sec) snprintf(out, n, "Never"); else if (sec >= 60) snprintf(out, n, "%d min", (sec / 60) % 100); else snprintf(out, n, "%d s", sec % 100); }
+static void off_after_name(char *out, size_t n, int sec) { if (!sec) snprintf(out, n, TR("Never")); else if (sec >= 60) snprintf(out, n, "%d min", (sec / 60) % 100); else snprintf(out, n, "%d s", sec % 100); }
 
 /// This device's name, on the screen and to a computer that sets its Wi-Fi up over USB (core/improv.c): the setting "name".
 const char *fig__device_name(void)
@@ -122,15 +122,15 @@ const char *fig__device_name(void)
 
 // The rows, in their order, and those this board shows (fig_hw.h): Zigbee only with its radio; Volume is Lights on a board
 // with LEDs and no speaker; Battery only with one. sRow[k] is the row shown k-th (1…), sN how many with the header.
-enum { ROW_WIFI, ROW_ZIGBEE, ROW_VOLUME, ROW_DISPLAY, ROW_SHOWS, ROW_BATTERY, ROW_BUTTONS, ROW_CARD, ROW_SYSTEM, ROW_TIME, ROW_ABOUT, NROWS };
-extern const fig_screen_t FIG_SCREEN_BUTTONS, FIG_SCREEN_CARD, FIG_SCREEN_DATETIME, FIG_SCREEN_LIGHTS, FIG_SCREEN_SYSTEM;
+enum { ROW_WIFI, ROW_ZIGBEE, ROW_VOLUME, ROW_DISPLAY, ROW_SHOWS, ROW_BATTERY, ROW_BUTTONS, ROW_CARD, ROW_SYSTEM, ROW_TIME, ROW_LANG, ROW_ABOUT, NROWS };
+extern const fig_screen_t FIG_SCREEN_BUTTONS, FIG_SCREEN_CARD, FIG_SCREEN_DATETIME, FIG_SCREEN_LANGUAGE, FIG_SCREEN_LIGHTS, FIG_SCREEN_SYSTEM;
 static const struct { int icon; const char *label; const fig_screen_t *to; } ROWS[NROWS] = {
     [ROW_WIFI] = { FIG_ICON_WIFI, "Wi-Fi", &FIG_SCREEN_WIFI }, [ROW_ZIGBEE] = { FIG_ICON_HUB, "Zigbee", &FIG_SCREEN_ZIGBEE },
-    [ROW_VOLUME] = { FIG_ICON_VOLUME, "Volume", &FIG_SCREEN_VOLUME }, [ROW_DISPLAY] = { FIG_ICON_LIGHT_MODE, "Display", &FIG_SCREEN_DISPLAY },
-    [ROW_SHOWS] = { FIG_ICON_TIMELAPSE, "Clock shows", &FIG_SCREEN_CLOCK_SHOWS }, [ROW_BATTERY] = { FIG_ICON_BATTERY, "Battery", &FIG_SCREEN_BATTERY },
-    [ROW_BUTTONS] = { FIG_ICON_TARGET, "Buttons", &FIG_SCREEN_BUTTONS }, [ROW_CARD] = { FIG_ICON_SD_CARD, "Memory card", &FIG_SCREEN_CARD },
-    [ROW_SYSTEM] = { FIG_ICON_SETTINGS, "System", &FIG_SCREEN_SYSTEM }, [ROW_TIME] = { FIG_ICON_SCHEDULE, "Date & time", &FIG_SCREEN_DATETIME },
-    [ROW_ABOUT] = { FIG_ICON_INFO, "About", &FIG_SCREEN_ABOUT } };
+    [ROW_VOLUME] = { FIG_ICON_VOLUME, TRN("Volume"), &FIG_SCREEN_VOLUME }, [ROW_DISPLAY] = { FIG_ICON_LIGHT_MODE, TRN("Display"), &FIG_SCREEN_DISPLAY },
+    [ROW_SHOWS] = { FIG_ICON_TIMELAPSE, TRN("Clock shows"), &FIG_SCREEN_CLOCK_SHOWS }, [ROW_BATTERY] = { FIG_ICON_BATTERY, TRN("Battery"), &FIG_SCREEN_BATTERY },
+    [ROW_BUTTONS] = { FIG_ICON_TARGET, TRN("Buttons"), &FIG_SCREEN_BUTTONS }, [ROW_CARD] = { FIG_ICON_SD_CARD, TRN("Memory card"), &FIG_SCREEN_CARD },
+    [ROW_SYSTEM] = { FIG_ICON_SETTINGS, TRN("System"), &FIG_SCREEN_SYSTEM }, [ROW_TIME] = { FIG_ICON_SCHEDULE, TRN("Date & time"), &FIG_SCREEN_DATETIME },
+    [ROW_LANG] = { FIG_ICON_LANGUAGE, TRN("Language"), &FIG_SCREEN_LANGUAGE }, [ROW_ABOUT] = { FIG_ICON_INFO, TRN("About"), &FIG_SCREEN_ABOUT } };
 static int sRow[NROWS + 1], sN;
 static bool lightsRow(void) { return !fig_has(FIG_HW_SPEAKER) && fig_has(FIG_HW_LEDS); }
 static bool row_here(int i)
@@ -146,22 +146,22 @@ static bool row_here(int i)
     }
 }
 static void card_line(char *out, size_t n);
-static const char *const LIGHTS_NAME[4] = { "Off", "Low", "Medium", "High" };
+static const char *const LIGHTS_NAME[4] = { TRN("Off"), TRN("Low"), TRN("Medium"), TRN("High") };
 extern int fig__leds_strength(void);
 extern void fig__leds_strength_set(int s);
 
 static void zigbee_line(char *out, size_t n)
 {
     const zb_net_t *z = zb_net();
-    if (z->state == ZB_ON) snprintf(out, n, z->devices == 1 ? "1 device" : "%d devices", z->devices);
-    else snprintf(out, n, "%s", z->state == ZB_FAILED ? "Not running" : z->state == ZB_OFF || z->state == ZB_NONE ? "No network yet" : "Starting");
+    if (z->state == ZB_ON) snprintf(out, n, z->devices == 1 ? TR("1 device") : TR("%d devices"), z->devices);
+    else snprintf(out, n, "%s", z->state == ZB_FAILED ? TR("Not running") : z->state == ZB_OFF || z->state == ZB_NONE ? TR("No network yet") : TR("Starting"));
 }
 
 static void settings_fill(void)
 {
     extern void fig__datetime_row_line(char *out, size_t n);
     memset(S.kind, 0, sizeof S.kind);
-    S.head = "Settings";
+    S.head = TR("Settings");
     sN = 1;
     for (int i = 0; i < NROWS; i++) {
         if (!row_here(i)) continue;
@@ -172,34 +172,37 @@ static void settings_fill(void)
         case ROW_WIFI: {
             char ssid[40] = "";
             settings_get("ssid", ssid, sizeof ssid);
-            snprintf(sub, n, "%s", net_up() ? (ssid[0] ? ssid : "Connected") : "Not connected");
+            snprintf(sub, n, "%s", net_up() ? (ssid[0] ? ssid : TR("Connected")) : TR("Not connected"));
             break;
         }
         case ROW_ZIGBEE: zigbee_line(sub, n); break;
-        case ROW_VOLUME: if (lights) snprintf(sub, n, "%s", LIGHTS_NAME[fig__leds_strength()]); else snprintf(sub, n, volume ? "%d of 10" : "Muted", volume); break;
+        case ROW_VOLUME: if (lights) snprintf(sub, n, "%s", TR(LIGHTS_NAME[fig__leds_strength()])); else snprintf(sub, n, volume ? TR("%d of 10") : TR("Muted"), volume); break;
         case ROW_DISPLAY:
             off_after_name(off, sizeof off, fig_screen_off_after());
-            if (fig_screen_off_after() > 0) snprintf(sub, n, "%d of 8 · off after %s", fig_brightness(), off);
-            else snprintf(sub, n, "%d of 8 · always on", fig_brightness());
+            if (fig_screen_off_after() > 0) snprintf(sub, n, TR("%d of 8 · off after %s"), fig_brightness(), off);
+            else snprintf(sub, n, TR("%d of 8 · always on"), fig_brightness());
             break;
         case ROW_SHOWS: fig__tall_line(sub, n); break;
         case ROW_BATTERY: { const int bat = board_battery(NULL, NULL); snprintf(sub, n, "%d%%", bat < 0 ? 0 : bat); break; }
-        case ROW_BUTTONS: snprintf(sub, n, "What each one does"); break;
+        case ROW_BUTTONS: snprintf(sub, n, TR("What each one does")); break;
         case ROW_CARD: card_line(sub, n); break;
-        case ROW_SYSTEM: snprintf(sub, n, "Safe mode, reset"); break;
+        case ROW_SYSTEM: snprintf(sub, n, TR("Safe mode, reset")); break;
         case ROW_TIME: fig__datetime_row_line(sub, n); break;
+        case ROW_LANG: snprintf(sub, n, "%s", fig_lang_name(fig_lang())); break;
         default: sub[0] = 0;
         }
-        S.b[sN] = (fig_button_t){ .icon = lights ? FIG_ICON_LIGHTBULB : ROWS[i].icon, .label = lights ? "Lights" : ROWS[i].label,
+        S.b[sN] = (fig_button_t){ .icon = lights ? FIG_ICON_LIGHTBULB : ROWS[i].icon, .label = lights ? TR("Lights") : TR(ROWS[i].label),
                                   .sub = sub[0] ? sub : NULL, .trailing = FIG_TRAIL_NONE };
         sRow[sN++] = i;
     }
 }
+static uint32_t sWords;                              // the language its rows were laid out in
 static void settings_enter(void)
 {
     if (!Sp) Sp = heap_caps_calloc(1, sizeof(rows_t), MALLOC_CAP_SPIRAM);
     if (!Sp) return;
     settings_fill(); rows_layout(&S, sN);
+    sWords = fig_lang_version();
 }
 static void settings_step(float dt)
 {
@@ -207,6 +210,14 @@ static void settings_step(float dt)
     const int n = sN;
     settings_fill();
     if (sN != n) rows_layout(&S, sN);                    // (a battery put in or taken out)
+    else if (sWords != fig_lang_version()) {             // other words, from the row that is still there
+        const int anchor = S.L.sl.anchor;
+        const float edge = S.L.sl.anchor_edge;
+        const bool up = S.L.sl.anchor_up;
+        rows_layout(&S, sN);
+        S.L.sl.anchor = anchor; S.L.sl.anchor_edge = edge; S.L.sl.anchor_up = up;
+    }
+    sWords = fig_lang_version();
     fig_list_step(&S.L, dt);
 }
 static void settings_draw(const fig_xf_t *f, float a) { fig_list_draw(&S.L, f, a); }
@@ -244,16 +255,16 @@ static void bright_changed(float v, bool done, void *ctx)
 static void display_fill(void)
 {
     memset(Dsp.kind, 0, sizeof Dsp.kind);
-    Dsp.head = "Display";
-    Dsp.kind[1] = 1; Dsp.b[1].label = "Brightness";
+    Dsp.head = TR("Display");
+    Dsp.kind[1] = 1; Dsp.b[1].label = TR("Brightness");
     Dsp.kind[ROW_PILL] = 3;
     fig__brightness_words(Dsp.sub[ROW_HOURS], sizeof Dsp.sub[ROW_HOURS]);
-    Dsp.b[ROW_HOURS] = (fig_button_t){ .icon = FIG_ICON_SCHEDULE, .label = "By the hour", .sub = Dsp.sub[ROW_HOURS], .kind = fig__brightness_by_hour() ? FIG_BTN_TONAL : FIG_BTN_CONTAINER };
-    Dsp.kind[4] = 1; Dsp.b[4].label = "Screen off after";
+    Dsp.b[ROW_HOURS] = (fig_button_t){ .icon = FIG_ICON_SCHEDULE, .label = TR("By the hour"), .sub = Dsp.sub[ROW_HOURS], .kind = fig__brightness_by_hour() ? FIG_BTN_TONAL : FIG_BTN_CONTAINER };
+    Dsp.kind[4] = 1; Dsp.b[4].label = TR("Screen off after");
     for (int k = 0; k < NOFF; k++) {
         bool on = fig_screen_off_after() == OFF_AFTER[k];
         off_after_name(Dsp.sub[ROW_OFF + k], sizeof Dsp.sub[ROW_OFF + k], OFF_AFTER[k]);
-        Dsp.b[ROW_OFF + k] = (fig_button_t){ .icon = -1, .label = Dsp.sub[ROW_OFF + k], .sub = OFF_AFTER[k] ? NULL : "Clock after 1 min", .kind = on ? FIG_BTN_TONAL : FIG_BTN_CONTAINER,
+        Dsp.b[ROW_OFF + k] = (fig_button_t){ .icon = -1, .label = Dsp.sub[ROW_OFF + k], .sub = OFF_AFTER[k] ? NULL : TR("Clock after 1 min"), .kind = on ? FIG_BTN_TONAL : FIG_BTN_CONTAINER,
                                      .trailing = on ? FIG_TRAIL_RADIO_ON : FIG_TRAIL_RADIO_OFF };
     }
 }
@@ -302,7 +313,7 @@ const fig_screen_t FIG_SCREEN_DISPLAY = { .name = "display", .time = true, .ente
 
 static void still(const fig_xf_t *f, float a) { (void)f; (void)a; }
 
-static void vol_format(float v, char *out, int n) { int i = (int)roundf(v * 10); if (i) snprintf(out, n, "%d", i); else snprintf(out, n, "Off"); }
+static void vol_format(float v, char *out, int n) { int i = (int)roundf(v * 10); if (i) snprintf(out, n, "%d", i); else snprintf(out, n, TR("Off")); }
 static void vol_changed(float v, bool done, void *ctx)
 {
     int i = (int)roundf(v * 10);
@@ -348,7 +359,7 @@ const fig_screen_t FIG_SCREEN_BRIGHTNESS = { .name = "brightness", .enter = brig
 
 static float lightsV;
 static fig_pill_t lightsP;
-static void lights_format(float v, char *out, int n) { snprintf(out, n, "%s", LIGHTS_NAME[(int)roundf(v * 3)]); }
+static void lights_format(float v, char *out, int n) { snprintf(out, n, "%s", TR(LIGHTS_NAME[(int)roundf(v * 3)])); }
 static void lights_changed(float v, bool done, void *ctx) { fig__leds_strength_set((int)roundf(v * 3)); }
 static const float LIGHTS_AT[4] = { 0, 1 / 3.0f, 2 / 3.0f, 1 };
 static void lights_enter(void)
@@ -394,8 +405,8 @@ static void battery_draw(const fig_xf_t *f, float a)
     char b[16];
     if (bat.pct < 0) snprintf(b, sizeof b, "--"); else snprintf(b, sizeof b, "%d%%", bat.pct);
     fig_text_c(&FIG_TYPE_NUMERAL_LARGE, b, f, C, 186, th->onSurface, a);
-    fig_text_c(&FIG_TYPE_BODY_MEDIUM, bat.pct < 0 ? "No battery" : bat.usb ? "On USB power" : "On battery", f, C, 282, th->onSurface, a);
-    fig_text_c(&FIG_TYPE_BODY_SMALL, bat.pct < 0 ? "On USB power" : bat.charging ? "Charging" : "Not charging", f, C, 318, th->onSurfaceVariant, a);
+    fig_text_c(&FIG_TYPE_BODY_MEDIUM, bat.pct < 0 ? TR("No battery") : bat.usb ? TR("On USB power") : TR("On battery"), f, C, 282, th->onSurface, a);
+    fig_text_c(&FIG_TYPE_BODY_SMALL, bat.pct < 0 ? TR("On USB power") : bat.charging ? TR("Charging") : TR("Not charging"), f, C, 318, th->onSurfaceVariant, a);
 }
 const fig_screen_t FIG_SCREEN_BATTERY = { .name = "battery", .time = true, .enter = battery_enter, .step = battery_step, .draw = battery_draw };
 
@@ -405,10 +416,10 @@ static fig_list_t *abp;
 #define ab (*abp)
 static char nameLine[40], systemLine[48];
 static const char *const AB[][2] = {
-    { "Name", "" },
-    { "Device", "" },
-    { "Screen", "" },
-    { "System", "" },
+    { TRN("Name"), "" },
+    { TRN("Device"), "" },
+    { TRN("Screen"), "" },
+    { TRN("System"), "" },
 };
 static char screenLine[48];
 /// Row i's value (the board's own: board.h)
@@ -425,9 +436,9 @@ static const char *about_value(int i)
 static void about_item(fig_list_t *L, int i, const fig_xf_t *f, float a, float w, float h, float r, bool pressed)
 {
     const fig_theme_t *th = fig_theme();
-    if (i == 0) { fig_list_header(f, a, "About", w / 2, 32); return; }
+    if (i == 0) { fig_list_header(f, a, TR("About"), w / 2, 32); return; }
     fig_rrect(f, 0, 0, w, h, r, th->surfaceContainer, a);
-    fig_text(&FIG_TYPE_TITLE_MEDIUM, AB[i - 1][0], f, 28, 24, th->onSurface, a);
+    fig_text(&FIG_TYPE_TITLE_MEDIUM, TR(AB[i - 1][0]), f, 28, 24, th->onSurface, a);
     fig_layer(fig_text_layer(&FIG_TYPE_BODY_LARGE, about_value(i), 358, 4, FIG_TEXT_LEFT), f, 28, 24 + 36 + 4, th->onSurfaceVariant, a);
 }
 static void about_enter(void)
@@ -468,24 +479,24 @@ static void card_line(char *out, size_t n)
     char all[16], left[16];
     fig_card(&c);
     gb_text(all, sizeof all, c.total ? c.total : c.bytes); gb_text(left, sizeof left, c.free);
-    if (c.state == FIG_CARD_READY && c.total) snprintf(out, n, "%s free of %s", left, all);
+    if (c.state == FIG_CARD_READY && c.total) snprintf(out, n, TR("%s free of %s"), left, all);
     else if (c.state == FIG_CARD_READY) snprintf(out, n, "%s", all);
-    else snprintf(out, n, "%s", c.state == FIG_CARD_UNREADABLE ? "Can\xE2\x80\x99t be read" : c.state == FIG_CARD_NONE ? "No card" : "microSD");
+    else snprintf(out, n, "%s", c.state == FIG_CARD_UNREADABLE ? TR("Can\xE2\x80\x99t be read") : c.state == FIG_CARD_NONE ? TR("No card") : "microSD");
 }
 static void card_fill(void)
 {
     fig_card_t c;
     fig_card(&c);
     memset(Qp->kind, 0, sizeof Qp->kind);
-    Qp->head = "Memory card";
-    if (cardAsk) snprintf(Qp->sub[1], sizeof Qp->sub[1], "Looking at the card");
+    Qp->head = TR("Memory card");
+    if (cardAsk) snprintf(Qp->sub[1], sizeof Qp->sub[1], TR("Looking at the card"));
     else card_line(Qp->sub[1], sizeof Qp->sub[1]);
     snprintf(Qp->sub[2], sizeof Qp->sub[2], "%s", c.state == FIG_CARD_READY && c.name[0] ? c.name : "microSD");    // (row 2 has none: the name's place)
     Qp->b[1] = (fig_button_t){ .icon = FIG_ICON_SD_CARD, .label = Qp->sub[2], .sub = Qp->sub[1] };
-    Qp->b[2] = (fig_button_t){ .icon = FIG_ICON_REFRESH, .label = "Look again" };
+    Qp->b[2] = (fig_button_t){ .icon = FIG_ICON_REFRESH, .label = TRC("card", "Look again") };
     Qp->kind[3] = 2;
-    Qp->b[3].label = c.state == FIG_CARD_UNREADABLE ? "figOS reads FAT32 cards. A computer can format this one, which erases it."
-                     : c.state == FIG_CARD_READY ? "Before you take it out, wait 20 seconds after it was last used." : "Put a microSD card in the slot. figOS reads FAT32.";
+    Qp->b[3].label = c.state == FIG_CARD_UNREADABLE ? TR("figOS reads FAT32 cards. A computer can format this one, which erases it.")
+                     : c.state == FIG_CARD_READY ? TR("Before you take it out, wait 20 seconds after it was last used.") : TR("Put a microSD card in the slot. figOS reads FAT32.");
 }
 static void card_got(const fig_files_result_t *r, void *ctx) { (void)r; (void)ctx; cardAsk = 0; if (Qp) card_fill(); }
 static void card_ask(void)
@@ -518,3 +529,14 @@ static void card_tap(float x, float y)
 static bool card_drag(int p, int axis, float dx, float dy, float v) { return Qp ? fig_list_drag(&Qp->L, p, axis, dy) : false; }
 const fig_screen_t FIG_SCREEN_CARD = { .name = "memory card", .time = true, .enter = card_enter, .step = card_step, .draw = card_draw,
                                        .press = card_press, .tap = card_tap, .drag = card_drag };
+
+// ----- their memory, given back once they have left -----
+
+void fig__settings_sweep(void)
+{
+    static const fig_screen_t *const PILLS[] = { &FIG_SCREEN_DISPLAY, &FIG_SCREEN_VOLUME, &FIG_SCREEN_BRIGHTNESS }, *const LIST = &FIG_SCREEN_SETTINGS, *const CARD = &FIG_SCREEN_CARD;
+    fig__page_sweep((void **)&Sp, &LIST, 1);
+    fig__page_sweep((void **)&Dp, PILLS, 1);
+    fig__page_sweep((void **)&Pl, PILLS, 3);
+    fig__page_sweep((void **)&Qp, &CARD, 1);
+}
