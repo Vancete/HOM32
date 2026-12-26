@@ -1,0 +1,7 @@
+# Moes ZS-D1, a dimmer that counts to 1000.
+# Not tried on a real one: the numbers are from Zigbee2MQTT's table (zigbee-herdsman-converters, moes.ts).
+model TS0601
+maker _TZE200_a1ovdobn
+kind light
+dp 1 on write
+dp 2 level scale 0.1 write

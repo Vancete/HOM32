@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "board.h"
 #include "host.h"
@@ -61,10 +62,19 @@ static const kind_t KINDS[] = {
     { "nous", "_TZ3008_reatplte", "TS011F", 1, { { 1, 0x010A, { 0, 3, 4, 5, 6, 0x702, 0xB04, 0xE001, 0xE000, E } }, { 242, 0x0061, { E } } },
       { ON(1, 1), { 1, 0xB04, 0x50B, 0x29, 0 } } },
     { "odd", "_TZE200_9yapgbuv", "TS0601", 3, { { 1, 0x0051, { 0, 4, 5, 0xEF00, E } } }, { { 0 } } },
+    // made up, for the drivers (tools/host/scenarios-480/card/drivers): a plug that says tenths of a watt; Tuya's own protocol, whose
+    // data points are here as attributes of cluster 0xEF00 (.id the dp, .type Tuya's: 1 bool, 2 value, 4 enum); a sensor with a
+    // battery in a cluster of its maker's (0x1234's 0xFC01) that has to be told to say it
+    { "tenths", "_TZ3000_tenths", "TS011F", 1, { { 1, 0x0051, { 0, 3, 4, 5, 6, 0xB04, E } } }, { ON(1, 1), { 1, 0xB04, 0x50B, 0x29, 423 } } },
+    { "valve", "_TZE200_madeup01", "TS0601", 3, { { 1, 0x0051, { 0, 4, 5, 0xEF00, E } } },
+      { { 1, 0xEF00, 2, 2, 210 }, { 1, 0xEF00, 3, 2, 194 }, { 1, 0xEF00, 14, 2, 87 }, { 1, 0xEF00, 1, 4, 0 } } },
+    { "dimmer", "_TZE200_madeup02", "TS0601", 1, { { 1, 0x0051, { 0, 4, 5, 0xEF00, E } } }, { { 1, 0xEF00, 1, 1, 0 }, { 1, 0xEF00, 2, 2, 600 } } },
+    { "curtain", "_TZE200_madeup03", "TS0601", 1, { { 1, 0x0051, { 0, 4, 5, 0xEF00, E } } }, { { 1, 0xEF00, 2, 2, 0 }, { 1, 0xEF00, 3, 2, 0 } } },
+    { "own", "Someone", "OWN-1", 3, { { 1, 0x0302, { 0, 3, 0x402, 0xFC01, E } } }, { { 1, 0x402, 0, 0x29, 2205 }, { 1, 0xFC01, 0x0010, 0x21, 640 }, { 1, 0xFC01, 0x0001, 0x20, 0 } } },
 };
 #define NKINDS (int)(sizeof KINDS / sizeof KINDS[0])
 #define NA 14
-typedef struct { char name[24]; const kind_t *k; uint64_t ieee; uint16_t nwk; bool in, wants, mute; int64_t v[NA]; uint8_t seq; } dev_t_;
+typedef struct { char name[24]; const kind_t *k; uint64_t ieee; uint16_t nwk; bool in, wants, mute; int64_t v[NA]; uint8_t seq; uint32_t clock; } dev_t_;
 static dev_t_ V[64];
 static int nv;
 
@@ -101,6 +111,7 @@ static void fuzz(zb_event_t *e)
     static const uint8_t KIND[] = { ZBE_DATA, ZBE_DATA, ZBE_DATA, ZBE_DATA, ZBE_DATA, ZBE_DATA, ZBE_ENDPOINTS, ZBE_CLUSTERS, ZBE_BOUND, ZBE_SENT, ZBE_HERE, ZBE_JOINED, ZBE_LEFT };
     static const uint8_t TYPE[] = { 0x10, 0x18, 0x19, 0x20, 0x21, 0x22, 0x29, 0x2A, 0x30, 0x31, 0x39, 0x41, 0x42, 0x43, 0x44, 0x48, 0x4C, 0x51, 0xF0, 0xFF };
     static const uint8_t CMD[] = { 0x00, 0x01, 0x01, 0x04, 0x07, 0x0A, 0x0A, 0x0A, 0x0B };
+    static const uint8_t TUYA[] = { 0x01, 0x02, 0x02, 0x05, 0x06, 0x24, 0x25 };
     const dev_t_ *d = nv ? &V[rnd() % (unsigned)nv] : NULL;
     memset(e, 0, sizeof *e);
     e->type = KIND[rnd() % sizeof KIND];
@@ -116,6 +127,15 @@ static void fuzz(zb_event_t *e)
     if (e->type == ZBE_CLUSTERS) for (int i = 0; i + 1 < e->len; i += 2) { const uint16_t c = CL[rnd() % (sizeof CL / 2)]; e->data[i] = (uint8_t)c; e->data[i + 1] = c >> 8; }
     if (e->type != ZBE_DATA || e->len < 3 || !(rnd() % 4)) return;
     uint8_t *p = e->data, *const end = p + e->len;
+    if (e->cluster == 0xEF00) {                                                                    // data points, their lengths mostly right
+        *p++ = 0x09; p++; *p++ = TUYA[rnd() % sizeof TUYA]; p += 2;
+        while (end - p > 8) {
+            const int t = rnd() % 6, len = t == 2 ? 4 : t == 1 || t == 4 ? 1 : t == 5 ? 1 << rnd() % 3 : (int)(rnd() % 8);
+            *p++ = (uint8_t)(rnd() % 16); *p++ = (uint8_t)t; *p++ = rnd() % 8 ? 0 : (uint8_t)rnd(); *p++ = (uint8_t)(rnd() % 8 ? len : (int)rnd());
+            p += len;
+        }
+        return;
+    }
     *p++ = (rnd() % 3 ? 0x08 : 0x09) | (rnd() & 0x10); p++; *p = CMD[rnd() % sizeof CMD];          // a header that is one
     for (const uint8_t cmd = *p++; end - p > 6 && (cmd == 1 || cmd == 0x0A); p += rnd() % 5) {     // … and values, some whole
         *p++ = (uint8_t)(rnd() % 40); *p++ = rnd() % 4 ? 0 : 0x05;
@@ -171,11 +191,20 @@ static int find(const dev_t_ *d, uint8_t ep, uint16_t cluster, uint16_t id)
     for (int i = 0; i < NA; i++) if (d->k->a[i].type && d->k->a[i].ep == ep && d->k->a[i].cluster == cluster && d->k->a[i].id == id) return i;
     return -1;
 }
+static void tuya_says(dev_t_ *d, int i, uint8_t cmd, double in)            // a data point
+{
+    const fattr_t *a = &d->k->a[i];
+    uint8_t b[16] = { 0x09, ++d->seq, cmd, 0, d->seq, (uint8_t)a->id, a->type, 0, a->type == 2 ? 4 : 1 };
+    int n = 9;
+    if (a->type == 2) for (int k = 24; k >= 0; k -= 8) b[n++] = (uint8_t)(d->v[i] >> k); else b[n++] = (uint8_t)d->v[i];
+    data(d, a->ep, 0xEF00, b, n, in);
+}
 static void report(dev_t_ *d, int i, double in)
 {
     const fattr_t *a = &d->k->a[i];
     uint8_t b[16], *p = b;
     if (!d->in || d->mute) return;
+    if (a->cluster == 0xEF00) { tuya_says(d, i, 0x02, in); return; }
     if (a->cluster == 0x500) {                                            // (an alarm sensor says it as a command)
         const uint8_t s[] = { 0x09, ++d->seq, 0x00, (uint8_t)d->v[i], (uint8_t)(d->v[i] >> 8), 0, 1, 0, 0 };
         data(d, a->ep, a->cluster, s, sizeof s, in);
@@ -198,6 +227,19 @@ static void command(dev_t_ *d, uint8_t ep, uint16_t cluster, uint8_t cmd, const 
     if (cluster == 6 && cmd <= 2 && (i = find(d, ep, 6, 0)) >= 0) set_v(d, ep, 6, 0, cmd == 2 ? !d->v[i] : cmd, 0.1);
     if (cluster == 8 && cmd == 4 && n >= 3) { set_v(d, ep, 8, 0, p[0], 0.5); set_v(d, ep, 6, 0, p[0] > 0, 0.5); }
     if (cluster == 0x300 && cmd == 0x0A && n >= 4) set_v(d, ep, 0x300, 7, p[0] | p[1] << 8, 0.5);
+    if (cluster == 0xEF00 && cmd == 0x00)                                      // data points set: said again, as they are now
+        for (p += 2, n -= 2; n >= 4;) {
+            const int len = p[2] << 8 | p[3];
+            if (n - 4 < len || (i = find(d, ep, 0xEF00, p[0])) < 0 || d->k->a[i].type != p[1] || len != (p[1] == 2 ? 4 : 1)) return;
+            int32_t v = 0;
+            for (int k = 0; k < len; k++) v = (int32_t)((uint32_t)v << 8 | p[4 + k]);
+            d->v[i] = v;
+            tuya_says(d, i, 0x01, 0.3);
+            if (!strcmp(d->k->kind, "curtain") && p[0] == 2) { d->v[1] = v; tuya_says(d, 1, 0x02, 3); }        // (it gets there)
+            p += 4 + len; n -= 4 + len;
+        }
+    if (cluster == 0xEF00 && cmd == 0x03) for (i = 0; i < NA && d->k->a[i].type; i++) tuya_says(d, i, 0x02, 0.1 + 0.05 * i);
+    if (cluster == 0xEF00 && cmd == 0x24) d->clock = n == 10 && !p[1] && p[0] == 8 ? (uint32_t)p[2] << 24 | p[3] << 16 | p[4] << 8 | p[5] : 1;
     if (cluster == 0x102) set_v(d, ep, 0x102, 8, cmd == 0 ? 0 : cmd == 1 ? 100 : n ? p[0] : 0, 3);
 }
 fig_err_t zbp_send(uint16_t nwk, uint8_t ep, uint16_t cluster, const uint8_t *f, int n)
@@ -206,9 +248,12 @@ fig_err_t zbp_send(uint16_t nwk, uint8_t ep, uint16_t cluster, const uint8_t *f,
     const bool ok = d && !d->mute;
     later(ok ? 0.02 : 1.0, &(zb_event_t){ .type = ZBE_SENT, .nwk = nwk, .ep = ep, .cluster = cluster, .status = ok ? 0 : 0xA7 });
     if (!ok || n < 3) return FIG_OK;
-    uint8_t b[ZB_DATA_MAX], *p = b;
+    uint8_t b[ZB_DATA_MAX], *p = b, plain[ZB_DATA_MAX];
+    uint16_t maker = 0;
+    if (f[0] & 4 && n >= 5) { maker = f[1] | f[2] << 8; plain[0] = f[0] & ~4; memcpy(plain + 1, f + 3, (size_t)n - 3); f = plain; n -= 2; }     // (a maker's: read like the rest)
     const uint8_t *a = f + 3, *end = f + n;
     *p++ = 0x18; *p++ = f[1];
+    if (cluster == 0xFC01 && maker != 0x1234) return FIG_OK;
     if ((f[0] & 3) == 1) {
         if (f[0] & 8) return FIG_OK;                                       // (our answers as a server: heard)
         command(d, ep, cluster, f[2], a, (int)(end - a));
@@ -229,7 +274,7 @@ fig_err_t zbp_send(uint16_t nwk, uint8_t ep, uint16_t cluster, const uint8_t *f,
         }
     } else if (f[2] == 0x02) {                                             // write
         *p++ = 0x04; *p++ = 0;
-        if (end - a >= 5) set_v(d, ep, cluster, a[0] | a[1] << 8, a[2] == 0x29 ? (int16_t)(a[3] | a[4] << 8) : a[3] | a[4] << 8, 0.4);
+        if (end - a >= 4) { const int hi = end - a >= 5 ? a[4] << 8 : 0; set_v(d, ep, cluster, a[0] | a[1] << 8, a[2] == 0x29 ? (int16_t)(a[3] | hi) : a[3] | hi, 0.4); }
     } else if (f[2] == 0x06) { *p++ = 0x07; *p++ = 0; }                    // how to report: as you say
     else return FIG_OK;
     data(d, ep, cluster, b, (int)(p - b), 0.05);
@@ -274,12 +319,17 @@ fig_err_t zbp_leave(uint64_t ieee, uint16_t nwk)
 
 static const struct { const char *word; uint16_t cluster, id; float scale; } WHAT[] = {
     { "on", 6, 0, 1 }, { "level", 8, 0, 1 }, { "mireds", 0x300, 7, 1 }, { "pos", 0x102, 8, 1 }, { "target", 0x201, 0x12, 100 }, { "temp", 0x402, 0, 100 }, { "temp", 0x201, 0, 100 },
-    { "humidity", 0x405, 0, 100 }, { "motion", 0x406, 0, 1 }, { "alarm", 0x500, 2, 1 }, { "power", 0xB04, 0x50B, 1 }, { "battery", 1, 0x21, 2 },
+    { "humidity", 0x405, 0, 100 }, { "motion", 0x406, 0, 1 }, { "alarm", 0x500, 2, 1 }, { "power", 0xB04, 0x50B, 1 }, { "battery", 1, 0x21, 2 }, { "own", 0xFC01, 0x10, 10 }, { "told", 0xFC01, 1, 1 },
 };
 static int attr_of(const dev_t_ *d, const char *word, float *scale)      // "on.2": its second endpoint
 {
     char w[16];
     snprintf(w, sizeof w, "%s", word);
+    if (!strncmp(w, "dp", 2)) {                                                // "dp14": a data point
+        *scale = 1;
+        for (int i = 0; i < NA; i++) if (d->k->a[i].type && d->k->a[i].cluster == 0xEF00 && d->k->a[i].id == atoi(w + 2)) return i;
+        return -1;
+    }
     char *dot = strchr(w, '.');
     const int ep = dot ? atoi(dot + 1) : 0;
     if (dot) *dot = 0;
@@ -320,6 +370,8 @@ bool host_zb(const char *args, char *why, size_t whyn)
     else if (!strcmp(w, "leave")) { d->in = false; later(0.1, &(zb_event_t){ .type = ZBE_LEFT, .ieee = d->ieee, .nwk = d->nwk }); }
     else if (!strcmp(w, "again")) { d->in = false; d->nwk ^= 0x4000; d->wants = true; }           // reset by its button: it wants to join anew
     else if (!strcmp(w, "press")) { const int i = attr_of(d, "on", &scale); if (i < 0) return false; d->v[i] = !d->v[i]; report(d, i, 0.02); }
+    else if (!strcmp(w, "asks") && !strcmp(b, "time")) { const uint8_t q[] = { 0x09, ++d->seq, 0x24, 0, 8 }; d->clock = 0; data(d, 1, 0xEF00, q, sizeof q, 0.02); }
+    else if (!strcmp(w, "is") && !strcmp(b, "clock")) { extern time_t host_time(time_t *); const long off = (long)d->clock - (long)host_time(NULL); if (labs(off) > 60) snprintf(why, whyn, "%s's clock is %ld s off", a, off); }
     else if (!strcmp(w, "say") || !strcmp(w, "is")) {
         const int i = attr_of(d, b, &scale);
         if (i < 0 || n < 4) return false;

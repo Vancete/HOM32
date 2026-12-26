@@ -1,7 +1,7 @@
 // `make fuzz` (in make test): the parsers that read flash at boot, fed malformed images under AddressSanitizer and
 // UndefinedBehaviorSanitizer — the core-dump parser (core/cdinfo.c: torn, stale, truncated and hostile dumps, with and
 // without a matching checksum) and the store's open (core/store.c: random sectors with valid headers and records,
-// random cuts). Every read must stay inside the partition, every parse end in bounded steps, and a dump count as this
+// random cuts) — and the drivers' files (hub/drivers_read.c), which come from anybody. Every read must stay inside the partition, every parse end in bounded steps, and a dump count as this
 // firmware's only when it's whole. A failure prints the seed.
 #include <stdint.h>
 #include <stdio.h>
@@ -11,6 +11,8 @@
 #include "cdinfo.h"
 #include "esp_rom_crc.h"
 #include "fig_err.h"
+#include "fig_things.h"
+#include "hub/drivers.h"
 #include "part.h"
 #include "store.h"
 
@@ -24,6 +26,7 @@ uint32_t esp_rom_crc32_le(uint32_t crc, const uint8_t *buf, uint32_t len)
 }
 void *heap_caps_malloc(size_t n, uint32_t caps) { (void)caps; return malloc(n ? n : 1); }
 void *heap_caps_calloc(size_t n, size_t size, uint32_t caps) { (void)caps; return calloc(n ? n : 1, size ? size : 1); }
+void *heap_caps_realloc(void *p, size_t n, uint32_t caps) { (void)caps; return realloc(p, n ? n : 1); }
 void heap_caps_free(void *p) { free(p); }
 bool part_bulk(bool on) { (void)on; return true; }
 
@@ -226,12 +229,86 @@ static void fuzz_store(int iters)
     printf("fuzz: store %d damaged images opened (%ld opened, then a commit and a reopen each)\n", iters, opened);
 }
 
+// ----- a driver's file -----
+
+static drv_t *drv_exact(const char *s, int n, drv_error_t *e)      // from a block of just that size: a byte too far is seen
+{
+    char *b = malloc(n ? (size_t)n : 1);
+    memcpy(b, s, (size_t)n);
+    drv_t *d = drv_read(b, n, e);
+    free(b);
+    return d;
+}
+static void drv_cases(void)
+{
+    static const struct { const char *text; int line; } T[] = {        // line: of its mistake; 0: of none; -1: the file as a whole
+        { "model A\npower scale 0.1", 0 }, { "\xEF\xBB\xBF" "model A B\r\nkind plug\r\n", 0 }, { "  model A   # whose\n#\n\ndp 0x10 on invert write # its switch\n", 0 },
+        { "model A\ndp 1 level scale 0.1 write\ndp 2 level\n", 0 }, { "model A\nattr 0x0201 0x4015 maker 0x1246 target scale 0.01 write s16\n", 0 },
+        { "model A\non-join write 6 0 s8 -128 maker 4447\n", 0 }, { "model A\nclock 2000\nkind thermostat\n", 0 },
+        { "", -1 }, { "power scale 0.1\n", -1 }, { "model A\n", -1 }, { "model A\nmaker B\nclock 2000", -1 }, { "model A\n\n#\nmodel B\n", 4 }, { "model\n", 1 },
+        { "model A\npower\n", 2 }, { "model A\npower scale\n", 2 }, { "model A\npower scale 0\n", 2 }, { "model A\npower scale 0,1\n", 2 }, { "model A\npower scale 1e3\n", 2 },
+        { "model A\npower invert\n", 2 }, { "model A\non scale 2\n", 2 }, { "model A\npower write\n", 2 }, { "model A\ndp 5 power write\n", 2 }, { "model A\ndp 5 power ignore\n", 2 },
+        { "model A\ndp 0 on\n", 2 }, { "model A\ndp 256 on\n", 2 }, { "model A\ndp on 1\n", 2 }, { "model A\ndp 1\n", 2 }, { "model A\ndp 1 colour\n", 2 }, { "model A\ndp 1 on\ndp 1 on\n", 3 },
+        { "model A\ndp 1 on write\ndp 2 on write\n", 3 }, { "model A\nattr 0x10000 0 on\n", 2 }, { "model A\nattr 6 0 on write\n", 2 }, { "model A\nattr 6 0 on write u7\n", 2 },
+        { "model A\nattr 6 maker 1 on\n", 2 }, { "model A\non-join read 6 0 u8 1\n", 2 }, { "model A\non-join write 6 0 u8 256\n", 2 }, { "model A\non-join write 6 0 bool 1 now\n", 2 },
+        { "model A\nkind lamp\n", 2 }, { "model A\nkind light bright\n", 2 }, { "model A\nclock 1999\n", 2 }, { "model A\nsay hello\n", 2 }, { "model A\npower scale 0.1\x01\n", 2 },
+    };
+    for (int i = 0; i < (int)(sizeof T / sizeof T[0]); i++) {
+        drv_error_t e;
+        drv_t *d = drv_exact(T[i].text, (int)strlen(T[i].text), &e);
+        if (!d != !!T[i].line || (!d && (!e.why || e.line != (T[i].line < 0 ? 0 : T[i].line)))) FAIL("drivers: case %d: line %d, %s", i, e.line, e.why ? e.why : "right");
+        free(d);
+    }
+    drv_error_t e;
+    static const char VALVE[] = "model TS0601\nmaker One\nmaker Two \ndp 2 target scale 0.1 write\ndp 13 battery\nhumidity ignore\n";
+    drv_t *d = drv_exact(VALVE, sizeof VALVE - 1, &e);
+    if (!d || strcmp(d->maker[1], "Two") || d->makers != 2 || d->guess != FIG_THING_THERMOSTAT || d->given != (FIG_THING_TARGET | FIG_THING_BATTERY) || d->write != FIG_THING_TARGET ||
+        d->off != FIG_THING_HUMIDITY || d->n != 3 || d->r[0].dp != 2 || d->r[0].type != 2 || d->r[0].scale != 0.1f) FAIL("drivers: a valve isn't read as it's written");
+    free(d);
+    char n[DRV_NAME];
+    if (!drv_name("Tuya  Valve (2).txt", n) || strcmp(n, "tuya-valve-2")) FAIL("drivers: a name: %s", n);
+    if (drv_name("....txt", n) || drv_name("", n)) FAIL("drivers: no name is one");
+    if (!drv_name("a-name-that-is-longer-than-fits.txt", n) || strlen(n) >= sizeof n) FAIL("drivers: a long name");
+}
+static void fuzz_drivers(int runs)
+{
+    static const char *const W[] = { "model", "maker", "kind", "clock", "dp", "attr", "on-join", "write", "scale", "invert", "ignore", "enum", "on", "level", "warmth", "position", "target", "temperature",
+                                     "humidity", "power", "battery", "active", "light", "thermostat", "u8", "s16", "bool", "0", "1", "2", "255", "2000", "0x0201", "0xFFFF", "-1", "0.1", "10000", "99999999999", "#", "\t", "A", "\xC3\xA9" };
+    static const char *const L[] = { "maker B", "kind motion", "dp 7 active enum", "dp 3 temperature scale 0.1", "attr 0x0201 1 target write s16", "power scale 0.5", "on-join write 6 0 u8 9", "clock 2000", "# so" };
+    int good = 0;
+    drv_cases();
+    for (int k = 0; k < runs; k++) {
+        char b[DRV_TEXT_MAX + 64];
+        int n = 0;
+        drv_error_t e;
+        if (rnd() % 4) n = snprintf(b, sizeof b, "model A%s", rnd() % 8 ? "\n" : " ");
+        for (int l = rnd() % 40; l > 0; l--) {
+            if (rnd() % 8) n += snprintf(b + n, sizeof b - (size_t)n, "%s", L[rnd() % (sizeof L / sizeof L[0])]);         // (a right one)
+            else for (int w = 1 + rnd() % (rnd() % 16 ? 6 : 40); w > 0 && n < (int)sizeof b - 32; w--) n += snprintf(b + n, sizeof b - (size_t)n, "%s ", W[rnd() % (sizeof W / sizeof W[0])]);
+            if (n < (int)sizeof b - 32) b[n++] = '\n';
+            if (rnd() % 3) break;                              // (short ones mostly: more of them are right)
+        }
+        for (int m = rnd() % 16 ? 0 : rnd() % 8; m > 0 && n; m--) b[rnd() % (unsigned)n] = (char)rnd();
+        if (n && !(rnd() % 8)) n = (int)(rnd() % (unsigned)n);
+        drv_t *d = drv_exact(b, n, &e);
+        if (!d != !!e.why) FAIL("drivers: run %d: neither right nor wrong", k);
+        if (!d) continue;
+        good++;
+        if (!d->model[0] || d->n > DRV_RULES || d->makers > DRV_MAKERS || d->kind > FIG_THING_SMOKE || d->guess < 0 || d->guess > FIG_THING_OTHER) FAIL("drivers: run %d: out of its limits", k);
+        for (int i = 0; i < d->n; i++) if (!(d->r[i].scale >= 0.0001f && d->r[i].scale <= 10000) || d->r[i].from > DRV_JOIN) FAIL("drivers: run %d: rule %d", k, i);
+        free(d);
+    }
+    printf("fuzz: %d drivers' files, %d of them right\n", runs, good);
+    if (!good) FAIL("drivers: none was right");
+}
+
 int main(int argc, char **argv)
 {
     int n = argc > 1 ? atoi(argv[1]) : 20000;
     rng = argc > 2 ? strtoull(argv[2], NULL, 0) : 0x9E3779B97F4A7C15ull;
     fuzz_cdinfo(n * 5);
     fuzz_store(n / 10);
+    fuzz_drivers(n * 5);
     printf("fuzz: %s\n", fails ? "FAILED" : "PASS");
     return fails ? 1 : 0;
 }

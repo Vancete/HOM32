@@ -20,6 +20,7 @@ follows about other kinds was tested with made-up ones in the simulator, which s
 | A light, blinds, a thermostat | the value as the whole screen | `hub/control.c` |
 | Add a device | a search of three minutes; the devices as they come, to be named with a tap | `hub/pair.c` |
 | Settings › Zigbee | the network, the radio's channels, Start over | `hub/pair.c` |
+| Settings › Zigbee › Drivers | the files that say how a device strays from the standard: those installed, those on the memory card | `hub/drivers_ui.c`, `hub/drivers.c` |
 
 A swipe up on the face or the left or the right button opens Home; what each button does is the user's (Settings › Buttons,
 `sys/buttons.c`), and one of them can switch a light or a plug, also with the screen off. Water or smoke
@@ -68,7 +69,8 @@ that sleep, and the Zigbee Device Object.
 2. What it has makes **things**: a double switch is two, a motion sensor with a thermometer is one. Clusters used: On/Off,
    Level, Color (white only), Window Covering, Thermostat, Temperature, Humidity, Occupancy, IAS Zone (doors, motion,
    water, smoke), Electrical Measurement or Metering, Power Configuration, and Aqara's own attribute reports.
-3. Each cluster is bound to the hub, told when to report, and read once. An alarm sensor is enrolled.
+3. Each cluster is bound to the hub, told when to report, and read once. An alarm sensor is enrolled. A device with a driver
+   is told what that says too, and what it says is read the driver's way.
 4. It speaks for itself from then on. After the hub changes something it is read again 2 s later (20 s for blinds), so the
    screen ends up showing what really happened.
 5. **Not answering.** One with mains power that is quiet for 15 minutes is asked; silent, it shows "Not answering" and is
@@ -83,8 +85,9 @@ keeps its place among the 40 only until a real device needs it.
 ## What it doesn't do
 
 - **Colour.** A colour bulb has its brightness and its white, not its hues.
-- **Tuya's own protocol** (cluster 0xEF00: many cheap thermostats, blinds and presence sensors that call themselves
-  `TS0601`). They join, show as a device with nothing to say, and can be removed.
+- **Tuya's own protocol without a driver** (cluster 0xEF00: many cheap thermostats, blinds and presence sensors that call
+  themselves `TS0601`). They join and show as a device with nothing to say, until a text file says what their data points are:
+  [docs/drivers.md](../../docs/drivers.md).
 - **Remotes and wall buttons** as such: they join; what they press does nothing yet.
 - **Automations, scenes, groups.** Every light off is a command to each.
 - **Updating a device's firmware**, Green Power, Touchlink, install codes.
@@ -99,11 +102,10 @@ keeps its place among the 40 only until a real device needs it.
    (`h5-real.scn`): how they behave on the air, and what the Nous plug divides its watts by, is still to be seen.
 2. **Which thermometer the face shows**, once a home has several: now the first in the list.
 3. **Notices that compare two things** ("it is warmer outside than in"), the first automation a real home asked for.
-4. **Device files.** A text file from the memory card that says how a device strays from the standard:
-   [device-files.md](device-files.md), a proposal.
-5. **Thread.** OpenThread is in ESP-IDF. One 802.15.4 radio serves one network at a time: Zigbee and Thread together need
-   both on the same channel and a library that shares the radio, or a second chip.
-6. **Matter.** A controller keeps certificates and a session for each device over Wi-Fi and Thread. Whether that fits in
+4. **A real Tuya device** with a driver ([device-files.md](device-files.md)): so far only made-up ones.
+5. **The weather** outside, from Open-Meteo: [weather.md](weather.md).
+6. **Thread**: not beside Zigbee on this chip. The review, with what it takes and the ways there are: [thread.md](thread.md).
+7. **Matter.** A controller keeps certificates and a session for each device over Wi-Fi and Thread. Whether that fits in
    what is left of this chip's 512 KB wasn't measured, and it is doubtful. What surely fits is a panel for a controller that
    lives somewhere else in the house, as a driver over the HTTPS client.
 
@@ -115,7 +117,7 @@ firmware, and a slot has 1.5 MB free. What is short is RAM (about 150 KB free wi
 50 KB while it runs), and a card doesn't change that. What isn't used costs no RAM now either: the stack starts only
 when there is a network.
 
-Good uses of the card: device files, a copy of the devices' names and rooms, a record of temperatures, and whole firmwares to
+Good uses of the card: drivers (it is where they come from today), a copy of the devices' names and rooms, a record of temperatures, and whole firmwares to
 install from it. If Thread or Matter ever don't fit beside Zigbee, that last one is the way: a firmware for each, on the
 card, one installed at a time.
 
@@ -123,4 +125,5 @@ card, one installed at a time.
 
 `zb` lists the network and its devices, `zb open [S]` and `zb close` let devices in. The simulator's words (`zb add bulb
 lamp`, `zb say`, `zb mute` …) are in AGENTS.md; `tools/host/scenarios-480/h1-devices.scn`, `h2-network.scn`,
-`h3-forget.scn`, `h4-chance.scn` and `h5-real.scn` play all of the above; the last with the descriptors of real devices.
+`h3-forget.scn`, `h4-chance.scn`, `h5-real.scn` and `h12-drivers.scn` play all of the above; `h5` with the descriptors of real
+devices. `driver` lists the drivers, and `driver watch` prints what every device says.

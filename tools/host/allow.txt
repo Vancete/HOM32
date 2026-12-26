@@ -11,3 +11,4 @@ neutral-tint | * | (120, 112, 99)  # found: the same pill blend, a row-sized pil
 neutral-tint | * | (85, 80, 70)  # found: the same pill blend, mid-tap
 neutral-tint | * | (90, 84, 74)  # found: the slice chart's rest under a warm seed mid-drag: the same blend
 neutral-tint | * | (70, 65, 58)  # found: the slice chart's rest under a warm seed while its ring lights: the same pill blend
+idle | splash | *  # the first screen after a start is one wait with a turning ring, 10 s at most and once a start; it goes through .draw_moving, so only the ring's square is sent (sys/splash.c)

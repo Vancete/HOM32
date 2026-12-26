@@ -6,6 +6,10 @@
 // bound to the hub and told when to report, and read once. From there on it speaks for itself. All of it is kept on flash
 // (fig_store.h, "zb/" and its address), so after a restart the hub knows its devices before it has heard them.
 //
+// A device that strays from the standard has a driver (drivers.h), which is laid over it here: d->k is what the device said of
+// itself and stays so; kind_of, fn_of and got() are what the driver makes of it. Tuya's own protocol (cluster 0xEF00) is read
+// for those whose driver says what its data points are.
+//
 // Everything a frame claims about its own length is checked: what comes in is whatever a radio within reach sent.
 #include "zigbee.h"
 
@@ -26,7 +30,7 @@ static const char *TAG = "zigbee";
 
 enum { C_BASIC = 0x0000, C_POWER = 0x0001, C_ONOFF = 0x0006, C_LEVEL = 0x0008, C_TIME = 0x000A, C_OTA = 0x0019, C_CHECKIN = 0x0020, C_COVER = 0x0102,
        C_THERMO = 0x0201, C_COLOR = 0x0300, C_TEMP = 0x0402, C_HUMID = 0x0405, C_OCCUPIED = 0x0406, C_IAS = 0x0500, C_METER = 0x0702, C_ELECTRIC = 0x0B04,
-       C_AQARA = 0xFCC0 };
+       C_AQARA = 0xFCC0, C_TUYA = 0xEF00 };
 enum { G_READ = 0x00, G_READ_RSP = 0x01, G_WRITE = 0x02, G_WRITE_RSP = 0x04, G_REPORTING = 0x06, G_REPORTING_RSP = 0x07, G_REPORT = 0x0A, G_DEFAULT_RSP = 0x0B };
 enum { T_BOOL = 0x10, T_MAP8 = 0x18, T_U8 = 0x20, T_U16 = 0x21, T_U32 = 0x23, T_S16 = 0x29, T_S24 = 0x2A, T_S32 = 0x2B, T_ENUM16 = 0x31, T_UTC = 0xE2, T_IEEE = 0xF0 };
 
@@ -64,9 +68,12 @@ typedef struct {
     uint8_t lqi;
     bool fresh, asked, reach, failed;    // it came while the pairing page is open; a question is out; it answers; it said nothing
     bool stale;                          // known from flash, and its values not read since
+    bool lit;                            // it's on, as far as was said or asked (for one whose driver sets its brightness apart)
+    uint8_t untold;                      // a driver came after it did: how often it's still tried to tell it, once it's awake
     uint8_t rounds;                      // … how often one on a battery was asked for them, and when it is again
     double again;
     uint16_t sentTo;                     // the cluster the question was about
+    const drv_t *drv;                    // its driver, or NULL
     double due, heard, back, still;      // the next step or its giving up; its last word; a value to read again; a motion's end
     uint8_t backSlot;
     uint16_t backWhat;
@@ -132,14 +139,48 @@ static void drop(device_t *d)
     net.devices = nd; ver++;
 }
 
+// ----- its driver's say (drivers.h) -----
+
+/// What slot s is.
+static int kind_of(const device_t *d, int s)
+{
+    const int k = d->k.s[s].kind;
+    if (!d->drv || k != d->k.s[0].kind) return k;             // (a double switch's two are both what the file says)
+    return d->drv->kind >= 0 ? d->drv->kind : k == FIG_THING_OTHER && !s ? d->drv->guess : k;
+}
+/// What it has by the standard, but for what its driver brings from elsewhere or doesn't want.
+static uint16_t fn_of(const device_t *d, int s)
+{
+    const uint16_t fn = d->k.s[s].fn, gone = d->drv ? d->drv->given | d->drv->off : 0;
+    return gone & FIG_THING_POWER ? fn & ~(gone | F_METER) : fn & ~gone;
+}
+/// The rule for a value: of the standard's (from DRV_STD), or the one it's set through (from DRV_DP: either kind).
+static const drv_rule_t *rule_for(const device_t *d, int from, uint16_t what)
+{
+    for (int i = 0; d->drv && i < d->drv->n; i++) {
+        const drv_rule_t *r = &d->drv->r[i];
+        if (r->what == what && (from == DRV_STD ? r->from == DRV_STD : r->write)) return r;
+    }
+    return NULL;
+}
+static float percent(uint16_t what) { return what & (FIG_THING_LEVEL | FIG_THING_WARMTH | FIG_THING_POSITION) ? 100 : 1; }   // (a file counts these to 100, a thing to 1)
+/// A value turned round (its own inverse), and within its limits.
+static float turned(uint16_t what, bool invert, float v)
+{
+    const float top = what & (FIG_THING_ON | FIG_THING_ACTIVE | FIG_THING_LEVEL | FIG_THING_WARMTH | FIG_THING_POSITION) ? 1 : what & (FIG_THING_HUMIDITY | FIG_THING_BATTERY) ? 100 : 0;
+    if (what & (FIG_THING_ON | FIG_THING_ACTIVE)) v = v != 0;
+    if (invert) v = top - v;
+    return !top ? (v < -1e6f ? -1e6f : v > 1e6f ? 1e6f : v) : v < 0 ? 0 : v > top ? top : v;
+}
+
 // ----- its things -----
 
 /// The slot whose thing shows what slot s has: a switch, a light or a blind is its own; what only measures belongs to the
 /// device's first acting one, or all of it together is one sensor.
 static int owner(const device_t *d, int s)
 {
-    if (d->k.s[s].kind <= FIG_THING_THERMOSTAT) return s;
-    for (int i = 0; i < d->k.n; i++) if (d->k.s[i].kind <= FIG_THING_THERMOSTAT) return i;
+    if (kind_of(d, s) <= FIG_THING_THERMOSTAT) return s;
+    for (int i = 0; i < d->k.n; i++) if (kind_of(d, i) <= FIG_THING_THERMOSTAT) return i;
     return 0;
 }
 static void id_of(const device_t *d, int s, char out[24])
@@ -168,12 +209,13 @@ static void thing_of(const device_t *d, int s, fig_thing_t *t)
     const fig_thing_t *now = fig_thing(id);
     if (now) *t = *now;
     else { memset(t, 0, sizeof *t); snprintf(t->id, sizeof t->id, "%s", id); }
-    int kind = d->k.s[s].kind;
-    if (kind > FIG_THING_THERMOSTAT)                       // of several sensors in one, the one that raises an alarm names it
-        for (int i = 0; i < d->k.n; i++) if (d->k.s[i].kind != FIG_THING_OTHER && (kind == FIG_THING_OTHER || d->k.s[i].kind > kind)) kind = d->k.s[i].kind;
+    int kind = kind_of(d, s);
+    if (kind > FIG_THING_THERMOSTAT && !(d->drv && d->drv->kind >= 0))      // of several sensors in one, the one that raises an alarm names it
+        for (int i = 0; i < d->k.n; i++) { const int o = kind_of(d, i); if (o != FIG_THING_OTHER && (kind == FIG_THING_OTHER || o > kind)) kind = o; }
     if (!now || (t->kind != kind && !strcmp(t->name, fig_thing_kind_name(t->kind)))) snprintf(t->name, sizeof t->name, "%s", fig_thing_kind_name(kind));
     t->kind = (uint8_t)kind;
-    t->can = d->k.s[s].fn & (FIG_THING_ON | FIG_THING_LEVEL | FIG_THING_WARMTH | FIG_THING_POSITION | FIG_THING_TARGET);
+    t->can = fn_of(d, s) & (FIG_THING_ON | FIG_THING_LEVEL | FIG_THING_WARMTH | FIG_THING_POSITION | FIG_THING_TARGET);
+    if (d->drv && s == owner(d, 0)) t->can |= d->drv->write;
     t->reachable = d->reach;
 }
 static void show(const device_t *d)
@@ -217,6 +259,25 @@ static fig_err_t send(device_t *d, uint8_t ep, uint16_t cluster, bool own, uint8
     if (n) memcpy(f + 3, body, n);
     return zbp_send(d->k.nwk, ep, cluster, f, n + 3);
 }
+/// A global command about an attribute of a maker's own (maker 0: of the standard's).
+static fig_err_t send_maker(device_t *d, uint8_t ep, uint16_t cluster, uint16_t maker, uint8_t cmd, const uint8_t *body, int n)
+{
+    uint8_t f[5 + 16];
+    if (!maker) return send(d, ep, cluster, false, cmd, body, n);
+    if (n > 16) return FIG_ERR_TOO_BIG;
+    f[0] = 0x14; f[1] = (uint8_t)maker; f[2] = maker >> 8; f[3] = ++seq; f[4] = cmd;
+    memcpy(f + 5, body, n);
+    return zbp_send(d->k.nwk, ep, cluster, f, n + 5);
+}
+/// ATTRIBUTE TYPE VALUE, as a write has it.
+static int typed(uint8_t *b, uint16_t attr, uint8_t type, int32_t v)
+{
+    const int n = type == 0x10 || type == 0x18 || type == 0x20 || type == 0x28 || type == 0x30 ? 1 : type == 0x23 || type == 0x2B ? 4 : 2;
+    uint8_t *p = b;
+    put16(&p, attr); *p++ = type;
+    for (int i = 0; i < n; i++) *p++ = (uint8_t)((uint32_t)v >> (8 * i));
+    return (int)(p - b);
+}
 /// An answer to its frame `seqno`: to = 0 for the global ones, 1 a cluster's own command.
 static void answer(device_t *d, uint8_t ep, uint16_t cluster, bool own, bool toServer, uint8_t seqno, uint8_t cmd, const uint8_t *body, int n)
 {
@@ -255,14 +316,39 @@ static const value_t VALUES[] = {
 // Setting a device up is a row of steps for each of its slots; those it has no use for are passed over:
 //   an alarm sensor: where to send its alarms (our address), "you're enrolled", what it watches
 //   power: its scale     a white light: its ends     then for each value: bind its cluster, how to report, read it
-enum { S_CIE, S_ENROLL, S_ZONE, S_SCALE, S_WHITE, S_VALUES, NSTEPS = S_VALUES + 3 * NVALUES };
+//   and what its driver says, once: what it must be told as it joins     its own attributes: bind, read     Tuya's: say it all
+enum { S_CIE, S_ENROLL, S_ZONE, S_SCALE, S_WHITE, S_VALUES, S_JOIN = S_VALUES + 3 * NVALUES, S_ATTR = S_JOIN + DRV_JOINS, S_TUYA = S_ATTR + 2 * DRV_ATTRS, NSTEPS };
+static bool binds(int step) { return step >= S_ATTR ? step < S_TUYA && !((step - S_ATTR) & 1) : step >= S_VALUES && step < S_JOIN && !((step - S_VALUES) % 3); }
+
+/// The driver's steps: the n-th of its rules of a sort.
+static const drv_rule_t *nth(const drv_t *v, int from, int n) { for (int i = 0; i < v->n; i++) if (v->r[i].from == from && !n--) return &v->r[i]; return NULL; }
+static bool driver_step(device_t *d, int step, bool readsOnly)
+{
+    const uint8_t ep = d->k.s[0].ep;
+    const drv_rule_t *r;
+    uint8_t b[8];
+    if (step == S_TUYA) {
+        if (!nth(d->drv, DRV_DP, 0)) return false;
+        d->sentTo = C_TUYA;
+        return send(d, ep, C_TUYA, true, 0x03, NULL, 0) == FIG_OK;
+    }
+    const bool join = step < S_ATTR;
+    if (!(r = nth(d->drv, join ? DRV_JOIN : DRV_ATTR, join ? step - S_JOIN : (step - S_ATTR) / 2)) || (readsOnly && (join || binds(step)))) return false;
+    d->sentTo = r->cluster;
+    if (join) return send_maker(d, ep, r->cluster, r->maker, G_WRITE, b, typed(b, r->attr, r->type, r->n)) == FIG_OK;
+    if (binds(step)) return zbp_bind(d->k.ieee, d->k.nwk, ep, r->cluster) == FIG_OK;
+    b[0] = (uint8_t)r->attr; b[1] = r->attr >> 8;
+    return send_maker(d, ep, r->cluster, r->maker, G_READ, b, 2) == FIG_OK;
+}
 
 /// Step `step` of slot s: true when it asked something (d->sentTo: about which cluster).
 static bool setup_step(device_t *d, int s, int step, bool readsOnly)
 {
     const slot_t *k = &d->k.s[s];
     uint8_t b[24], *p = b;
+    const uint16_t fn = fn_of(d, s);
     fig_err_t e;
+    if (step >= S_JOIN) return d->drv && !s && driver_step(d, step, readsOnly);
     switch (step) {
     case S_CIE: {
         if (readsOnly || !(k->fn & F_IAS)) return false;
@@ -282,18 +368,18 @@ static bool setup_step(device_t *d, int s, int step, bool readsOnly)
         d->sentTo = C_IAS;
         return read_attrs(d, k->ep, C_IAS, (const uint16_t[]){ 0x0001, 0x0002 }, 2) == FIG_OK;
     case S_SCALE: {
-        if (readsOnly || !(k->fn & (FIG_THING_POWER | F_METER))) return false;
-        const bool m = k->fn & F_METER;
+        if (readsOnly || !(fn & (FIG_THING_POWER | F_METER))) return false;
+        const bool m = fn & F_METER;
         d->sentTo = m ? C_METER : C_ELECTRIC;
         return read_attrs(d, k->ep, d->sentTo, m ? (const uint16_t[]){ 0x0301, 0x0302 } : (const uint16_t[]){ 0x0604, 0x0605 }, 2) == FIG_OK;
     }
     case S_WHITE:
-        if (readsOnly || !(k->fn & FIG_THING_WARMTH)) return false;
+        if (readsOnly || !(fn & FIG_THING_WARMTH)) return false;
         d->sentTo = C_COLOR;
         return read_attrs(d, k->ep, C_COLOR, (const uint16_t[]){ 0x400B, 0x400C }, 2) == FIG_OK;
     }
     const int v = (step - S_VALUES) / 3, op = (step - S_VALUES) % 3;
-    if (v < 0 || v >= NVALUES || !(k->fn & VALUES[v].fn) || (readsOnly && op < 2)) return false;
+    if (v < 0 || v >= NVALUES || !(fn & VALUES[v].fn) || (readsOnly && op < 2)) return false;
     const value_t *w = &VALUES[v];
     d->sentTo = w->cluster;
     if (op == 0) {
@@ -318,6 +404,7 @@ static bool setup_step(device_t *d, int s, int step, bool readsOnly)
 static bool sleepy(const device_t *d) { return d->k.power == 3 || d->k.power == 0; }
 static void next(device_t *d, int at, double in) { d->at = (uint8_t)at; d->i = 0; d->tries = 0; d->asked = false; d->due = fig_now() + in; ver++; }
 static void begin(device_t *d, double in) { d->failed = false; next(d, AT_WAIT, in); }
+static int first(const device_t *d) { return d->untold ? AT_SETUP : AT_REFRESH; }      // what one that's known is asked: all of it when its driver is new
 
 static void finish(device_t *d)
 {
@@ -325,7 +412,7 @@ static void finish(device_t *d)
     next(d, AT_READY, 0);
     d->due = 0;
     if (was) return;
-    if (!d->k.n) { d->k.n = 1; d->k.s[0] = (slot_t){ .ep = d->n ? d->eps[0] : 1, .kind = FIG_THING_OTHER }; }   // (it's here, and can be removed)
+    d->untold = 0;
     for (int s = 0; s < d->k.n; s++) if (d->k.s[s].fn & F_IAS && d->k.s[s].kind == FIG_THING_OTHER) d->k.s[s].kind = FIG_THING_DOOR;
     d->reach = true;
     show(d); name_it(d); save(d);
@@ -364,7 +451,11 @@ static void answered(device_t *d)
     switch (d->at) {
     case AT_ENDPOINTS: next(d, AT_CLUSTERS, 0); break;
     case AT_CLUSTERS: case AT_SETUP: case AT_REFRESH: d->i++; d->tries = 0; d->asked = false; d->due = fig_now(); ver++; break;
-    case AT_BASIC: show(d); next(d, AT_SETUP, 0); break;
+    case AT_BASIC:                                            // (one with nothing of use has a slot too: it's here, a driver may say what it is, and it can be removed)
+        if (!d->k.n) { d->k.n = 1; d->k.s[0] = (slot_t){ .ep = d->n ? d->eps[0] : 1, .kind = FIG_THING_OTHER, .mul = 1, .div = 1 }; }
+        d->drv = drv_for(d->k.maker, d->k.model);
+        show(d); next(d, AT_SETUP, 0);
+        break;
     default: break;
     }
 }
@@ -380,7 +471,12 @@ static void unanswered(device_t *d)
         next(d, AT_READY, 0); d->due = 0;
         return;
     }
-    if (d->at == AT_REFRESH) { if (d->reach && !sleepy(d)) { d->reach = false; show(d); } finish(d); return; }   // (mains and silent: it's off at the wall)
+    if (d->at == AT_SETUP && d->untold && sleepy(d)) {       // it went back to sleep: from the start when it next speaks
+        d->untold--;
+        next(d, AT_READY, 0); d->due = 0; d->stale = true;
+        return;
+    }
+    if (d->at == AT_REFRESH && d->i % NSTEPS < S_JOIN) { if (d->reach && !sleepy(d)) { d->reach = false; show(d); } finish(d); return; }   // (mains and silent: it's off at the wall)
     answered(d);                                             // without it, then
 }
 
@@ -439,7 +535,7 @@ static float cell_pct(int mv)            // a 3 V cell's charge, roughly: they s
     return p < 0 ? 0 : p > 100 ? 100 : p;
 }
 /// A value of slot s's: into its thing, and told only when it changed something.
-static void got(device_t *d, int s, uint16_t what, float v)
+static void put(device_t *d, int s, uint16_t what, float v)
 {
     const int o = owner(d, s);
     fig_thing_t was, t;
@@ -454,16 +550,31 @@ static void got(device_t *d, int s, uint16_t what, float v)
     case FIG_THING_TARGET: t.target = v; break;
     case FIG_THING_TEMPERATURE: t.temperature = v; break;
     case FIG_THING_HUMIDITY: t.humidity = v; break;
-    case FIG_THING_ACTIVE:
-        t.active = v > 0.5f;
-        // a motion sensor that never says "over" (Aqara's) is over after a while without another
-        d->still = t.active && t.kind == FIG_THING_MOTION ? fig_now() + (strncmp(d->k.model, "lumi.", 5) ? 600 : 90) : 0;
-        break;
+    case FIG_THING_ACTIVE: t.active = v > 0.5f; d->still = 0; break;
     case FIG_THING_POWER: t.power = v; break;
     case FIG_THING_BATTERY: t.battery = v; break;
     }
     if (d->back > 0 && d->backWhat == what && d->backSlot == o) d->back = 0;
     if (memcmp(&was, &t, sizeof t)) fig_thing_report(&ZIGBEE, &t);
+}
+/// … said the standard way: not when its driver has it from elsewhere, and corrected when the driver says how.
+static void got(device_t *d, int s, uint16_t what, float v)
+{
+    if (d->drv) {
+        const drv_rule_t *r = rule_for(d, DRV_STD, what);
+        if ((d->drv->given | d->drv->off) & what) return;
+        if (r) v = turned(what, r->invert, v * r->scale);
+    }
+    put(d, s, what, v);
+    // a motion sensor that never says "over" (Aqara's) is over after a while without another
+    if (what == FIG_THING_ACTIVE && v > 0.5f && kind_of(d, s) == FIG_THING_MOTION) d->still = fig_now() + (strncmp(d->k.model, "lumi.", 5) ? 600 : 90);
+}
+/// … as its driver finds it: a data point's or an attribute's number.
+static void got_by(device_t *d, const drv_rule_t *r, float raw)
+{
+    const float v = turned(r->what, r->invert, raw * r->scale / percent(r->what));
+    if (r->what == FIG_THING_ON) d->lit = v > 0.5f;
+    put(d, 0, r->what, v);
 }
 static int slot_with(const device_t *d, uint8_t ep, uint16_t fn)
 {
@@ -549,10 +660,21 @@ static void zone_status(device_t *d, int s, uint16_t st)
     got(d, s, FIG_THING_ACTIVE, st & 3 ? 1 : 0);
     if (st & 8 && !(d->k.s[s].fn & FIG_THING_BATTERY)) got(d, s, FIG_THING_BATTERY, 5);          // ("battery low" is all some say)
 }
-static void heard_attr(device_t *d, uint8_t ep, uint16_t cluster, uint16_t id, const attr_t *a)
+static void heard_attr(device_t *d, uint8_t ep, uint16_t cluster, uint16_t maker, uint16_t id, const attr_t *a)
 {
     int s;
     const float v = (float)a->v;
+    if (drv_watching()) {
+        char w[40] = "";
+        if (a->s) words_of(a, w, sizeof w);
+        printf("@HEARD %04x endpoint %d attr 0x%04X 0x%04X", d->k.nwk, ep, cluster, id);
+        if (maker) printf(" maker 0x%04X", maker);
+        if (a->number) printf(" = %lld\n", (long long)a->v); else printf(" = \"%s\"\n", w);
+    }
+    for (int i = 0; d->drv && a->number && d->k.n && i < d->drv->n; i++) {
+        const drv_rule_t *r = &d->drv->r[i];
+        if (r->from == DRV_ATTR && r->cluster == cluster && r->attr == id && (!r->maker || r->maker == maker)) { got_by(d, r, v); return; }
+    }
     if (cluster == C_BASIC) {
         if (id == 0x0004 && a->s) words_of(a, d->k.maker, sizeof d->k.maker);
         else if (id == 0x0005 && a->s) words_of(a, d->k.model, sizeof d->k.model);
@@ -622,16 +744,26 @@ static void heard_ias(device_t *d, const zb_event_t *e, uint8_t seqno, uint8_t c
         answer(d, e->ep, C_IAS, true, true, seqno, 0x00, b, 2);
     } else if (cmd == 0x00 && n >= 2 && s >= 0) zone_status(d, s, p[0] | p[1] << 8);
 }
+#define Y2000 946684800                  // 2000-01-01, in seconds since 1970
+/// The time in seconds since 1970, and how far ahead of it the clock here is (summer time counted in). False: not set.
+static bool clock_now(uint32_t *utc, int *off)
+{
+    const time_t now = time(NULL);
+    if (now < 1700000000) return false;
+    struct tm l, g;
+    localtime_r(&now, &l); gmtime_r(&now, &g);
+    *utc = (uint32_t)now;
+    *off = (l.tm_hour - g.tm_hour) * 3600 + (l.tm_min - g.tm_min) * 60;
+    if (l.tm_yday != g.tm_yday) *off += (l.tm_year != g.tm_year ? l.tm_year > g.tm_year : l.tm_yday > g.tm_yday) ? 86400 : -86400;
+    return true;
+}
 /// The clock some thermostats keep by: seconds since 2000, in UTC and here.
 static bool time_attr(uint16_t id, uint8_t **p)
 {
-    const time_t now = time(NULL);
-    if (now < 1700000000) return false;                      // (not set)
-    const uint32_t t = (uint32_t)(now - 946684800);
-    struct tm l, g;
-    localtime_r(&now, &l); gmtime_r(&now, &g);
-    int off = (l.tm_hour - g.tm_hour) * 3600 + (l.tm_min - g.tm_min) * 60;
-    if (l.tm_yday != g.tm_yday) off += (l.tm_year != g.tm_year ? l.tm_year > g.tm_year : l.tm_yday > g.tm_yday) ? 86400 : -86400;
+    uint32_t t;
+    int off;
+    if (!clock_now(&t, &off)) return false;
+    t -= Y2000;
     switch (id) {
     case 0x0000: *(*p)++ = 0; *(*p)++ = T_UTC; put32(p, t); return true;
     case 0x0001: *(*p)++ = 0; *(*p)++ = T_MAP8; *(*p)++ = 0x03; return true;           // master, synchronised
@@ -651,6 +783,61 @@ static void asked_for(device_t *d, const zb_event_t *e, uint8_t seqno, bool toSe
     }
     answer(d, e->ep, e->cluster, false, toServer, seqno, G_READ_RSP, b, (int)(o - b));
 }
+
+// ----- Tuya's own protocol, in cluster 0xEF00: numbered data points (dp), each a type, a length and its bytes, the highest first -----
+
+enum { TU_SET = 0x00, TU_RESPONSE = 0x01, TU_REPORT = 0x02, TU_STATUS = 0x05, TU_STATUS2 = 0x06, TU_TIME = 0x24, TU_ONLINE = 0x25 };
+enum { TU_BOOL = 1, TU_VALUE = 2, TU_ENUM = 4, TU_BITS = 5 };
+static uint8_t *big32(uint8_t *p, uint32_t v) { for (int i = 24; i >= 0; i -= 8) *p++ = (uint8_t)(v >> i); return p; }
+static void heard_tuya(device_t *d, uint8_t ep, uint8_t cmd, const uint8_t *p, int n)
+{
+    uint8_t b[12], *o = b;
+    uint32_t t;
+    int off;
+    if (n < 2) return;
+    const uint8_t *const head = p, *const end = p + n;
+    p += 2;                                                  // (its own count of messages, or a length it repeats)
+    switch (cmd) {
+    case TU_RESPONSE: case TU_REPORT: case TU_STATUS: case TU_STATUS2:
+        while (end - p >= 4) {
+            const uint8_t dp = p[0], type = p[1];
+            const int len = p[2] << 8 | p[3];
+            p += 4;
+            if (end - p < len) return;
+            const bool number = ((type == TU_BOOL || type == TU_ENUM) && len == 1) || (type == TU_VALUE && len == 4) || (type == TU_BITS && len >= 1 && len <= 4);
+            uint32_t v = 0;
+            for (int i = 0; number && i < len; i++) v = v << 8 | p[i];
+            if (drv_watching()) {
+                printf("@HEARD %04x dp %d %s", d->k.nwk, dp, type == TU_BOOL ? "bool" : type == TU_VALUE ? "value" : type == TU_ENUM ? "enum" : type == TU_BITS ? "bits" : type == 3 ? "text" : "raw");
+                if (number) printf(" = %d\n", (int)(int32_t)v);
+                else { printf(" ="); for (int i = 0; i < len && i < 24; i++) printf(" %02x", p[i]); printf("\n"); }
+            }
+            for (int i = 0; d->drv && number && d->k.n && i < d->drv->n; i++) {
+                const drv_rule_t *r = &d->drv->r[i];
+                if (r->from == DRV_DP && r->dp == dp) got_by(d, r, (float)(int32_t)v);
+            }
+            p += len;
+        }
+        break;
+    case TU_TIME:                                            // "what time is it?": here and in UTC, for its display and its week's plan
+        if (!clock_now(&t, &off)) return;
+        if (d->drv && d->drv->since2000) t -= Y2000;
+        put16(&o, 8);
+        o = big32(big32(o, t), t + (uint32_t)off);
+        send(d, ep, C_TUYA, true, TU_TIME, b, (int)(o - b));
+        break;
+    case TU_ONLINE: b[0] = head[0]; b[1] = head[1]; b[2] = 1; send(d, ep, C_TUYA, true, TU_ONLINE, b, 3); break;      // "is there a network?": yes
+    }
+}
+/// A data point asked for.
+static fig_err_t tuya_set(device_t *d, uint8_t dp, uint8_t type, int32_t v)
+{
+    seq++;
+    uint8_t f[3 + 6 + 4] = { 0x11, seq, TU_SET, 0, seq, dp, type, 0, type == TU_VALUE ? 4 : 1 };
+    if (type == TU_VALUE) big32(f + 9, (uint32_t)v); else f[9] = (uint8_t)v;
+    return zbp_send(d->k.nwk, d->k.s[0].ep, C_TUYA, f, type == TU_VALUE ? 13 : 10);
+}
+
 static void heard(device_t *d, const zb_event_t *e)
 {
     const uint8_t *p = e->data, *end = e->data + e->len;
@@ -658,6 +845,7 @@ static void heard(device_t *d, const zb_event_t *e)
     const uint8_t fc = *p++;
     const bool own = (fc & 3) == 1, maker = fc & 4, fromServer = fc & 8, quiet = fc & 0x10;
     if (fc & 2 || (maker && end - p < 4)) return;
+    const uint16_t code = maker ? p[0] | p[1] << 8 : 0;
     if (maker) p += 2;
     const uint8_t seqno = p[0], cmd = p[1];
     p += 2;
@@ -674,7 +862,7 @@ static void heard(device_t *d, const zb_event_t *e)
                 if (cmd == G_READ_RSP) { if (*p++) continue; if (end - p < 1) break; }     // (a status: it doesn't have it)
                 const uint8_t type = *p++;
                 if (!take(&p, end, type, &a, 0)) break;
-                heard_attr(d, e->ep, e->cluster, id, &a);
+                heard_attr(d, e->ep, e->cluster, code, id, &a);
             }
             break;
         case G_DEFAULT_RSP: case G_WRITE_RSP: case G_REPORTING_RSP: break;
@@ -687,6 +875,9 @@ static void heard(device_t *d, const zb_event_t *e)
     } else if (e->cluster == C_IAS && fromServer) {
         heard_ias(d, e, seqno, cmd, p, (int)(end - p));
         if (cmd == 0x01) return;
+    } else if (e->cluster == C_TUYA && fromServer) {
+        heard_tuya(d, e->ep, cmd, p, (int)(end - p));
+        if (d->asked && d->at >= AT_SETUP && d->at < AT_READY && d->sentTo == C_TUYA) answered(d);                // (some say it all without a word of thanks)
     } else if (e->cluster == C_CHECKIN && fromServer && cmd == 0x00) {        // "anything for me?": no
         answer(d, e->ep, C_CHECKIN, true, true, seqno, 0x00, (const uint8_t[]){ 0, 0, 0 }, 3);
         return;
@@ -772,7 +963,7 @@ static void event(const zb_event_t *e)
         break;
     case ZBE_BOUND:
         if (!(d = by_nwk(e->nwk)) || d->at != AT_SETUP || !d->asked) break;
-        if (d->i % NSTEPS >= S_VALUES && (d->i % NSTEPS - S_VALUES) % 3 == 0) answered(d);
+        if (binds(d->i % NSTEPS)) answered(d);
         break;
     case ZBE_DATA:
         d = e->ieee ? by_ieee(e->ieee) : by_nwk(e->nwk);
@@ -781,7 +972,7 @@ static void event(const zb_event_t *e)
         d->heard = fig_now(); d->fails = 0;
         if (!d->reach && d->at == AT_READY && d->k.n) { d->reach = true; show(d); if (!sleepy(d)) next(d, AT_REFRESH, 0.5); }
         if (d->failed && d->at == AT_READY) begin(d, 0.2);
-        if (d->stale && d->at == AT_READY && d->k.n) { d->stale = false; next(d, AT_REFRESH, 0.1); }      // (awake now, and for a moment)
+        if (d->stale && d->at == AT_READY && d->k.n) { d->stale = false; next(d, first(d), 0.1); }      // (awake now, and for a moment)
         heard(d, e);
         break;
     case ZBE_SENT: if ((d = by_nwk(e->nwk))) sent(d, !e->status); break;
@@ -798,7 +989,7 @@ static double tick(device_t *d, double t)   // when it next wants one
 {
     double when = 1e30;
     if (d->still > 0) {
-        if (t >= d->still) { d->still = 0; for (int s = 0; s < d->k.n; s++) if (d->k.s[s].fn & (FIG_THING_ACTIVE | F_IAS)) { got(d, s, FIG_THING_ACTIVE, 0); break; } }
+        if (t >= d->still) { d->still = 0; for (int s = 0; s < d->k.n; s++) if (d->k.s[s].fn & (FIG_THING_ACTIVE | F_IAS)) { put(d, s, FIG_THING_ACTIVE, 0); break; } }
         else when = fmin(when, d->still);
     }
     if (net.state != ZB_ON) return when;
@@ -818,7 +1009,7 @@ static double tick(device_t *d, double t)   // when it next wants one
     if (sleepy(d)) {
         const double gone = d->heard + QUIET_CELL;
         if (d->stale && d->reach && d->rounds < ROUNDS) {
-            if (t >= d->again) { d->rounds++; d->again = t + ROUND; next(d, AT_REFRESH, 0); return fmin(when, t); }
+            if (t >= d->again) { d->rounds++; d->again = t + ROUND; next(d, first(d), 0); return fmin(when, t); }
             when = fmin(when, d->again);
         }
         if (d->reach && t >= gone) { d->reach = false; show(d); }
@@ -843,6 +1034,7 @@ void zb_frame(void)
     if (net.state == ZB_NONE) return;
     if (conOpen >= 0) { const int s = conOpen; conOpen = -1; const fig_err_t r = zb_open(s); printf(r ? "@ERR zb: %s\n" : "@OK zb open\n", fig_err_str(r)); }
     if (conSay) { conSay = false; say(); }
+    drv_frame();
     if (net.state == ZB_LISTENING && !fig_radio_last()->running) {
         const int ch = fig_radio_best();
         const fig_err_t r = zbp_start(ch ? ch : 15);
@@ -857,6 +1049,23 @@ void zb_frame(void)
 
 // ----- the driver -----
 
+/// A value set the way its driver says. FIG_ERR_UNSUPPORTED: it says nothing of it, the standard's is the way.
+static fig_err_t set_by(device_t *d, uint16_t what, float v)
+{
+    const drv_rule_t *r = rule_for(d, DRV_DP, what), *on = rule_for(d, DRV_DP, FIG_THING_ON);
+    if (!r) return FIG_ERR_UNSUPPORTED;
+    if (what == FIG_THING_LEVEL && on) {                      // (its brightness and its switch are two things to it)
+        if (v < 0.005f) return set_by(d, FIG_THING_ON, 0);
+        if (!d->lit) set_by(d, FIG_THING_ON, 1);
+    }
+    if (what == FIG_THING_ON) d->lit = v > 0.5f;
+    if (what == FIG_THING_TARGET) v = v < -50 ? -50 : v > 100 ? 100 : v;
+    const float raw = turned(what, r->invert, v) * percent(what) / r->scale;
+    const int32_t n = (int32_t)lroundf(raw < -2e9f ? -2e9f : raw > 2e9f ? 2e9f : raw);
+    if (r->from == DRV_DP) return tuya_set(d, r->dp, r->type, n);
+    uint8_t b[8];
+    return send_maker(d, d->k.s[0].ep, r->cluster, r->maker, G_WRITE, b, typed(b, r->attr, r->type, n));
+}
 static fig_err_t zb_set(const char *id, int what, float v)
 {
     int s = 0;
@@ -867,6 +1076,9 @@ static fig_err_t zb_set(const char *id, int what, float v)
     uint8_t b[8], *p = b;
     fig_err_t e = FIG_ERR_UNSUPPORTED;
     v = isfinite(v) ? v : 0;
+    if (d->drv && s == owner(d, 0) && (e = set_by(d, (uint16_t)what, v)) != FIG_ERR_UNSUPPORTED) return e;         // (it says what came of it by itself)
+    const drv_rule_t *r = rule_for(d, DRV_STD, (uint16_t)what);
+    if (r) v = turned((uint16_t)what, r->invert, v) / r->scale;
     const float u = v < 0 ? 0 : v > 1 ? 1 : v;
     switch (what) {
     case FIG_THING_ON: e = send(d, k->ep, C_ONOFF, true, v > 0.5f, NULL, 0); break;
@@ -916,6 +1128,7 @@ static bool zb_about(const char *id, fig_thing_about_t *out)
     snprintf(out->model, sizeof out->model, "%s", d->k.model);
     out->signal = d->lqi ? d->lqi : -1;
     out->battery = d->k.power == 3;
+    snprintf(out->file, sizeof out->file, "%s", d->drv ? d->drv->name : "");
     return true;
 }
 static fig_err_t zb_join(int seconds) { return zb_open(seconds); }
@@ -971,6 +1184,38 @@ void zb_look(const char *id)
     if (d && !d->reach && d->at == AT_READY && d->k.n) d->due = 0;             // (asked with the next frame: tick)
 }
 
+int zb_driven(const drv_t *v) { int n = 0; for (int i = 0; i < nd; i++) n += D[i]->drv == v; return n; }
+void zb_drivers_changed(void)
+{
+    for (int i = 0; i < nd; i++) {
+        device_t *d = D[i];
+        const drv_t *v = drv_for(d->k.maker, d->k.model);
+        if (v == d->drv) continue;
+        if (!d->k.n || d->at < AT_SETUP) { d->drv = v; continue; }     // (still telling who it is: it's looked for again then)
+        // its things as they were go, with what they had said; those it has now come, with the names the user gave them
+        for (int s = 0; s < d->k.n; s++) {
+            if (owner(d, s) != s) continue;
+            char id[24];
+            id_of(d, s, id);
+            const fig_thing_t *t = fig_thing(id);
+            if (!t) continue;
+            const char *k = fig_thing_kind_name(t->kind);
+            const size_t n = strlen(k);
+            if (!strncmp(t->name, k, n) && (!t->name[n] || (t->name[n] == ' ' && strspn(t->name + n + 1, "0123456789") == strlen(t->name + n + 1)))) fig_thing_name(id, "", NULL);   // ("Device 2": what it was called for want of a name)
+            fig_thing_gone(id);
+        }
+        d->drv = v; d->back = d->still = 0;
+        show(d); name_it(d);
+        bool more = false;                                     // it has something to be told, not only its values to be read
+        for (int k = 0; v && k < v->n; k++) more |= v->r[k].from != DRV_STD;
+        d->untold = more ? 3 : 0;
+        d->stale = true; d->rounds = 0; d->again = 0;          // (one asleep: when it speaks, or it happens to hear)
+        if (net.state == ZB_ON && !sleepy(d)) { d->stale = false; next(d, first(d), 0.2); }
+        else if (d->at != AT_READY) { next(d, AT_READY, 0); d->due = 0; }
+    }
+    ver++;
+}
+
 // ----- the pairing page's list -----
 
 int zb_new_count(void) { int n = 0; for (int i = 0; i < nd; i++) n += D[i]->fresh; return n; }
@@ -1004,6 +1249,7 @@ static void load(const char *key, int len, void *ctx)
     k.maker[sizeof k.maker - 1] = k.model[sizeof k.model - 1] = 0;
     for (int s = 0; s < k.n; s++) { if (!k.s[s].div) k.s[s].div = 1; if (k.s[s].kind > FIG_THING_OTHER) k.s[s].kind = FIG_THING_OTHER; }
     d->k = k;
+    d->drv = drv_for(k.maker, k.model);
     d->at = AT_READY; d->reach = d->stale = true; d->heard = fig_now();
     show(d);
 }
@@ -1017,6 +1263,7 @@ static void say(void)                    // (the console's `zb`, printed on the 
         hex16(d->k.ieee, k);
         printf("@ZB %s %04x %s \"%s\" \"%s\" power %d, signal %d, %s%s\n", k, d->k.nwk, A[d->at], d->k.maker, d->k.model, d->k.power, d->lqi,
                d->reach ? "answers" : "silent", d->failed ? ", failed" : "");
+        if (d->drv) printf("@ZB   driver %s\n", d->drv->name);
         for (int s = 0; s < d->k.n; s++) printf("@ZB   endpoint %d kind %d fn %04x zone %04x power %d/%d white %d-%d\n", d->k.s[s].ep, d->k.s[s].kind, d->k.s[s].fn, d->k.s[s].zone,
                                                 d->k.s[s].mul, d->k.s[s].div, d->k.s[s].cool, d->k.s[s].warm);
     }
@@ -1037,6 +1284,8 @@ void zb__restart(void)
     while (nd) { char k[24]; device_t *d = D[nd - 1]; for (int i = 0; i < d->k.n; i++) if (owner(d, i) == i) { id_of(d, i, k); fig_thing_gone(k); } drop(d); }
     net = (zb_net_t){ 0 };
     openFor = 0;
+    extern void drv__forget(void);
+    drv__forget();
     zb_init();
 }
 #endif
@@ -1047,6 +1296,7 @@ void zb_init(void)
     net.state = zbp_supported() ? ZB_OFF : ZB_NONE;
     if (net.state == ZB_NONE) return;
     fig_things_driver(&ZIGBEE);
+    drv_init();
     fig_store_keys(&HUB_APP, "zb/", load, NULL);
     fig_console_add("zb", cmd_zb);
     if (fig_settings_get(&HUB_APP, "zb", v, sizeof v) && v[0] == '1') {

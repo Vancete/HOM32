@@ -1,0 +1,4 @@
+# a plug that says tenths of a watt
+model TS011F
+maker _TZ3000_tenths
+power scale 0.1

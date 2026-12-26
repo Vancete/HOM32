@@ -24,7 +24,8 @@ published it: open only releases you built yourself. Linux builds the simulator,
 ## What the hub doesn't do yet
 
 - **Colour**: a colour bulb has its brightness and its white, not its hues.
-- **Tuya's own protocol**: devices that call themselves `TS0601` join, and show nothing.
+- **Tuya's own protocol**: devices that call themselves `TS0601` join, and show nothing until they have a driver
+  ([drivers.md](drivers.md)). No real one has been tried yet.
 - **Remotes and wall buttons** join, and what they press does nothing.
 - **Automations, scenes and groups.**
 - **Thread and Matter**, and anything over Wi-Fi: a web page, Home Assistant, a voice assistant.

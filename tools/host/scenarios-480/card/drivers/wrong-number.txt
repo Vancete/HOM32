@@ -1,0 +1,3 @@
+model TS0601
+maker _TZE200_madeup01
+dp 2 target scale 0,1 write

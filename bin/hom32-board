@@ -27,6 +27,10 @@ builds for that board, each in its own folder (build, build-crowpanel, build-wav
                                    a diff image and a score, as tools/host/test.sh counts them; exits 1 over the limit
   hom32-board stale [OUT]          what the panel was sent against a whole frame drawn now: pixels left behind (on a
                                    still screen; a moving one differs anyway)
+  hom32-board driver FILE…         installs device drivers (docs/drivers.md) over USB, as Settings › Zigbee › Drivers does from
+                                   the memory card; `driver list`: those installed, `driver rm NAME`: one removed
+  hom32-board driver watch         what every device says, as it says it (attributes and Tuya's data points), until Ctrl-C:
+                                   what a driver is written from
   hom32-board log [N]              the board's last N log lines
   hom32-board version              the firmware's version, commit, ESP-IDF and ELF hash (the console's `version`)
   hom32-board flash-id             the flash chip's JEDEC id and size (esptool; the serial reader stopped around it)
@@ -130,6 +134,50 @@ def wifi():
     set_values([('ssid', ssid), ('pass', pw)])
     boards.fifo_write(f'{D}/serial.in', 'reboot\n')
     print(f'Set: Wi-Fi {ssid}. The board restarts and connects.')
+
+
+def driver(rest):
+    """Device drivers through the console's `driver` (hub/drivers.c), which checks them; exits nonzero when one isn't right."""
+    def ask(line, **k):
+        try: return boards.exchange(D, line, want=lambda l: l.startswith(('@OK driver', '@ERR driver', '@ERR unknown driver')), **k)
+        except boards.BoardError as e: sys.exit(f'hom32-board: {e}')
+    if rest in ([], ['list']) or rest[0] == 'rm':
+        if rest[:1] == ['rm'] and len(rest) != 2: sys.exit('usage: hom32-board driver rm NAME')
+        reader()
+        mark = os.path.getsize(f'{D}/serial.log') if os.path.exists(f'{D}/serial.log') else 0
+        r = ask('driver ' + ' '.join(rest or ['list']))
+        with open(f'{D}/serial.log', 'rb') as f:
+            f.seek(mark)
+            print('\n'.join(l[8:] for l in f.read().decode('utf-8', 'replace').splitlines() if l.startswith('@DRIVER ')) or r.split(' ', 1)[1])
+        sys.exit(r.startswith('@ERR'))
+    if rest == ['watch']:
+        reader()
+        print(ask('driver watch').split(' ', 1)[1] + '. Ctrl-C ends it.', flush=True)
+        try:
+            with open(f'{D}/serial.log', encoding='utf-8', errors='replace') as f:
+                f.seek(0, 2)
+                while True:
+                    l = f.readline()
+                    if not l: time.sleep(0.2)
+                    elif l.startswith('@HEARD '): print(l[7:].rstrip(), flush=True)
+        except KeyboardInterrupt: ask('driver watch off')
+        return
+    texts = []
+    for p in rest:
+        try: t = open(p, encoding='utf-8-sig').read()
+        except (OSError, UnicodeDecodeError) as e: sys.exit(f'hom32-board: {p}: {e}')
+        if len(t.encode()) > 3072: sys.exit(f'hom32-board: {p}: longer than 3 KB')
+        texts.append((os.path.basename(p), t))
+    reader()
+    wrong = 0
+    for name, t in texts:
+        lines = [f'driver begin {name}'] + [f'driver + {l}'.rstrip() for l in t.splitlines()]
+        if any(len(l) > 400 or not l.replace('\t', ' ').isprintable() for l in lines): sys.exit(f'hom32-board: {name}: it isn\'t plain text')
+        boards.fifo_write(f'{D}/serial.in', '\n'.join(lines) + '\n')
+        r = ask('driver end')
+        print(r.split(' ', 1)[1])
+        wrong += r.startswith('@ERR')
+    sys.exit(1 if wrong else 0)
 
 
 # ----- esptool and the partition table (migrate, flash-id) -----
@@ -601,6 +649,7 @@ def main():
     elif cmd == 'serial':
         reader(); print(f'serial reader running; log {D}/serial.log')
     elif cmd == 'wifi': wifi()
+    elif cmd == 'driver': driver(rest)
     elif cmd == 'set' and rest:
         v = ' '.join(rest[1:]) if len(rest) > 1 else getpass.getpass(f'{rest[0]} (not shown): ')
         set_values([(rest[0], v)])

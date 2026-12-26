@@ -1,0 +1,5 @@
+model TS0601
+maker _TZE200_madeup02
+kind light
+dp 1 on write
+dp 2 level scale 0.1 write     # 0 to 1000

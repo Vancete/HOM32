@@ -334,7 +334,7 @@ void console_start(void)
 }
 static struct { const char *name; fig_console_fn fn; } cons[40];
 static int ncons;
-void fig_console_add(const char *name, fig_console_fn fn) { if (ncons < 40) { cons[ncons].name = name; cons[ncons].fn = fn; ncons++; } }
+void fig_console_add(const char *name, fig_console_fn fn) { for (int i = 0; i < ncons; i++) if (!strcmp(cons[i].name, name)) return; if (ncons < 40) { cons[ncons].name = name; cons[ncons].fn = fn; ncons++; } }
 static const char *hsecrets[8] = { "pass" };
 static int nhsecrets = 1;
 void console_secret(const char *key) { if (nhsecrets < 8) hsecrets[nhsecrets++] = key; char v[100]; if (settings_get(key, v, sizeof v)) logring_secret_value(v); }

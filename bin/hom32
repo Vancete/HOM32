@@ -25,6 +25,7 @@ FIGOS_* variables and components/figos, is figOS, the system under it.)
   hom32 check [--quick] [--profile ID]
         lint the hub's screens, run its scenarios against the checks and budgets, and (without --quick) the host
         harness's tests (tools/host: make test) for every board, or the one named. Exits non-zero on any failure.
+  hom32 driver FILE…           checks device drivers (docs/drivers.md) with the hub's own reader: right, or the line that isn't
   hom32 lint                   the patterns the hub's screens may not use, only
   hom32 profiles               the device profiles (tools/figos/profiles), which are supported and which sketches
   hom32 web [--release DIR] [--port 8823]
@@ -673,6 +674,7 @@ def lint(quiet=False):
             for i, line in enumerate(code):
                 if 'figos-lint: allow' in raw[i]: continue
                 for level, pat, fix in LINT:
+                    if fix.startswith('logs:') and os.path.basename(path) == 'drivers.c': continue      # (no screen: they are the console's answers)
                     if re.search(pat, line):
                         if level == 'error': errors += 1
                         else: warns += 1
@@ -957,6 +959,10 @@ def main():
         print(f'{e} errors, {w} warnings')
         sys.exit(1 if e else 0)
     elif c == 'profiles': profiles(rest)
+    elif c == 'driver':
+        if not rest: die('usage: hom32 driver FILE… (docs/drivers.md says what goes in one; bin/hom32-board driver FILE installs it)')
+        exe, _ = build()
+        sys.exit(subprocess.run([exe, 'driver', *rest], env=tool_env()).returncode)
     elif c == 'web': web(rest)
     elif c == 'doctor': exec_program(sys.executable, [sys.executable, '-I', os.path.join(FIGOS, 'tools', 'board', 'doctor.py'), *rest])
     elif c == 'mcp': mcp(rest)

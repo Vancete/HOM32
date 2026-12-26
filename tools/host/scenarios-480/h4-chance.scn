@@ -9,11 +9,30 @@ zb add white desk
 zb add trv radiator
 zb add door front
 zb add strip wall
+zb add valve valve
+zb add dimmer lamp
 open home
 wait 1
 touch Add device
 wait 14
 expect screen add device
+# two of them with a driver, so that Tuya's data points are read a long way in (docs/drivers.md)
+console driver begin valve
+console driver + model TS0601
+console driver + maker _TZE200_madeup01
+console driver + dp 2 target scale 0.1 write
+console driver + dp 3 temperature scale 0.1
+console driver + dp 14 battery
+console driver end
+wait 1
+console driver begin dimmer
+console driver + model TS0601
+console driver + maker _TZE200_madeup02
+console driver + dp 1 on write
+console driver + dp 2 level scale 0.1 write
+console driver end
+wait 1
+console driver watch
 zb fuzz 3000
 wait 6
 swipe back
@@ -40,11 +59,15 @@ wait 6
 zb fuzz 1000
 wait 3
 expect screen home
+console driver rm dimmer
 swipe up
 wait 1
 swipe up
 wait 1
 # the places taken by what never answered are given up for a real one
+# (the arrivals made of chance fill the 40 places: they are given up on first)
+wait 35
+console zb
 zb add bulb last
 touch Add device
 wait 6

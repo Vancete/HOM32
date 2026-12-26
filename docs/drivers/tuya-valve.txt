@@ -1,0 +1,8 @@
+# A radiator valve on Tuya's data points: a pattern to start from. The numbers differ from valve to valve:
+# `bin/hom32-board driver watch` shows your own's.
+model TS0601
+maker _TZE200_example
+kind thermostat
+dp 2  target       scale 0.1  write
+dp 3  temperature  scale 0.1
+dp 13 battery

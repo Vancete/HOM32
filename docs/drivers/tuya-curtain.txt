@@ -1,0 +1,7 @@
+# A curtain motor on Tuya's data points: a pattern to start from. One number is where it's told to go,
+# another where it is. This one counts from open to closed: take `invert` away for one that doesn't.
+model TS0601
+maker _TZE200_example
+kind blinds
+dp 2 position invert write
+dp 3 position invert

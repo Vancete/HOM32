@@ -51,7 +51,12 @@ typedef struct {
 } fig_thing_t;
 
 /// What a driver knows of a thing beyond its values.
-typedef struct { char maker[26], model[34]; int signal; bool battery; } fig_thing_about_t;   // signal: 0…255, -1 not known; battery: it runs on one
+typedef struct {
+    char maker[26], model[34];
+    char file[24];                       // the driver file that says how it strays from its standard ("": none)
+    int signal;                          // 0…255, -1 not known
+    bool battery;                        // it runs on one
+} fig_thing_about_t;
 
 typedef struct fig_things_driver {
     const char *id, *name;

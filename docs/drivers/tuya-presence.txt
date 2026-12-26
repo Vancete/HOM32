@@ -1,0 +1,7 @@
+# A presence sensor by radar on Tuya's data points.
+# Not tried on a real one: the number is from ZHA's table (zigpy/zha-device-handlers, tuya_motion.py).
+model TS0601
+maker _TZE204_qasjif9e
+maker _TZE204_ztqnh5cg
+kind motion
+dp 1 active

@@ -361,6 +361,7 @@ Each file's first lines say what it covers. The hub's own, in `scenarios-480/`:
 | `h10-language` | Settings › Language: English and Spanish, the hub's own names and rooms with it and the user's never; the pages in Spanish, a power cut, back |
 | `h10-safe-mode` | safe mode in the user's language from its first screen |
 | `h11-start` | the start: HOM32 and its ring while Wi-Fi joins, then the clock (`boot set splash 1`: the other scenarios begin on the clock) |
+| `h12-drivers` | drivers from the card and over the console: tenths of a watt, Tuya's data points (a valve, a dimmer, a curtain), a maker's own attribute; wrong files, a power cut, one removed, the page in Spanish |
 | `p15-tour`, `p15-memory-card` | the gesture tour on the square glass, with its third button; Settings › Memory card |
 
 The system's, in `scenarios/`:

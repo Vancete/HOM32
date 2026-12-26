@@ -3,7 +3,9 @@
 What this firmware is now, and why:
 
 - [os/hub.md](os/hub.md): HOM32, the home hub, its screens and its Zigbee side.
-- [os/device-files.md](os/device-files.md): a proposal: devices that stray from the standard, described in a file.
+- [os/device-files.md](os/device-files.md): drivers: devices that stray from the standard, described in a file; how it works inside.
+- [os/thread.md](os/thread.md): a review: Thread on this hub.
+- [os/weather.md](os/weather.md): a review: the services for a weather forecast.
 - [os/esp32-c6.md](os/esp32-c6.md): the board it is made for, drawing without a frame buffer, memory, flash.
 - [os/wifi-setup.md](os/wifi-setup.md): joining a Wi-Fi network.
 

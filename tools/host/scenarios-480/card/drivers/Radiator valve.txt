@@ -1,0 +1,7 @@
+# a radiator valve on Tuya data points
+model TS0601
+maker _TZE200_madeup01
+kind thermostat
+dp 2  target       scale 0.1  write
+dp 3  temperature  scale 0.1
+dp 14 battery

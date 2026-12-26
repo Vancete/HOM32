@@ -43,10 +43,12 @@ static void build(bool keep)
     hub_row(Dv, HUB_BUTTON, T_NAME, FIG_ICON_EDIT, TR("Name"), t->name);
     hub_row(Dv, HUB_BUTTON, T_ROOM, FIG_ICON_HOME, TR("Room"), t->room[0] ? t->room : TR("None"));
     if (t->driver && t->driver->forget) hub_row(Dv, HUB_BUTTON, T_REMOVE, FIG_ICON_CLOSE, TR("Remove"), NULL);
+    if (t->kind == FIG_THING_OTHER && !about.file[0]) hub_row(Dv, HUB_NOTE, -1, -1, NULL, TR("The hub doesn\xE2\x80\x99t know what it does. A driver can say it: Settings, Zigbee, Drivers."));
     if (about.maker[0] || about.model[0]) {
         snprintf(b, sizeof b, "%s%s%s", about.maker, about.maker[0] && about.model[0] ? " " : "", about.model);
         hub_row(Dv, HUB_NOTE, -1, -1, NULL, b);
     }
+    if (about.file[0]) { snprintf(b, sizeof b, TR("With the driver %s"), about.file); hub_row(Dv, HUB_NOTE, -1, -1, NULL, b); }
     hub_rows_end(Dv, keep);
 }
 static void enter(void) { if (!Dv) Dv = hub_rows_new(8); build(false); }

@@ -1,0 +1,6 @@
+# its battery is its own affair
+model OWN-1
+maker Someone
+attr 0xFC01 0x0010 maker 0x1234 battery scale 0.1
+on-join write 0xFC01 0x0001 u8 1 maker 0x1234
+temperature scale 0.1

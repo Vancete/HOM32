@@ -1,0 +1,5 @@
+# A plug that says tenths of a watt and doesn't say so (its watts are ten times too many).
+# Put your plug's own maker and model: Settings, or `bin/hom32 dev --target board console zb`, has them.
+model TS011F
+maker _TZ3000_example
+power scale 0.1

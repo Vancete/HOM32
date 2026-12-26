@@ -3,6 +3,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "drivers.h"
 #include "fig_err.h"
 
 typedef enum {
@@ -36,6 +37,11 @@ void zb_reset(void);
 
 /// One that stopped answering asked again now, not at its next turn (its page opens).
 void zb_look(const char *id);
+
+/// Drivers were installed or removed (drivers.c): each device looks for its own again, and starts anew when it's another.
+void zb_drivers_changed(void);
+/// How many devices use it.
+int zb_driven(const drv_t *v);
 
 /// The devices that came since the pairing page opened (zb_new_clear), newest first.
 typedef struct { char id[24]; const char *maker, *model; int pct; bool ready, failed; } zb_new_t;

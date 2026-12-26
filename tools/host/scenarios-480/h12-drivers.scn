@@ -1,0 +1,183 @@
+# Drivers: text files on the memory card that say how a device strays from the standard (docs/drivers.md). A plug that says
+# tenths of a watt; a radiator valve, a dimmer and a curtain on Tuya's data points; a sensor whose battery is its maker's own
+seed 12
+set tour.done 1
+zb quick on
+zb add tenths kettle
+zb add valve valve
+zb add dimmer lamp
+zb add curtain curtain
+zb add own shed
+card out
+wait 1
+open home
+wait 1
+touch Add device
+wait 25
+expect screen add device
+shot paired
+swipe back
+wait 1
+expect text On, 423 W
+find In the network
+hold 233 300 0.8
+wait 1
+expect screen device
+find A driver can say it
+shot device-unknown
+home
+wait 1
+# ----- the page: no card, then one with files good and bad
+push settings
+wait 1
+touch Zigbee
+wait 1
+expect screen zigbee
+touch Drivers
+wait 1.5
+expect screen drivers
+expect text no card in the hub
+shot drivers-none
+card card
+touch Look again
+wait 2
+find Radiator valve.txt
+shot drivers-files
+find wrong-number.txt
+expect text Line 3: A number out of range
+shot drivers-wrong
+find for-nobody.txt
+expect text No model
+touch Radiator valve.txt
+wait 1.5
+expect dialog
+shot installed
+wait 4
+expect no-dialog
+touch plug-tenths.txt
+wait 5
+touch dimmer.txt
+wait 5
+touch curtain.txt
+wait 5
+touch own.txt
+wait 5
+find radiator-valve
+expect text TS0601, 1 device
+shot drivers-have
+home
+wait 1
+# ----- what became of the devices
+open home
+wait 1
+expect text On, 42 W
+find 19.4
+expect text 19.4°, set to 21.0°
+shot home
+zb asks valve time
+wait 1
+expect device valve clock 0
+zb say valve dp3 -5
+wait 1
+expect text -0.5°, set to 21.0°
+zb say valve dp3 201
+zb say lamp dp1 1
+wait 1
+touch On, 60 %
+wait 1
+expect device lamp dp1 0
+touch Off
+wait 1
+expect device lamp dp1 1
+# a tap opens the valve's dial: half a degree more, in its tenths
+touch 20.1
+wait 1
+tap 330 400
+wait 1
+expect device valve dp2 215
+shot thermo-tenths
+swipe back
+wait 1
+# the curtain counts the other way round: 0 is open
+find Open
+touch Open
+wait 1
+shot curtain-open
+drag 233 60 233 280 0.5
+wait 4
+shot curtain-half
+swipe back
+wait 1
+# the sensor on a battery: told when it next spoke, and its two values read as its driver says
+zb say shed temp 22.05
+wait 3
+expect device shed told 1
+home
+wait 1
+open home
+wait 1
+find 2.2°
+shot home-more
+# ----- a power cut: they are kept, and the devices with them
+zb restart
+wait 6
+expect text On, 42 W
+# ----- from a computer on USB, and one that's wrong
+console driver begin plug-tenths
+console driver + model TS011F
+console driver + maker _TZ3000_tenths
+console driver + power scale 0.01
+console driver end
+wait 2
+expect text On, 4 W
+console driver begin plug-two
+console driver + model TS011F
+console driver + maker _TZ3000_tenths
+console driver + power ignore
+console driver end
+wait 1
+expect text On, 4 W
+console driver begin bad
+console driver + model TS011F
+console driver +
+console driver + power scale banana
+console driver end
+wait 1
+console driver list
+wait 1
+# ----- one removed: the device says what it says of itself again
+home
+wait 1
+push settings
+wait 1
+touch Zigbee
+wait 1
+find 5 installed
+touch Drivers
+wait 2
+touch plug-tenths
+wait 1
+expect dialog
+expect text Remove plug-tenths?
+shot remove
+tap 318 392
+wait 5
+home
+wait 1
+open home
+wait 1
+expect text On, 423 W
+# ----- in Spanish
+console lang es
+home
+wait 1
+push settings
+wait 1
+touch Zigbee
+wait 1
+shot zigbee-es
+touch Drivers
+wait 2
+shot drivers-es
+find wrong-number.txt
+shot drivers-wrong-es

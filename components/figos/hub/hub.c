@@ -250,7 +250,7 @@ void fig__hub_frame(void)
         if (t >= ringEnd) ringEnd = 0;
         else if (t >= ringNext) { fig_sfx_gain(FIG_SFX_ALARM, 2.0f); ringNext = t + 3; }
     }
-    hub_pair_frame(); hub_device_frame(); fig__tall_frame();
+    hub_pair_frame(); hub_device_frame(); hub_drivers_frame(); fig__tall_frame();
     hub_rows_sweep(&M, &FIG_SCREEN_HUB);
 }
 static void on_frame(float dt) { (void)dt; }                   // (its time comes with fig_wake_at; the work is fig__hub_frame's)

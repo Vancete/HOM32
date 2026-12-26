@@ -1,0 +1,5 @@
+model TS0601
+maker _TZE200_madeup03
+kind blinds
+dp 2 position invert write
+dp 3 position invert

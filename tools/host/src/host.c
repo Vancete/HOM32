@@ -17,6 +17,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "hub/drivers.h"
 #include "board.h"
 #include "console.h"
 #include "esp_rom_crc.h"
@@ -1675,11 +1676,39 @@ static int cmd_compare(const char *pa, const char *pb, const char *pd, int tol, 
     return pass ? 0 : 1;
 }
 
+/// figos-host driver FILE…: the drivers' own reader (hub/drivers.c) on files of this computer. 1 when one isn't right.
+static int cmd_driver(int n, char **files)
+{
+    static const char *const K[] = { "plug", "light", "blinds", "thermostat", "climate", "door", "motion", "leak", "smoke" };
+    static const char *const V[] = { "on", "level", "warmth", "position", "target", "temperature", "humidity", "active", "power", "battery" };
+    int wrong = 0;
+    for (int i = 0; i < n; i++) {
+        char t[DRV_TEXT_MAX + 2], name[DRV_NAME];
+        const char *base = files[i];
+        for (const char *p = files[i]; *p; p++) if (*p == '/' || *p == '\\') base = p + 1;
+        FILE *f = fopen(files[i], "rb");
+        const int len = f ? (int)fread(t, 1, sizeof t, f) : 0;
+        if (f) fclose(f);
+        drv_error_t e = { 0, "can't open it" };
+        drv_t *d = f ? drv_read(t, len, &e) : NULL;
+        if (d && !drv_name(base, name)) { d = NULL; e = (drv_error_t){ 0, "its name has no letters" }; }
+        if (!d) { wrong++; if (e.line) printf("%s: line %d: %s\n", files[i], e.line, e.why); else printf("%s: %s\n", files[i], e.why); continue; }
+        printf("%s: right. As \"%s\", for the model \"%s\"", files[i], name, d->model);
+        for (int m = 0; m < d->makers; m++) printf("%s \"%s\"", m ? "," : " of", d->maker[m]);
+        if (d->kind >= 0) printf(". Kind: %s", K[d->kind]); else if (d->guess != FIG_THING_OTHER) printf(". Kind: as it says, or %s", K[(int)d->guess]);
+        for (int b = 0, any = 0; b < 10; b++) if (d->given & 1 << b) printf("%s %s%s", any++ ? "," : ". It brings", V[b], d->write & 1 << b ? " (set too)" : "");
+        printf("\n");
+    }
+    return wrong ? 1 : 0;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc > 2 && !strcmp(argv[1], "driver")) return cmd_driver(argc - 2, argv + 2);
     if (argc < 2) {
         fprintf(stderr, "usage: figos-host run SCENARIO --out DIR [--seed N] [--check] [--fresh] [--hashes FILE] [--dump-frame K]\n"
                         "       figos-host sheet --out FILE.png [--seed N]\n"
+                        "       figos-host driver FILE...\n"
                         "       figos-host compare A.png GOLDEN.png DIFF.png [--tol T] [--max FRACTION]\n"
                         "       figos-host sim [SCENARIO] [--out DIR] [--profile P.json] [--settings FILE] [--sim-opt headless|socket=PATH|zoom=Z]\n"
                         "  run also takes --record DIR [--record-every N], --report FILE.json, --budget, --contact FILE.png, --profile P.json, --no-leds\n");

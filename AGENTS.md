@@ -33,7 +33,7 @@ figOS, except where it is credited (README, NOTICE, TRADEMARKS).
 
 | Path | What |
 | --- | --- |
-| `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the water and smoke alarm), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
+| `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the water and smoke alarm), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `drivers.c` with `drivers_read.c` and `drivers_ui.c` (drivers: text files that say how a device strays), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
 | `components/figos/sys/` | the system: `os.c` (the frame loop), `nav.c` (screens), `face.c`, `home.c`, `settings_app.c`, `bright.c` (the brightness and its curve), `buttons.c` (what the buttons do), `wifi_ui.c`, `lang_ui.c` (the language), `keyboard.c`, `qs.c` (quick settings), `recovery.c`, `splash.c` (HOM32 and a ring while Wi-Fi brings the time), `tour.c` … |
 | `components/figos/ui/` | the toolkit: lists, dialogs, sliders, the circular controls, the top bar, the glass's outline |
 | `components/figos/core/` | the boards, drawing (`gfx_bands.c` on the C6), text, theme, audio, settings, store, Wi-Fi, the things (`things.c`), the radio's scan (`radio.c`), the words' Spanish (`lang_es.c`), the console |
@@ -104,6 +104,10 @@ typed never does.
   flash (`fig_store.h`, keys `zb/` and its address).
 - **A new kind of device**: its cluster in `slot_from()` of `zigbee.c`, which turns clusters into `FIG_THING_*` bits; how it is
   read and reports in `VALUES[]`; what its report means in `heard_attr()`; what it can be told in `zb_set()`; a made-up one in `zb_fake.c`; a line in `h1-devices.scn`.
+- **A driver** ([docs/drivers.md](docs/drivers.md)) is a text file for a device that strays from the standard: a scale, a maker's
+  attribute, Tuya's data points (cluster 0xEF00). `d->k` stays what the device said; `kind_of()`, `fn_of()` and `got()` lay the
+  driver over it, so use those and not `d->k.s[i].kind` or `.fn`. A new word goes in `drivers_read.c`, its cases in `drv_cases()` of
+  `tools/host/src/fuzz.c`, and in the manual. `bin/hom32 driver FILE` checks one, `bin/hom32-board driver FILE` installs it.
 - The stack starts at boot only when a network exists. The first pairing scans the channels (`fig_radio_scan`), picks the
   quietest (`fig_radio_best`) and forms a network on it. Devices may join for 180 s, and only while the pairing page shows.
 
@@ -606,9 +610,10 @@ board (`--target board`).
 | `swipe up\|down\|left\|right\|back`, `press top\|bottom\|side`, `button top\|bottom press\|hold\|double\|down\|up` **B** | |
 | `wait S`, `frames N` | let it run |
 | `shot NAME` **B**, `film NAME N [EVERY]`, `record DIR`, `record stop` | pictures |
-| `zb add KIND [NAME]` | a made-up Zigbee device that wants to join: `bulb white plug strip blinds trv climate door motion leak smoke aqara odd`, and real ones as they describe themselves: `snzb02 snzb04 nous` |
-| `zb say NAME WHAT V`, `zb press NAME` | it reports a value (`level`, `temp`, `humidity`, `alarm`, `motion` …) / its own button |
+| `zb add KIND [NAME]` | a made-up Zigbee device that wants to join: `bulb white plug strip blinds trv climate door motion leak smoke aqara odd`, for a driver `tenths valve dimmer curtain own`, and real ones as they describe themselves: `snzb02 snzb04 nous` |
+| `zb say NAME WHAT V`, `zb press NAME` | it reports a value (`level`, `temp`, `humidity`, `alarm`, `motion`, a data point `dp3` …) / its own button |
 | `zb mute\|unmute\|leave\|again NAME`, `zb quick on`, `zb fail`, `zb restart`, `zb fuzz N [SEED]` | no power / back / it leaves / it was reset / no waiting while pairing / the radio doesn't start / a power cut / N frames made of chance |
+| `zb asks NAME time`, `expect device NAME clock 0` | a Tuya device asks what time it is; what it was told is right |
 | `expect device NAME WHAT V` | what the made-up device was last told |
 | `radio net CHANNEL KIND PAN RSSI [NAME\|-] [join]`, `radio noise CHANNEL DBM` | what a scan finds |
 | `expect screen NAME`, `text WORDS`, `no-text WORDS`, `target WORDS`, `dialog`, `no-dialog`, `still`, `setting KEY VALUE`, `brightness PCT` | what must be true now. One after each tap that opens something: a missed tap then fails the run |
@@ -634,7 +639,7 @@ bin/hom32-board log 40                       # the last log lines
 FIGOS_BOARD=waveshare-c6-amoled-2.16 idf.py -B build-waveshare-c6-amoled build      # by hand
 ```
 
-The console (`bin/hom32 dev --target board console CMD`): `zb` (the network and its devices), `zb open [S]`, `zb close`,
+The console (`bin/hom32 dev --target board console CMD`): `zb` (the network and its devices), `zb open [S]`, `zb close`, `driver` (those installed), `driver watch` (what every device says),
 `heap`, `info`, `wifi`, `radio`, `gfxprof` (where drawing's time goes), `power`, `store`, `boot`, `logs [N]`, `imu`, `card`,
 `tone`, `time`, `lang en\|es`, `safe`, `reset network|appdata|factory`, `crash …` (tests).
 

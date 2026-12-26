@@ -9,7 +9,7 @@
 #include <string.h>
 
 #define OPEN_S 180
-enum { T_ADD = 1, T_RADIO, T_RESET, T_NEW };
+enum { T_ADD = 1, T_RADIO, T_DRIVERS, T_RESET, T_NEW };
 
 // ----- Add a device -----
 
@@ -170,7 +170,7 @@ static void net_build(bool keep)
     if (!Nt) return;
     const zb_net_t *n = zb_net();
     char b[60];
-    netVer = zb_version();
+    netVer = zb_version() + drv_version();
     hub_rows_begin(Nt, "Zigbee");
     if (n->state == ZB_ON) {
         char k[24];
@@ -184,12 +184,14 @@ static void net_build(bool keep)
     if (n->state != ZB_NONE) {
         hub_row(Nt, HUB_BUTTON, T_ADD, FIG_ICON_ADD, TR("Add a device"), NULL);
         if (n->state != ZB_ON || fig_radio_last()->at) hub_row(Nt, HUB_BUTTON, T_RADIO, FIG_ICON_BAR_CHART, TR("Channels"), NULL);
+        snprintf(b, sizeof b, drv_count() ? TR("%d installed") : TR("For those that stray from the standard"), drv_count());
+        hub_row(Nt, HUB_BUTTON, T_DRIVERS, FIG_ICON_DESCRIPTION, TR("Drivers"), b);
         if (n->state == ZB_ON || n->devices) hub_row(Nt, HUB_BUTTON, T_RESET, FIG_ICON_RESTART, TR("Start over"), TR("Forgets the network"));
     }
     hub_rows_end(Nt, keep);
 }
 static void net_enter(void) { if (!Nt) Nt = hub_rows_new(6); net_build(false); }
-static void net_step(float dt) { if (!Nt) return; if (netVer != zb_version()) net_build(true); fig_list_step(&Nt->L, dt); }
+static void net_step(float dt) { if (!Nt) return; if (netVer != zb_version() + drv_version()) net_build(true); fig_list_step(&Nt->L, dt); }
 static void net_draw(const fig_xf_t *f, float a) { if (Nt) fig_list_draw(&Nt->L, f, a); }
 static void net_press(float x, float y, bool d) { if (Nt) fig_list_press(&Nt->L, x, y, d); }
 static bool net_drag(int p, int axis, float dx, float dy, float v) { (void)dx; (void)v; return Nt && fig_list_drag(&Nt->L, p, axis, dy); }
@@ -201,6 +203,7 @@ static void net_tap(float x, float y)
     fig_sfx(FIG_SFX_CLICK);
     if (k == T_ADD) fig_nav_push(&FIG_SCREEN_PAIR, FIG_ENTER_PUSH);
     else if (k == T_RADIO) fig_nav_push(&RADIO, FIG_ENTER_PUSH);
+    else if (k == T_DRIVERS) fig_nav_push(&FIG_SCREEN_DRIVERS, FIG_ENTER_PUSH);
     else if (k == T_RESET) fig_alert_open(&(fig_alert_t){ .app = &HUB_APP, .icon = FIG_ICON_RESTART, .title = TR("Start over?"),
                                                          .text = TR("Every device leaves and has to be paired again. The hub restarts."), .on_confirm = reset_yes });
 }

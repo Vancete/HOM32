@@ -89,7 +89,9 @@ The first flash replaces the factory firmware. [docs/recovery.md](docs/recovery.
 ## Documentation
 
 - [Getting started](docs/getting-started.md): the tools, the simulator, flashing, Wi-Fi, the first device.
-- [How the hub works](design/os/hub.md): its screens, its Zigbee side, what comes next (Thread, Matter).
+- [Drivers](docs/drivers.md): a text file for a device that strays from the standard, Tuya's among them.
+- [How the hub works](design/os/hub.md): its screens, its Zigbee side, what comes next.
+- Two reviews, nothing built: [a weather forecast](design/os/weather.md) and [Thread](design/os/thread.md).
 - [The board](design/os/esp32-c6.md): drawing without a frame buffer, memory, flash.
 - [Recovery](docs/recovery.md): safe mode, crashes, resets, reflashing.
 - [Known issues](docs/known-issues.md): what isn't verified, what isn't built, the hardware's limits.
