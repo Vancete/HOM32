@@ -1,9 +1,7 @@
-// The power menu (nav-model §2: the bottom button's hold, as it comes): an AlertDialog with three buttons in its content block,
-// Change face, Restart and Turn off (the Material icons), and Cancel as the EdgeButton at the bottom. Change face is the
-// way out that always works: the buttons are the OS's, so the picker is reached even when an app is the face and
-// takes every touch (fig__face_change). A choice shows a ConfirmationDialog ("Restarting",
-// "Turning off") for a moment, then esp_restart() or the AXP2101's power-off (board_power_off). Turned off, the board
-// comes back with a press of the top (PWR) key.
+// The power menu (nav-model §2: the bottom button's hold, as it comes): an AlertDialog with its buttons in its content
+// block, Restart and Turn off (in safe mode Leave safe mode over them), and Cancel as the EdgeButton at the bottom. A choice
+// shows a ConfirmationDialog ("Restarting", "Turning off") for a moment, then esp_restart() or the AXP2101's power-off
+// (board_power_off). Turned off, the board comes back with a press of the top (PWR) key.
 #include <math.h>
 
 #include "fig_os.h"
@@ -17,57 +15,55 @@ static enum { PW_NONE, PW_RESTART, PW_OFF } pending;
 static double at;
 static bool open_;
 
-// the three buttons: 340 × 76 stadiums, centred, from y 64 to 308 (their round ends inside the glass), above the EdgeButton
-#define NB 3
+// the buttons: 340 px wide stadiums, centred between y 64 and 308 (their round ends inside the glass), above the
+// EdgeButton: two of 96 px, or safe mode's three of 76
+enum { B_LEAVE, B_RESTART, B_OFF };
 #define BX 63
 #define BW 340
-#define BH 76
-static float btn_y(int i, float top) { return top + i * (BH + 8); }
-
-static int btn_at(float x, float y, float top)
+#define GAP FIG_SPACE_XS
+extern bool fig_safe_mode(void);
+static int first(void) { return fig_safe_mode() ? B_LEAVE : B_RESTART; }
+static float btn_h(void) { return fig_safe_mode() ? 76 : FIG_TARGET_MIN; }
+static float btn_y(int i)
 {
-    for (int i = 0; i < NB; i++)
-        if (x >= BX && x < BX + BW && y >= btn_y(i, top) && y < btn_y(i, top) + BH) return i;
+    const int n = B_OFF + 1 - first();
+    return (64 + 308 - n * btn_h() - (n - 1) * GAP) / 2 + (i - first()) * (btn_h() + GAP);
+}
+static int btn_at(float x, float y)
+{
+    for (int i = first(); i <= B_OFF; i++)
+        if (x >= BX && x < BX + BW && y >= btn_y(i) && y < btn_y(i) + btn_h()) return i;
     return -1;
 }
 
-static float content_top(void) { return 64; }
-
 static void draw_content(const fig_xf_t *f, float a, float top, float scroll, void *ctx)
 {
+    (void)top; (void)scroll; (void)ctx;          // (laid out from the glass: safe mode's three don't fit the centred block)
     float px, py;
-    int down = fig_alert_pressed(&px, &py) ? btn_at(px, py, top) : -1;
-    static const char *labels[NB] = { "Change face", "Restart", "Turn off" };
-    static const char *safeLabels[NB] = { "Leave safe mode", "Restart", "Turn off" };
-    extern bool fig_safe_mode(void);
-    const char *const *L = fig_safe_mode() ? safeLabels : labels;
-    static const int icons[NB] = { FIG_ICON_WATCH, FIG_ICON_RESTART, FIG_ICON_POWER };
-    (void)top;                                   // (laid out from content_top: three don't fit the centred block)
-    top = content_top();
-    bool noOff = !fig_has(FIG_HW_POWER_OFF);     // (the CrowPanel runs while it has 5 V: Lock instead of Turn off)
-    for (int i = 0; i < NB; i++) {
-        fig_button_t b = { .icon = i == 0 && fig_safe_mode() ? FIG_ICON_RESTART : i == 2 && noOff ? FIG_ICON_LOCK : icons[i],
-                           .label = i == 2 && noOff ? "Lock" : L[i], .kind = i == 2 ? FIG_BTN_FILLED : FIG_BTN_TONAL };
-        fig_button_draw(f, a, &b, BX, btn_y(i, top), BW, BH, BH / 2, 1, down == i);
-    }
+    const int down = fig_alert_pressed(&px, &py) ? btn_at(px, py) : -1;
+    const bool noOff = !fig_has(FIG_HW_POWER_OFF);     // (the CrowPanel runs while it has 5 V: Lock instead of Turn off)
+    const fig_button_t B[] = {
+        [B_LEAVE] = { .icon = FIG_ICON_RESTART, .label = "Leave safe mode", .kind = FIG_BTN_TONAL },
+        [B_RESTART] = { .icon = FIG_ICON_RESTART, .label = "Restart", .kind = FIG_BTN_TONAL },
+        [B_OFF] = { .icon = noOff ? FIG_ICON_LOCK : FIG_ICON_POWER, .label = noOff ? "Lock" : "Turn off", .kind = FIG_BTN_FILLED },
+    };
+    for (int i = first(); i <= B_OFF; i++) fig_button_draw(f, a, &B[i], BX, btn_y(i), BW, btn_h(), FIG_RADIUS_FULL(btn_h()), 1, down == i);
 }
 
 static void close_menu(void *ctx) { open_ = false; }
 
 static void content_tap(float x, float y, void *ctx)
 {
-    int i = btn_at(x, y, content_top());
+    const int i = btn_at(x, y);
     if (i < 0) return;
     fig_sfx(FIG_SFX_CLICK);
-    extern bool fig_safe_mode(void);
     extern void fig_restart_safe(bool on);
-    if (i == 0 && fig_safe_mode()) { open_ = false; fig_restart_safe(false); return; }   // safe mode: out of it, the streak cleared
-    if (i == 0) { open_ = false; fig__face_change(); return; }   // closes the menu, then home and the picker
-    if (i == 2 && !fig_has(FIG_HW_POWER_OFF)) { extern void fig__lock_now(void); open_ = false; fig_alert_close(); fig__lock_now(); return; }
-    pending = i == 2 ? PW_OFF : PW_RESTART;
+    if (i == B_LEAVE) { open_ = false; fig_restart_safe(false); return; }        // out of it, the streak cleared
+    if (i == B_OFF && !fig_has(FIG_HW_POWER_OFF)) { extern void fig__lock_now(void); open_ = false; fig_alert_close(); fig__lock_now(); return; }
+    pending = i == B_OFF ? PW_OFF : PW_RESTART;
     at = fig_now() + 1.2;
     open_ = false;
-    fig_confirm_show(true, i == 2 ? "Turning off" : "Restarting", NULL);
+    fig_confirm_show(true, i == B_OFF ? "Turning off" : "Restarting", NULL);
 }
 
 void fig_power_menu(void)
@@ -77,7 +73,7 @@ void fig_power_menu(void)
     if (!open_) fig_alert_put_away();
     fig_dialogs_close_now();
     open_ = true;
-    fig_alert_t A = { .app = NULL, .icon = -1, .content_h = NB * BH + (NB - 1) * 8, .draw_content = draw_content, .dismiss_only = true,
+    fig_alert_t A = { .app = NULL, .icon = -1, .content_h = 308 - 64, .draw_content = draw_content, .dismiss_only = true,
                       .on_content_tap = content_tap, .on_dismiss = close_menu, .on_swiped = close_menu };
     fig_alert_open(&A);
 }

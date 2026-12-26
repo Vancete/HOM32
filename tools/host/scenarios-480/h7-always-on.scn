@@ -140,18 +140,10 @@ frame-ms 0
 expect no-dialog
 expect screen face
 shot leak-later
-# the other faces move too, and the picker and the editor bring them to their place
+# the other faces move too
 console face md
 wait 1
 shot modular
-hold 233 233 0.8
-wait 1
-shot picker
-frame-ms 250
-wait 62
-frame-ms 0
-expect no-text Edit
-shot rest-from-picker
 # two presses still turn it off, and a press turns it on again, to stay
 button bottom double
 wait 1.5

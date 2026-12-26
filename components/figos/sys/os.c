@@ -260,7 +260,7 @@ static void show_face(void)
     fig_sfx(FIG_SFX_CLICK);
     fig_dialogs_close_now();
     fig_nav_home();
-    if (fig_nav_root() != &FIG_SCREEN_FACE) return;                 // an app is the face: its screen is home
+    if (fig_nav_root() != &FIG_SCREEN_FACE) return;                 // (safe mode's or a reset's: a root of its own)
     if (fig_nav_depth() > 1) fig__home_reset();
     else fig__home_press();
 }
@@ -278,8 +278,6 @@ static void show_hub(void)
 
 /// The system's own surfaces, where the top button is the OS's: the home (face, notifications, tiles) and the device list.
 static bool system_surface(const fig_screen_t *s) { return s == &FIG_SCREEN_FACE || s == &FIG_SCREEN_HUB; }
-/// The home: the face, or the app the user made the face (its screen is the root; its top hold stays the app's).
-static bool is_home(const fig_screen_t *s) { return s == &FIG_SCREEN_FACE || (fig_nav_depth() == 1 && s == fig_nav_root()); }
 
 /// A top press: what covers the screen goes first (the power menu, quick settings, a dialog); then the app's; then the
 /// system's switch.
@@ -296,13 +294,12 @@ static void top_press(void)
     }
     if (fig_menu_up()) { fig_sfx(FIG_SFX_CLICK); fig_menu_close(); return; }   // an open menu sheet goes first
     // On a board whose one button is its knob (the CrowPanel), its press is home, as a Wear crown's: apps get its turn
-    // (.rotary) and its hold (.on_hold), not its press. The system's own screens still take it (the device list opens the
-    // app in focus; the face's picker puts itself away).
+    // (.rotary) and its hold (.on_hold), not its press. The system's own screens still take it.
     bool crown = fig_has(FIG_HW_KNOB);
     if (s->top_press && !(crown && s->app)) { const fig_screen_t *was = s; if (was->top_press()) return; }
     const fig_app_t *app = s->app;
     if (app && app->on_top_press && !crown) { const void *b = fig__blame_push(app); bool t = app->on_top_press(); fig__blame_pop(b); if (t) return; }
-    if (is_home(s)) { show_hub(); return; }                                // the face, notifications, tiles
+    if (s == &FIG_SCREEN_FACE) { show_hub(); return; }                                // the face, notifications, tiles
     if (s == &FIG_SCREEN_HUB) { show_face(); return; }
     show_face();                                                                 // an app's screen, a system setting
 }
@@ -376,7 +373,7 @@ static void rest(bool on)
     resting = on;
     if (!on) return;
     ESP_LOGI(TAG, "never off: the clock");
-    if (fig_nav_top() == fig_nav_root() && !fig_nav_moving() && !fig_menu_up() && !fig_dialog_any() && fig__home_page() == FIG_PAGE_FACE && !fig__face_editing()) return;
+    if (fig_nav_top() == fig_nav_root() && !fig_nav_moving() && !fig_menu_up() && !fig_dialog_any() && fig__home_page() == FIG_PAGE_FACE) return;
     fig_dialogs_close_now();                                // (as a wake does; a notification stays in its list)
     fig_nav_jump(NULL);
     fig__home_reset();
@@ -588,7 +585,7 @@ static void cmd_notify(const char *a, const char *b)
     printf("@ERR notify: no app %s\n", a ? a : "");
 }
 
-// face tl|md|bd|co|cd (that face, at once) | picker | edit | leave | reload | app ID (that app as the face) | off (a face again)
+// face tl|md|bd|co|cd (that face, until the next start) | reload
 static char devFace[32];
 static void cmd_face(const char *a, const char *b)
 {
@@ -598,14 +595,9 @@ static void cmd_face(const char *a, const char *b)
 void fig__face_command(const char *s)
 {
     extern void fig__face_set(const char *code);
-    char w[16] = "", arg[24] = "";
-    sscanf(s, "%15s %23s", w, arg);
-    if (!strcmp(w, "picker")) fig__face_change();
-    else if (!strcmp(w, "edit")) { fig_nav_jump(NULL); fig__home_reset(); fig__face_picker(); fig__face_edge_tap(); }
-    else if (!strcmp(w, "leave")) fig__face_leave();
-    else if (!strcmp(w, "reload")) fig__face_reload();          // after a "set fc.…" from the console
-    else if (!strcmp(w, "app")) { for (int i = 0; i < napps; i++) if (!strcmp(apps[i]->id, arg)) fig_face_app_set(apps[i], true); }
-    else if (!strcmp(w, "off")) { const fig_app_t *fa = fig_face_app(); if (fa) fig_face_app_set(fa, false); }
+    char w[16] = "";
+    sscanf(s, "%15s", w);
+    if (!strcmp(w, "reload")) fig__face_reload();               // after a "set fc.…" from the console
     else fig__face_set(w);
 }
 
@@ -626,7 +618,7 @@ static void dev_requests(double tn)
     fig_dialogs_close_now();
     fig_nav_jump(NULL);
     fig__home_reset();
-    if (r == 1 && devApp && fig_nav_root() != devApp->face_screen) { const void *b = fig__blame_push(devApp); devApp->on_open(); fig__blame_pop(b); }
+    if (r == 1 && devApp) { const void *b = fig__blame_push(devApp); devApp->on_open(); fig__blame_pop(b); }
     if (r == 3) fig_tour_start();
 }
 
@@ -1115,7 +1107,6 @@ void fig_run(void)
             BOOT_RAM(apps[i]->id);
         }
         esp_task_wdt_reset();
-        { extern void fig__face_boot(void); fig__face_boot(); }   // an app the user made the face: the root
         // the gesture tour, once, on the first start
         { char tv[4]; if (!settings_get("tour.done", tv, sizeof tv)) fig_tour_start(); }
         if (regError[0]) fig_notify(NULL, "An app wasn't added", regError, NULL, NULL);

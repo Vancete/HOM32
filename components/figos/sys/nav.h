@@ -4,7 +4,6 @@
 
 void nav_init(const fig_screen_t *root);
 /// (the OS's) The root becomes s (an app as the watch face, or the face again), under whatever is above it.
-void nav_set_root(const fig_screen_t *s);
 /// The gesture trace (the console's `trace on`): every touch sample with its time, the owner and the progress, as
 /// "@T …" lines, to find what a finger did on the board.
 extern bool nav_trace;

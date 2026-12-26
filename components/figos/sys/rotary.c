@@ -22,10 +22,6 @@ static const fig_screen_t *listS, *listSNext;
 static void *focus;                              // the control touched or turned last
 static float level = -1;                         // where the knob is now 0…1, for the lights
 static bool isValue;                             // a value it sets (fig_rotary_level), not a place (fig__rotary_place)
-static bool passOn;                              // the screen's .rotary said the turn isn't its (fig__rotary_pass)
-
-/// From a screen's .rotary, before returning false: the turn isn't the screen's now (the face's picker: its list's).
-void fig__rotary_pass(void) { passOn = true; }
 
 /// A battery is fitted, as its chip says. Asked once a second at most: fig_has is called while drawing.
 static bool battery_in(void)
@@ -232,9 +228,8 @@ void fig__rotary_input(int d)
     const fig_screen_t *top = fig_nav_top();
     if (fig_dialog_any()) used = fig__dialog_rotary(d);
     else if (fig_menu_up()) used = fig__menu_rotary(d);
-    else if (top && top->rotary && (passOn = false, top->rotary(d))) used = true;
-    else if (top && top->rotary && !passOn) used = false;          // its end: a bump
-    else {                                                          // (no .rotary, or it passed the turn on)
+    else if (top && top->rotary) used = top->rotary(d);             // (false: its end, a bump)
+    else {
         offer_t *pick = NULL;
         for (int i = 0; i < nOffers; i++) if (offers[i].ctl == focus && (!offers[i].s || offers[i].s == top)) pick = &offers[i];
         if (!pick && list && (!listS || listS == top)) { used = list_turn(list, d); if (level < 0) { level = list_level(list); isValue = false; } }

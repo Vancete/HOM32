@@ -7,9 +7,9 @@
 
 typedef struct { fig_color_t ink, accent, dim, needs; } tall_colours_t;       // the face's own (face.c)
 
-/// The face through f at alpha a. live: the one that shows (its page, the roll, the colon); else the time, still.
-void fig__tall_draw(const fig_xf_t *f, float a, bool live, const tall_colours_t *c);
-/// Each frame; visible: it shows, with nothing over it and no picker. Not visible, it goes back to the time.
+/// The face through f at alpha a: its page, the roll, the colon.
+void fig__tall_draw(const fig_xf_t *f, float a, const tall_colours_t *c);
+/// Each frame; visible: it shows, with nothing over it. Not visible, it goes back to the time.
 void fig__tall_step(float dt, bool visible);
 /// A tap: the next value, or the time after the last. False: it shows the time alone.
 bool fig__tall_next(void);

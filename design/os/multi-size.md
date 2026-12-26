@@ -216,8 +216,7 @@ void fig_rotary_colour(uint32_t rgb);                // the colour the LEDs show
 
 1. An open dialog takes the turn and nothing changes. A turn never confirms or dismisses a dialog.
 2. An open menu sheet.
-3. The screen's `.rotary`. If it returns false the list or control is at its end and nothing else gets the turn. A
-   screen can pass the turn on instead (the face's picker passes it to its list).
+3. The screen's `.rotary`. If it returns false the list or control is at its end and nothing else gets the turn.
 4. The control in focus, which is the one touched or turned last.
 5. The screen's toolkit list.
 6. The only control offered on the screen. If several are offered and none was touched, the first one offered gets it.
@@ -359,7 +358,7 @@ with the screen off. Apps ring again until the user acts, so the LEDs ring as lo
 **D10. Apps that need a missing part. Decided.** They are left out (`fig_app_t.needs`). Level and Tilt Maze need the
 motion sensor, Notes needs the mic and Lamp needs the LEDs.
 
-**D11. The power menu with no power-off. Decided.** It offers Change face, Restart and Lock. The CrowPanel runs while it
+**D11. The power menu with no power-off. Decided.** It offers Restart and Lock. The CrowPanel runs while it
 has 5 V and has no battery shown anywhere.
 
 **D12.** This decision concerns an app outside the figOS repository and is not covered here.
@@ -439,6 +438,6 @@ circle of radius 233 about (233, 233).
 Known limits at 240 px under the transform, until the dp layouts of step 2:
 
 - Rows that a scaling list shrinks at the top and bottom of the glass become 6–8 panel px tall and cannot be read.
-- Complication text on the faces and the face picker's previews are 7–9 panel px.
+- Complication text on the faces is 7–9 panel px.
 - Small labels inside controls (the carousel's side items, the slice chart's names, 2048's four-digit tiles) are small.
 - Every 96 px touch target is 49 panel px, the EdgeButton is 58 px tall and the text view's handles are 49 px.

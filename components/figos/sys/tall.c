@@ -306,13 +306,11 @@ static void label(const fig_xf_t *f, float a, const page_t *p, float cy, const t
     if (gap) fig_icon(f, p->icon, x + FIG_ICON_SIZE_S / 2, cy, FIG_ICON_SIZE_S, c->accent, a);
 }
 
-void fig__tall_draw(const fig_xf_t *f, float a, bool live, const tall_colours_t *c)
+void fig__tall_draw(const fig_xf_t *f, float a, const tall_colours_t *c)
 {
-    page_t now;
     if (!init()) return;
     const page_t *p = &T->cur;
-    if (!live) { time_page(&now); p = &now; }
-    const bool rolling = live && T->rolling;
+    const bool rolling = T->rolling;
     const fig_text_style_t st = figures();
     float dt, dh, ct, ch;
     ink(&st, "0", &dt, &dh); ink(&st, ":", &ct, &ch);
@@ -330,14 +328,14 @@ void fig__tall_draw(const fig_xf_t *f, float a, bool live, const tall_colours_t 
         if (i < on) memcpy(o, T->old.s + oat[i], oat[i + 1] - oat[i]);
         const fig_color_t col = p->quiet ? c->dim : c->ink, ocol = T->old.quiet ? c->dim : c->ink;
         const float sy = top + (s[0] == ':' ? lift : 0), oy = top + (o[0] == ':' ? lift : 0);
-        const float beat = live && s[0] == ':' ? clamp01(T->colon.value) : 1;
+        const float beat = s[0] == ':' ? clamp01(T->colon.value) : 1;
         if (!rolling || (!T->whole && !strcmp(s, o))) { if (beat > 0.004f) fig_text(&st, s, f, x[i], sy, col, a * beat); continue; }
         const float k = T->ch[i].value;
         if (o[0]) fig_text(&st, o, f, ox[i], oy - k * far, ocol, a * clamp01(1 - k * 1.6f));
         if (s[0]) fig_text(&st, s, f, x[i], sy + (1 - k) * far, col, a * beat * clamp01(k * 1.4f - 0.2f));
     }
     if (under) gfx_cov_clip(cy0, cy1);
-    const float ly = C + dh / 2 + FIG_SPACE_XL, lk = live ? clamp01(T->label.value) : 1;
+    const float ly = C + dh / 2 + FIG_SPACE_XL, lk = clamp01(T->label.value);
     if (lk < 0.5f) label(f, a * (1 - 2 * lk), &T->old, ly, c);
     else label(f, a * (2 * lk - 1), p, ly, c);
 }

@@ -20,7 +20,7 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIGOS = os.path.dirname(os.path.dirname(HERE))
 FONT = os.path.join(FIGOS, 'components/figos/assets/MonaSans-Medium.ttf')
-FACES = ['p2-face', 'p3-faces', 'p3-face-edit', 'p3-app-face', 'p3-face-escape']
+FACES = ['p2-face', 'p3-faces']
 BG, INK, DIM, WARN = (0x2A, 0x2C, 0x2F), (0xF4, 0xF5, 0xF6), (0xA8, 0xAC, 0xB0), (0xFF, 0xB4, 0x54)
 GAP, PAD, LAB, HEAD = 16, 28, 34, 112
 PER_ROW, ROWS = 2, 8

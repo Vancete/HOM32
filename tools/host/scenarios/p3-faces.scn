@@ -54,7 +54,7 @@ wait 1.2
 shot bold-ongoing
 console timer off
 wait 1.2
-# Companion: offered only when an app has a hero (figOS alone has none: the picker leaves it out; set here directly)
+# Companion: its box is empty (no app has a hero)
 face co
 battery 82
 console timer 600 272 run

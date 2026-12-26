@@ -41,8 +41,8 @@ button used to leave them. A gesture with nothing to do costs nothing: a button 
 | Top button, hold (360 ms) | The screen's `.top_hold`, else the app's `.on_hold`, with `FIG_HOLD_DOWN` and later `FIG_HOLD_UP`. Not taken, the user's own for a hold (nothing, as it comes) at 500 ms. It never reaches an app on the face, the launcher, quick settings, the power menu or under an open blind. | the app |
 | Bottom button, one press | The launcher, 250 ms after the release (the wait for a second press), from every screen. It is a shell switch. The stack becomes the face plus the launcher, so back from the launcher is the face and never the app that was left. Dialogs close on the way. If the launcher already shows, the watch face. | the OS |
 | Bottom button, two presses | Lock. A second press that goes down within 250 ms of the first's release turns the screen off at once. The launcher never shows. | the OS |
-| Bottom button, hold (500 ms) | The power menu: Change face, Restart, Turn off, and Cancel as the EdgeButton. No launcher or lock follows it. On a board without power off (the CrowPanel) Turn off is Lock. | the OS |
-| Any single press of either button, or a tap, while locked | Wakes the screen on the watch face. Dialogs and menus are put away and the stack goes down to its root, then the face's wake motion plays. If an app is the face, its screen shows. The press or tap does nothing else. | the OS |
+| Bottom button, hold (500 ms) | The power menu: Restart, Turn off, and Cancel as the EdgeButton. No launcher or lock follows it. On a board without power off (the CrowPanel) Turn off is Lock. | the OS |
+| Any single press of either button, or a tap, while locked | Wakes the screen on the watch face. Dialogs and menus are put away and the stack goes down to its root, then the face's wake motion plays. The press or tap does nothing else. | the OS |
 
 "Home" means the launcher, where the apps are. The code names the two operations `show_launcher()` and `show_face()`
 (`fig_nav_launcher()` and `fig_nav_home()` in the API).
@@ -56,20 +56,8 @@ Wear's: 500 ms for the system button, and 360 ms for the app's.
 On the CrowPanel the knob is the only reachable button (design/os/crowpanel.md). Its press is home, as a Wear crown's
 is. An app gets the knob's turn (`.rotary`) and its hold (`.on_hold`, 360 ms), never its press: `.top_press` and
 `.on_top_press` are not called for an app's screen there. The system's screens still take the press (the launcher
-opens the app in focus, the face's picker puts itself away). Held 0.8 s without an app taking the hold, the knob opens
+opens the app in focus). Held 0.8 s without an app taking the hold, the knob opens
 the power menu. The BOOT button on the board's back acts as the bottom button.
-
-### 2.2 The way out when an app is the face
-
-An app made the watch face (`fig_app_t.face_screen`) is the root of the stack and takes every touch on it, its long
-press included, so the face's long press can't open the picker there. The way back that no app can take
-is the power menu's **Change face** (hold the bottom button). It works on every screen, whatever the app does with touch.
-It closes any dialog, goes home and opens the face picker on the current entry. While the picker shows, the system face
-stands in as the root. Put away without a choice (the top button, a swipe right, a tap off the face), the app is the
-face again. A watch face picked there, or opened in Edit, replaces the app (the setting `face.app` is cleared). Another
-app picked becomes the face. Settings › Apps › the app › Use as face also turns it off. A long press on the app face's
-top band and a second hold length on the bottom button were both rejected: the top band's pull is the app's blind,
-and two meanings for one button by duration can't be discovered. Scenario: `tools/host/scenarios/p3-face-escape.scn`.
 
 ## 3. Gestures
 
@@ -309,7 +297,7 @@ transition uses blur or a full-screen alpha blend. Two screens are drawn opaque,
 - `apps/notes`: a pull down that opens a tool blind; the top button that opens it and closes it.
 - `apps/timer`: three pages of one screen, a tile that opens the app with `fig_nav_open_from`.
 - Scenarios: `tools/host/scenarios/p2-buttons.scn` (hold lengths of 450 and 550 ms, presses 200 and 300 ms apart,
-  waking), `p2-gestures.scn`, `p2-home.scn`, `p2-launcher.scn`, `p2-tour.scn`, `p3-face-escape.scn`.
+  waking), `p2-gestures.scn`, `p2-home.scn`, `p2-launcher.scn`, `p2-tour.scn`.
 
 ## Sources
 

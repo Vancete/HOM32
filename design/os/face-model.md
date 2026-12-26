@@ -1,8 +1,8 @@
 # The watch faces and the face model
 
 figOS draws every watch face itself. Apps provide typed data (complications), an optional live element on one face (a
-hero), and running tasks (ongoing activities); the face draws all of it in its own style, in the slots the user filled.
-An app never draws on a face, except when the user makes the app itself the face. This document is the binding spec for
+hero), and running tasks (ongoing activities); the face draws all of it in its own style, in its slots.
+An app never draws on a face. The glass decides which face shows, and nothing on screen changes it. This document is the binding spec for
 `components/figos/include/fig_face.h` and the face fields of `fig_app_t` in `figos.h`; the implementation is
 `components/figos/sys/face.c`. When this text and the code disagree, the code is right and this text is a bug. The model
 follows Wear OS: complications, ongoing activities and tiles are separate surfaces, and a live app element is a custom
@@ -12,11 +12,10 @@ face, as Pixel's photo faces are.
 
 | Surface | What it is | API | When to use it |
 | --- | --- | --- | --- |
-| Complication | a small typed value the app provides and the face draws in a slot the user picks | `fig_comp_provider_t`, `fig_app_t.complications` | a number, a short status or an icon worth a glance (time left, the temperature) |
+| Complication | a small typed value the app provides and the face draws in a slot | `fig_comp_provider_t`, `fig_app_t.complications` | a number, a short status or an icon worth a glance (time left, the temperature) |
 | Ongoing activity | a running task the OS shows on every face, as a chip at 6 o'clock with a way back into the app | `fig_ongoing_start` | while something runs that the user started and may want to return to (a timer, a focus session) |
 | Tile | a page right of the face | `fig_app_t.tile` (`fig_tile_t`, `figos.h`) | a summary with one action |
 | Hero | the app's own live drawing in a clipped box on the Companion face | `fig_app_t.hero` (`fig_face_hero_t`) | a character or a live picture that is the app's identity |
-| The app as the face | the app's screen replaces the watch face | `fig_app_t.face_screen` | an app whose whole purpose is to be looked at in place of the time |
 
 Do not use a complication or the face for connection or system status. No face shows connection text. A provider that
 cannot get data returns NO_DATA ("--"), and the app explains the problem on its own screens or in one notification.
@@ -26,8 +25,8 @@ cannot get data returns NO_DATA ("--"), and the app explains the problem on its 
 ### Tall (code `tl`, `sys/tall.c`)
 
 The time alone, as large as the glass allows: `FIG_TYPE_FACE_TALL`, 396 px at the narrowest width of Google Sans Flex (wdth
-25, wght 400, ROND 100), figures 289 px tall, centred. It is the default on a square glass. On a round one, whose curve would
-cut figures that wide, it is drawn at 0.85 and Modular is the default. No date, no slots, no hero.
+25, wght 400, ROND 100), figures 289 px tall, centred. It is the face of a square glass. A round one, whose curve would cut
+figures that wide, shows Modular (Tall, from the console, is drawn at 0.85 there). No date, no slots, no hero.
 
 - **The colon** is at the figures' middle and beats: half a second there, half a second gone, on
   `FIG_SPRING_WEAR_FAST_EFFECTS`. Only its box is sent.
@@ -38,8 +37,7 @@ cut figures that wide, it is drawn at 0.85 and Modular is the default. No date, 
   the day's number over "Saturday, December". A temperature has one decimal unless it doesn't fit (−10.5°: −10°). A device that
   doesn't answer or has said nothing yet is "--"; one that has left the home has no turn.
 - **A tap** goes to the next value, or to the time after the last. With no time set the face says so and a tap sets it.
-- **What it shows** is a page of its own, Settings › Clock shows: a switch a value, and how often. The picker's Edit opens the
-  same page, since there are no slots.
+- **What it shows** is a page of its own, Settings › Clock shows: a switch a value, and how often.
 - **The OS's layer** is at 12 o'clock here, because the figures reach 9 and a value's name is at 6: the unread dot at
   (233, 44), and the ongoing chip there with the dot beside it.
 - **On a screen that never goes off** (Settings › Display) it moves a step each minute, as the other faces do
@@ -56,7 +54,7 @@ to 24-hour (`fig__clock_24h`). Bold pads the hour (09 over 41).
 
 | Face | Code | Time | Slots: id, shape, centre, size, type order, default providers | Hero |
 | --- | --- | --- | --- | --- |
-| Modular (the default on a round glass) | `md` | `FIG_TYPE_FACE_MODULAR`: 134 px, wght 540, ROND 0, one line, top at y 100; date top at y 62 | `l` circle (118, 306) d 92, RV ST SI, `sys.battery`; `b` circle (233, 306) d 92, ST SI RV, `stopwatch.time`; `r` circle (348, 306) d 92, RV ST SI, `timer.left` then `stopwatch.time` | none |
+| Modular (the one a round glass shows) | `md` | `FIG_TYPE_FACE_MODULAR`: 134 px, wght 540, ROND 0, one line, top at y 100; date top at y 62 | `l` circle (118, 306) d 92, RV ST SI, `sys.battery`; `b` circle (233, 306) d 92, ST SI RV, `stopwatch.time`; `r` circle (348, 306) d 92, RV ST SI, `timer.left` then `stopwatch.time` | none |
 | Bold | `bd` | `FIG_TYPE_FACE_BOLD`: 172 px, wght 760, ROND 100, the hour (top y 24) over the minutes (top y 250), in the face colour's bold tone | `m` inline at y 227, at most 150 px wide, ST RV SI, `sys.battery`; it sits 22 px right of the date ("MON 12" in `FIG_TYPE_TITLE_MEDIUM`), the pair centred | none |
 | Companion | `co` | `FIG_TYPE_FACE_COMPANION`: 118 px, wght 520, ROND 50, top at y 84; date top at y 58 | `l` circle (76, 300) d 88, RV ST SI, `sys.battery`; `r` circle (390, 300) d 88, RV ST SI, `timer.left` then `stopwatch.time` | box (135, 214) 196 × 146, caption at y 362 |
 | Card | `cd` | `FIG_TYPE_FACE_CARD`: 104 px, wght 520, ROND 0, on a 316 × 200 card at (75, 88), corner radius 60; date top at y 102, time top at y 136 | `c` chip at (233, 262), at most 200 px wide, ST RV SI, `sys.battery`; `l` circle (140, 362) d 84, ST SI RV, `stopwatch.time`; `r` circle (326, 362) d 84, RV ST SI, `timer.left` then `stopwatch.time` | none |
@@ -64,11 +62,11 @@ to 24-hour (`fig__clock_24h`). Bold pads the hour (09 over 41).
 Type codes: RV is RANGED_VALUE, ST is SHORT_TEXT, SI is SMALL_IMAGE.
 
 - Of these, Modular has the most room: three slots and a large one-line time.
-- Companion is offered in the picker only when an installed app has a hero. Installing an app never changes the face.
+- Bold, Companion and Card are only in the console (`face bd`, until the next start). Companion's box is empty with no hero.
 - A product built on figOS may name its own default provider for a slot (`fig__face_product_default`, a weak function);
   it is tried before the OS's defaults.
 - On a face without a hero, filled circles in one row are laid out by how many are filled: one sits in the middle, two
-  sit either side of it, three use the full row. The editor and empty slots keep the full row's places.
+  sit either side of it, three use the full row.
 - With no time set, the date's place says "Time not set" in `tertiary` and a tap on the face opens the time setting.
   The digits are drawn in the dim tone until the clock is known.
 
@@ -131,8 +129,7 @@ share none, the slot is empty.
 **When the face asks**
 - When the app calls `fig_comp_changed(id)` (NULL: every provider), on the next frame.
 - When the minute changes.
-- Every 5 s for the face that shows and, while the picker is open, its neighbours, so a provider that never reports a
-  change (the battery level) stays current.
+- Every 5 s for the face that shows, so a provider that never reports a change (the battery level) stays current.
 
 **Motion on a change** (only on the face that shows)
 - A ranged value springs from its old value on `FIG_SPRING_WEAR_EXPRESSIVE_DEFAULT_SPATIAL`.
@@ -162,9 +159,8 @@ it** for numbers or status; those are complications.
 - `animating()`: true while the hero needs frames. While it returns false the face draws the hero once and sends nothing
   more; call `fig_comp_changed("<app>.hero")` when its still look changes.
 - `on_tap`: NULL opens the app.
-- The user picks which app's hero Companion shows (setting `fc.co.hero`: an app id or `none`; unset: the first app with a
-  hero).
-- No app in `apps/` has a hero, so Companion does not appear in the picker of this repository's firmware.
+- Which app's hero Companion shows is the setting `fc.co.hero`: an app id or `none`; unset: the first app with a hero.
+  Nothing in this repository has one.
 
 ## 6. Ongoing activities (`fig_ongoing_t`)
 
@@ -198,22 +194,13 @@ use it** for passive state or as a notification.
 **Reference apps.** Timer starts one while a timer runs (an hourglass and its progress). Pomodoro starts one for each
 phase (`same_as = "pomodoro.left"`, status "Focus %T" or "Break %T").
 
-## 7. Choosing a face and filling slots
+## 7. Which face, and what fills its slots
 
-- **The picker.** A long press of 0.5 s on the face opens it. Faces shrink to 0.6, lift 44 px and sit side by side, 22 px
-  apart; a swipe pages them on a spring of stiffness 400, damping 1. The current face has a ring in
-  `surfaceContainerHigh`, the others in `surfaceContainerLow`. The face's name is drawn over the picker in
-  `FIG_TYPE_TITLE_SMALL`. A tap sets the face in the middle. The EdgeButton says Edit. The picker also lists every app
-  that has a `face_screen`, drawn small.
-- **The editor.** Edit shows the current face at 0.86, lifted 18 px, with each slot outlined in dashes in `primary` (the
-  hero's in `tertiary`) and "Tap a slot" in `FIG_TYPE_BODY_MEDIUM` at y 412. A tap on a slot pushes the provider list.
-- **The provider list.** A list screen of the providers that share a type with the slot, the current one checked, and
-  "Nothing" last.
-- The picker and the editor zoom on `FIG_SPRING_WEAR_STANDARD_DEFAULT_SPATIAL`.
-- The picker is also reached from the power menu's Change face, also when an app is the face. Settings has no row for it.
+Tall on a square glass, Modular on a round one. There was a picker (a long press on the face, Change face in the power menu)
+with a slot editor, and an app could be the face; the hub needs none of them, and they were removed. The console changes both
+for a test: `face CODE`, and `set fc.<face>.<slot> ID` with `face reload`.
 
 **Settings** (keys at most 15 characters)
-- `face`: `tl`, `md`, `bd`, `co` or `cd`.
 - `face.show`: what takes turns with the time on Tall, in order, with commas: `date`, `lights`, `t:<device>` (its
   temperature), `h:<device>` (its humidity). `face.every`: seconds a page.
 - `fc.<face>.<slot>`: a provider id, or `none` for Nothing (for example `fc.md.l = sys.battery`). Unset: the slot's
@@ -221,7 +208,6 @@ phase (`same_as = "pomodoro.left"`, status "Focus %T" or "Break %T").
 - An assigned provider whose app is gone leaves its slot empty. It does not fall back to another app.
 - `fc.co.hero`: the hero's app id, or `none`.
 - `fc.col`: the face colour.
-- `face.app`: the app that is the face, or empty.
 
 ## 8. Motion
 
@@ -235,25 +221,10 @@ phase (`same_as = "pomodoro.left"`, status "Focus %T" or "Break %T").
 | A value changes | §4 | the slot's box |
 | Ongoing chip | §6 | the chip's box |
 | Hero | its own motion while `animating()` | its box |
-| Picker, editor | §7 | full frames while they move |
 
 At rest a face draws nothing new: the frame loop's probe finds the frame unchanged and skips it (design/os/performance.md).
 
-## 9. The app as the face
-
-- An app sets `fig_app_t.face_screen` to the screen it shows as the face.
-- The user turns it on in Settings › Apps › the app › Use as face, or picks it in the picker. The app may ask with
-  `fig_face_app_request(&APP, on_answer)`: the OS shows one AlertDialog ("Use <app name> as the face?") and remembers the
-  answer (setting `fa.<app id>`), so a later request gets the stored answer without a dialog.
-- Its screen becomes the root of the stack: home, the top button from an app and the launcher's back go there.
-  `fig_face_app()` returns the app that is the face, or NULL.
-- The app's face takes every touch, including a long press. The power menu's Change face is the way back to the
-  picker that the app cannot take. Put away without a choice, the app stays the face; a watch face
-  picked or edited there replaces it.
-- No app in `apps/` sets `face_screen`. Timer leaves it NULL on purpose, because its screens show a task and the face
-  shows the time.
-
-## 10. Not built
+## 9. Not built
 - No ambient (always-on) mode. The screen goes off on lock.
 - No complication types beyond the six above (Wear's MONOCHROMATIC_IMAGE, PHOTO_IMAGE, GOAL_PROGRESS and WEIGHTED_ELEMENTS
   are not in the API).

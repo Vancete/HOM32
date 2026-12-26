@@ -101,7 +101,6 @@ static void go_page(int i, bool now)
 void fig__home_reset(void)
 {
     init();
-    fig__face_leave();
     P.dragging = false; P.swipe = -1; P.swipeDrag = false;
     go_page(FIG_PAGE_FACE, true);
     fig_spring_snap(&P.zoom, 1); fig_spring_snap(&P.bounce, 1);
@@ -119,7 +118,7 @@ void fig__home_press(void)
     fig_spring_snap(&P.bounce, 0.94f); fig_spring_to(&P.bounce, 1);
 }
 
-// ----- the watch face: face.c (the faces, their complications, the picker and the editor) -----
+// ----- the watch face: face.c (the faces and their complications) -----
 
 // ----- the notifications list -----
 
@@ -398,9 +397,8 @@ static float rubber(float over) { return 0.12f * (1 - expf(-over / 0.12f)); }
 static bool home_drag(int phase, int axis, float dx, float dy, float v)
 {
     int pg = fig__home_page();
-    if (pg == FIG_PAGE_FACE && fig__face_editing()) return fig__face_drag(phase, axis, dx, dy, v);   // the picker, the editor
     if (phase == FIG_DRAG_BEGIN) {
-        if (pg == FIG_PAGE_FACE) fig__face_press(0, 0, false);  // a drag is no long press
+        if (pg == FIG_PAGE_FACE) fig__face_press(0, 0, false);  // a drag is no press
         P.pressed = 0;
         if (axis == 0) {
             // on the notifications, a swipe right on a card dismisses it (there is no page left of them)
@@ -460,12 +458,9 @@ static bool home_drag(int phase, int axis, float dx, float dy, float v)
 
 /// The knob on the home (as a Galaxy Watch's bezel): clockwise pages right, face → tiles one a detent; anticlockwise
 /// pages left, to the notifications. On the notifications it moves through the cards, the newest at the top: clockwise
-/// up toward them and, from the top, back to the face; anticlockwise down to older ones. The picker and the editor:
-/// their own lists.
+/// up toward them and, from the top, back to the face; anticlockwise down to older ones.
 static bool home_rotary(int d)
 {
-    extern void fig__rotary_pass(void);
-    if (fig__face_editing()) { fig__rotary_pass(); return false; }   // the picker's or the editor's list
     if (P.dragging) return true;
     int page = P.page;
     if (page == FIG_PAGE_NOTES && NL && NL->n > 0) {
@@ -482,16 +477,6 @@ static bool home_rotary(int d)
     return true;
 }
 
-/// The top button over the picker or the editor: puts it away (the face stays).
-static bool home_top_press(void)
-{
-    if (!fig__face_editing()) return false;
-    fig_sfx(FIG_SFX_CLICK);
-    fig__face_leave();
-    return true;
-}
-
 const fig_screen_t FIG_SCREEN_FACE = { .name = "face", .time = true, .time_alpha = home_time_alpha, .enter = home_enter,
                                        .step = home_step, .draw = home_draw, .press = home_press, .tap = home_tap,
-                                       .drag = home_drag, .swipe = FIG_SWIPE_CONTENT, .top_press = home_top_press, .rotary = home_rotary,
-                                       .edge_action = fig__face_edge, .edge_tap = fig__face_edge_tap };
+                                       .drag = home_drag, .swipe = FIG_SWIPE_CONTENT, .rotary = home_rotary };

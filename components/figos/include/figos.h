@@ -81,10 +81,6 @@ typedef struct fig_app {
     const fig_comp_provider_t *const *complications;
     /// Its hero: a live element of its own on the Companion face (face.h). NULL: none.
     const fig_face_hero_t *hero;
-    /// The screen it shows as the watch face, when the user makes it the face (Settings › Apps, the face picker, or
-    /// its own setting through fig_face_app_request): home, the top button and the device list's back go there. NULL: it
-    /// can't be the face.
-    const struct fig_screen *face_screen;
     /// Its icon as rendered artwork (ui/app_icon.h: tools/gen-app-icons.py makes it from an SVG): the device list, the
     /// notifications, its tile, Settings and the ongoing chip draw it. NULL: draw_icon, else .icon on a disc.
     const fig_app_icon_t *icon_image;
@@ -127,16 +123,6 @@ const fig_app_t *fig_app_at(int i);
 const fig_app_t *fig_app_foreground(void);
 uint32_t fig_app_seed(const fig_app_t *app);
 
-// ----- the watch face (fig_face.h has the complications, the hero and ongoing activities) -----
-
-/// The app as the watch face (its face_screen): the app that is (NULL: a watch face is).
-const fig_app_t *fig_face_app(void);
-/// The user's choice (Settings › Apps › <app> › Use as watch face, or the app's own settings): on or off, at once.
-void fig_face_app_set(const fig_app_t *app, bool on);
-/// The app asks to be the face: the OS asks the user once (an AlertDialog); on_answer(yes) after (may be NULL). Asked
-/// before: the answer stands (no dialog), on_answer gets it.
-void fig_face_app_request(const fig_app_t *app, void (*on_answer)(bool yes));
-
 // ----- notifications: a card that slides down over whatever shows (4 s), with a sound -----
 
 void fig_notify(const fig_app_t *app, const char *title, const char *text, void (*on_tap)(void *ctx), void *ctx);
@@ -166,7 +152,7 @@ void fig_wake_at(const struct fig_app *app, double t);
 /// with the condition (Level while measuring, a game while it's played, a timer's last 10 s and while it rings), never
 /// with a constant true (the lint fails it). The OS turns the screen off anyway 10 minutes after the last touch or press.
 void fig_screen_keep_on(const struct fig_app *app, bool on);
-/// The power menu (the bottom button's hold): Change face, Restart, Turn off, Cancel.
+/// The power menu (the bottom button's hold, as it comes): Restart, Turn off, Cancel.
 void fig_power_menu(void);
 /// The OS's own screens, for apps that link to them.
 extern const fig_screen_t FIG_SCREEN_QS, FIG_SCREEN_SETTINGS, FIG_SCREEN_HUB;

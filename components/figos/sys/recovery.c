@@ -158,8 +158,8 @@ bool recovery_policy_apps_healthy(fig_sysrec_t *r)
 // The keys Reset app data keeps: the device's own settings and Wi-Fi. Everything else in the settings' namespace is
 // the hub's (home/*, th*). A new system key belongs here, or that reset erases it. A product built with
 // figOS that keeps settings of its own there (a server's address, an account) keeps them with recovery_product_key.
-static const char *const SYSTEM_KEYS[] = { "ssid", "pass", "ssid.1", "pass.1", "ssid.2", "pass.2", "ssid.3", "pass.3", "name", "bright", "bright.day", "bright.hours", "vol", "face",
-    "face.app", "fc.col", "scr.off", "pm", "pm.ps", "pm.listen", "tz", "tz.id", "clock.24", "clock.last", "place.lat", "place.lon",
+static const char *const SYSTEM_KEYS[] = { "ssid", "pass", "ssid.1", "pass.1", "ssid.2", "pass.2", "ssid.3", "pass.3", "name", "bright", "bright.day", "bright.hours", "vol",
+    "face.show", "face.every", "fc.col", "scr.off", "pm", "pm.ps", "pm.listen", "tz", "tz.id", "clock.24", "clock.last", "place.lat", "place.lon",
     "place.name", "imu.axes", "seed", "pclk", "pio", "te", "fps", "dbg.grid", "tour.done", "leds", "knob.accel", "knob.cpd", "knob.dir",
     "lcd.mx", "tp.mx", "tp.my", NULL };
 // This weak definition keeps none; a product's own definition replaces it.

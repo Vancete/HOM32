@@ -74,7 +74,7 @@ frame, honoured only while one of its screens is on top and for at most 10 minut
 | Controller | while its deck shows (a remote) |
 
 **Never** (`scr.off` 0) is for a hub that hangs on a wall as a clock. The screen doesn't lock: after a minute with
-no touch or press the clock comes back from whatever showed (a page, a blind, a dialog, the picker: as a wake does, and a
+no touch or press the clock comes back from whatever showed (a page, a blind, a dialog: as a wake does, and a
 notification stays in its list), as bright as it was. A touch does what it does: there is nothing to wake. What keeps the
 screen on keeps the page there too (devices joining, a password half typed, an alarm ringing). An AMOLED keeps a mark of what
 it shows for long, so the clock also moves a step each minute, with the figure that changes: across ±3 px and back in 12

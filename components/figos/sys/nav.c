@@ -27,8 +27,7 @@ extern const fig_screen_t FIG_SCREEN_FACE;
 #define MAXDEPTH 8
 
 static struct { const fig_screen_t *s; fig_enter_t how; float ox, oy, or_, sa; } stack[MAXDEPTH];
-static void touch_drop_root(void);   // or_: an OPEN's icon;
-                                                                                                // sa: its ScrollAway offset
+                                                                                                // or_: an OPEN's icon; sa: its ScrollAway offset
 static float openX, openY, openR;   // fig_nav_open_from, for the next push
 static int depth;
 
@@ -69,14 +68,6 @@ void nav_init(const fig_screen_t *root)
 {
     depth = 1; stack[0].s = root; stack[0].how = FIG_ENTER_PUSH; stack[0].sa = 0;
     T.k = T_NONE;
-    CALL(root, enter);
-}
-
-void nav_set_root(const fig_screen_t *root)
-{
-    if (!root || !depth || stack[0].s == root) return;
-    if (depth == 1) touch_drop_root();
-    stack[0].s = root; stack[0].how = FIG_ENTER_PUSH; stack[0].sa = 0;
     CALL(root, enter);
 }
 
@@ -490,21 +481,11 @@ static int entry_of(const fig_screen_t *s) { for (int i = depth - 1; i >= 0; i--
 
 // ----- the top bar (fig_screen_t.top_bar, ui/top_bar.h) -----
 
-static bool is_face_screen(const fig_screen_t *s);
 const fig_top_bar_t *fig__nav_bar(const fig_screen_t *s)
 {
     if (!s || !s->top_bar) return NULL;
     const fig_screen_t *was = cur_screen; cur_screen = s; const void *wasB = fig__blame_push(s->app);
     const fig_top_bar_t *b = s->top_bar();
-    if (b && is_face_screen(s) && isnan(fig__top_bar_time_from(b)) && b->n < FIG_TOP_BAR_MAX) {   // the face keeps its clock
-        static fig_top_bar_t *fb;
-        if (!fb) fb = heap_caps_calloc(1, sizeof *fb, MALLOC_CAP_SPIRAM);
-        if (fb) {
-            *fb = *b;
-            fb->slot[fb->n++] = (fig_slot_t){ .kind = FIG_SLOT_TIME };
-            b = fb;
-        }
-    }
     fig__blame_pop(wasB); cur_screen = was;
     return b;
 }
@@ -665,7 +646,6 @@ void fig_nav_touch_cancel(void)
     if (!G.moved && !G.wasEdge) CALL(s, press, G.x, G.y, false);
 }
 
-static void touch_drop_root(void) { touch_drop(); }
 static void touch_held(void) { if (G.down && !G.moved && !G.raw) touch_drop(); }
 
 // the stack changes under a finger (home, the device list, a jump): its gesture ends there, as a cancel; the rest of the
@@ -1001,17 +981,9 @@ float nav_time_xf(fig_xf_t *f)
     return m * (SA.tA == 0 ? 0 : SA.al);
 }
 
-/// An app's screen that is the watch face now (its face_screen while the user made the app the face): it keeps the
-/// clock even when the app shows none (2026-10-19: only time-related apps show the clock; the face always does).
-static bool is_face_screen(const fig_screen_t *s)
-{
-    const fig_app_t *fa = fig_face_app();
-    return s && fa && fa->face_screen == s;
-}
-
 static float time_of(const fig_screen_t *s)
 {
-    if (!s->time && !is_face_screen(s)) return 0;
+    if (!s->time) return 0;
     float a = s->time_alpha ? s->time_alpha() : 1;
     const fig_top_bar_t *b = fig__nav_bar(s);
     if (b && isnan(fig__top_bar_time_from(b))) a *= b->hidden;     // a bar without the clock (back as it hides)

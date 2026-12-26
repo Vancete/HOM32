@@ -115,16 +115,22 @@ wait 1
 tap 233 233
 wait 1
 expect text December
-# the face held: the picker; its Edit is the same page
+# the face held: nothing but the face (no picker)
 hold 233 233 0.8
 wait 1
-shot picker
-tap 233 432
+expect screen face
+shot held
+# and the page with no thermometer in the home
+press bottom
+wait 1
+touch Settings
+wait 1
+touch Clock shows
 wait 1
 expect screen clock-shows
 expect text appear here
 shot shows-no-thermometer
-swipe back
+press top
 wait 1
 expect screen face
 # a notification not seen yet: a dot at the top

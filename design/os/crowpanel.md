@@ -44,7 +44,7 @@ board with no Wi-Fi yet still shows the local time.
 - **D9, alarms with no speaker.** Every `FIG_SFX_ALARM` (Timer, Pomodoro, the Alarm ring again until the user acts) pulses
   every light in the app's colour for 1.6 s, so the lights ring as long as the sound would; also with the screen off.
 - **D10, apps that need a missing part.** Left out (`fig_app_t.needs`): Level and Tilt Maze (the IMU), Notes (the mic).
-- **D11, the power menu.** Change face, Restart, Lock.
+- **D11, the power menu.** Restart, Lock.
 - **D13, the LEDs: one story** (sys/leds.c; the first version flashed brighter with each detent in mixed colours, which
   read as meaningless). They're the screen's edge: their brightness follows the screen's, off when
   nothing happens, the screen on or off (2026-11-10: quiet means off); with the screen off only an alarm, one still,

@@ -608,7 +608,7 @@ static void run_line(char *line)
         if (!strcmp(args, "stop")) opt.record = NULL;
         else { snprintf(dir, sizeof dir, "%s", args); mkdir(dir, 0755); opt.record = dir; opt.recorded = 0; }
     }
-    else if (!strcmp(cmd, "face")) { extern void fig__face_command(const char *); fig__face_command(args); }   // face md|bd|co|cd|picker|edit|leave|app ID|off
+    else if (!strcmp(cmd, "face")) { extern void fig__face_command(const char *); fig__face_command(args); }   // face tl|md|bd|co|cd|reload
     else if (!strcmp(cmd, "set")) {              // set KEY VALUE: a setting (VALUE - : empty)
         if (sscanf(args, "%63s %63s", a, b) < 1) bad(line);
         char *sl = strchr(a, '/');                   // APP/KEY: that app's setting

@@ -981,7 +981,7 @@ static const fig_tile_t TILE = { .draw = tile_draw, .tap = tile_tap, .button = t
 
 ### Complications
 
-**For.** A small typed value the face draws in a slot the user picks: time left, the temperature, a count.
+**For.** A small typed value the face draws in one of its slots: time left, the temperature, a count.
 
 **Not for.** Connection or system status. A provider that can't get data returns NO_DATA ("--"), and the app explains the
 problem on its own screens.

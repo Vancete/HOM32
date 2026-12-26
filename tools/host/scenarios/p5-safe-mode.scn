@@ -11,3 +11,13 @@ shot safe-mode-scrolled
 press bottom
 wait 0.6
 shot safe-mode-after-press
+# held, the power menu, with the way out of safe mode over the other two
+press top
+wait 0.6
+button bottom hold
+wait 1.5
+expect dialog
+shot safe-mode-power
+press top
+wait 1
+expect no-dialog

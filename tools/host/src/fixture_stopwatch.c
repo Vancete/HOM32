@@ -168,5 +168,4 @@ static void sw_frame(float dt)
 
 const fig_app_t STOPWATCH_APP = { .id = "stopwatch", .name = "Stopwatch", .icon = FIG_ICON_STOPWATCH, .seed = 0x9BC2E5, .on_open = sw_open,
                                   .progress = sw_progress, .on_frame = sw_frame, .on_start = sw_start, .tile = &TIMER_TILE, .complications = SW_COMPS,
-                                  .face_screen = &SW,     // it can be the watch face (the picker; Settings hasn't a page for it)
                                   .quick_settings = true };   // it opts into quick settings (no blind): the OS's tests of them over an app

@@ -1,14 +1,14 @@
 // The watch faces and their complications. Apps provide typed data; the face
-// draws it in its own style, in the slots the user filled (long-press the face: the picker; Edit: the slots).
+// draws it in its own style, in its slots (each has its default providers; the settings fc.<face>.<slot> name others).
 //
 //   an app:   const fig_comp_provider_t *const NAME_COMPS[] = { &NAME_LEFT, NULL };   fig_app_t .complications = NAME_COMPS
 //             when its data changes: fig_comp_changed("name.left")
 //             a running task: h = fig_ongoing_start(&NAME_APP, &(fig_ongoing_t){ ... }), fig_ongoing_end(h)
 //             a live element on the Companion face: fig_app_t .hero = &NAME_HERO
 //
-// The four faces (Modular, the default; Bold; Companion, offered only when an app has a hero; Card), the renderers
+// The faces with slots (Modular, a round glass's; Bold; Companion, with an app's hero; Card), the renderers
 // (content always fits its slot: the size steps down, then an ellipsis; providers shorten numbers: 99+, 12.3k, 1h15),
-// the digit roll on the minute, the wake motion, the picker and the slot editor are face.c's. A face with no seconds
+// the digit roll on the minute and the wake motion are face.c's. A face with no seconds
 // sends nothing between minutes: only the digit roll, a countdown's slot (once a second), the ongoing ring and the hero
 // while it animates change the frame.
 #pragma once
@@ -56,7 +56,7 @@ typedef struct fig_comp_data {
 
 typedef struct fig_comp_provider {
     const char *id;          // "home.on" (the app's id, '.', a name): what the settings keep
-    const char *name;        // "Lights on" (the provider list; its app's name under it)
+    const char *name;        // "Lights on"
     uint32_t types;          // FIG_COMP_T(...) | ...: what it can give
     /// Fill out for that type (out arrives zeroed, icon −1); false: NO_DATA.
     bool (*get)(fig_comp_type_t type, fig_comp_data_t *out);

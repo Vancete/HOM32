@@ -11,21 +11,10 @@ void fig__face_step(float dt, bool visible);
 /// A tap on the face (screen px); true when something took it.
 bool fig__face_tap(float x, float y);
 void fig__face_press(float x, float y, bool down);
-/// A drag on the face while the picker or the editor is up (else false: the pager's).
-bool fig__face_drag(int phase, int axis, float dx, float dy, float v);
-/// The picker / editor is up (the face's horizontal swipes are theirs, its EdgeButton is "Edit").
-bool fig__face_editing(void);
-/// Long press: the picker. Leaves the picker or the editor (the top button, home).
-void fig__face_picker(void);
-void fig__face_leave(void);
-/// The picker from anywhere (the power menu): home, then the picker, also when an app is the face.
-void fig__face_change(void);
 /// Tall is the face: Settings has a row for what it shows (sys/tall.h).
 bool fig__face_is_tall(void);
 /// The screen woke: the wake motion.
 void fig__face_wake(void);
-const char *fig__face_edge(int *icon, bool *tonal);
-void fig__face_edge_tap(void);
 /// The slots' choices read again from the settings.
 void fig__face_reload(void);
 /// A product's default provider for a slot ("md", "b": a face's code and a slot's id), tried before the OS's

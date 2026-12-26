@@ -125,7 +125,7 @@ design/round-shell/nav-model.md has the reasoning.
 | Input | What it does |
 | --- | --- |
 | Top button (PWR; the middle one of the C6's three) | "Clock": over a dialog, quick settings or the power menu: puts it away; else the screen's `.top_press`, else the app's `.on_top_press` (a light's page switches it); not taken: the watch face, and from the face the devices. Held 10 s it always cuts the power (the PMU does it) |
-| Bottom button (BOOT; the left one) | "Devices", from everywhere, and from them the watch face; two presses within 250 ms: the screen off; held 500 ms: the power menu (Change face, Restart, Turn off, Cancel) |
+| Bottom button (BOOT; the left one) | "Devices", from everywhere, and from them the watch face; two presses within 250 ms: the screen off; held 500 ms: the power menu (Restart, Turn off, Cancel) |
 | Side button (the right one) | "Devices" too, at once, also with the screen off |
 | Swipe down from the top edge (56 px) | on the face, its notifications and tiles: quick settings. Inside the hub: the top bar's blind |
 | Swipe right | back, from anywhere; under `FIG_SWIPE_CONTENT` only from the left edge band (32 px) |
@@ -264,13 +264,13 @@ blind folds, then `.pick`), `_SUBMENU`, `_INFO` (a fact). A blind has two rows o
 ## The watch face and the tile (`fig_face.h`, `fig_tile_t`)
 
 The face is **Tall** on the square glass (`sys/tall.c`): the time alone, in narrow figures 289 px tall, its colon beating once
-a second. What the user picks in Settings › Clock shows (also Edit in the picker, a long press on the face) takes turns with
-it, a few seconds each, under its name: the date, the lights that are on, a device's temperature or humidity. **A new kind of
-value** is a kind in `value_page()`, a word in `read_settings()` and `save()`, a row in `build()` and a line in `h6-clock.scn`;
+a second. What the user picks in Settings › Clock shows takes turns with it, a few seconds each, under its name: the date, the
+lights that are on, a device's temperature or humidity. **A new kind of value** is a kind in `value_page()`, a word in `read_settings()` and `save()`, a row in `build()` and a line in `h6-clock.scn`;
 its characters must be in `VALUE_CHARS` of `tools/fonts/build-fonts.py` (figures and `. % ° -`).
 
-The other four faces are in the picker, and the OS draws every value of theirs itself. The hub gives them typed data (`fig_comp_provider_t`: "Lights on",
-"Temperature") and says when it changes (`fig_comp_changed("home.on")`); at most 7 visible characters; no data is "--".
+The glass decides the face and nothing on screen changes it. A round one shows Modular; Bold, Companion and Card are only in the
+console (`face md|bd|co|cd|tl`, until the next start). The OS draws every value of theirs itself. The hub gives them typed data
+(`fig_comp_provider_t`: "Lights on", "Temperature") and says when it changes (`fig_comp_changed("home.on")`); at most 7 visible characters; no data is "--".
 An app's tile (`fig_tile_t`, a page right of the face) draws the main slot (y 110…340), and the OS its title and its EdgeButton;
 the hub has none.
 
