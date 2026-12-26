@@ -1,0 +1,165 @@
+# A screen that never goes off (Settings > Display): after a minute untouched the clock comes back, dimmed, from a page, a
+# blind and a dialog; a touch brings the brightness back and does what it does; the clock moves a little each minute; a
+# leak lights it up. (The long waits run at four frames a second.) And the battery: none fitted, nothing shows one. (--profile waveshare-c6-amoled-2.16)
+seed 7
+set tour.done 1
+radio noise 13 -48
+console clock 1798325874 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
+wait 1.5
+expect screen face
+# no battery: no pill in quick settings, no row in Settings; one put in shows within a second, wherever you are
+battery out
+wait 1.2
+swipe down
+wait 1
+expect no-text %
+shot qs-no-battery
+battery 64
+wait 1.2
+expect text 64%
+shot qs-battery
+battery out
+wait 1.2
+expect no-text %
+# (a tap where the pill would be opens nothing)
+tap 233 82
+wait 1
+expect no-text On USB power
+press top
+wait 1
+push settings
+wait 1
+expect no-text Battery
+shot settings-no-battery
+find Display
+battery 64
+wait 1.2
+find Battery
+shot settings-battery
+touch Battery
+wait 1
+expect screen battery
+battery out
+wait 1.2
+expect text No battery
+shot battery-taken-out
+swipe back
+wait 1
+expect no-text Battery
+# never
+touch Display
+wait 1
+touch Never
+wait 1
+expect setting scr.off 0
+shot display-never
+swipe back
+wait 1
+find Display
+shot settings-always-on
+# a minute later: the clock, dimmed
+frame-ms 250
+wait 55
+frame-ms 0
+expect screen settings
+wait 6
+expect screen face
+wait 1
+shot rest
+# a touch: bright again, and it opens what it opens
+swipe up
+wait 1
+expect screen home
+shot touched
+# a blind left open
+zb quick on
+zb add bulb lamp
+zb add leak sink
+tap 233 420
+wait 12
+swipe back
+wait 1
+tap 160 32
+wait 1
+shot blind-open
+frame-ms 250
+wait 62
+frame-ms 0
+expect screen face
+expect no-text All devices
+shot rest-from-blind
+# a dialog left open
+press bottom
+wait 1
+hold 233 233 0.8
+wait 1
+touch Remove
+wait 1
+expect dialog
+frame-ms 250
+wait 62
+frame-ms 0
+expect no-dialog
+expect screen face
+# the clock moves a step a minute: its way's ends, left and high, right, low
+console clock 1798329600 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
+wait 1.5
+shot drift-left-high
+frame-ms 250
+wait 60
+frame-ms 0
+shot drift-a-minute-later
+console clock 1798329960 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
+wait 1.5
+shot drift-right
+console clock 1798330560 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
+wait 1.5
+shot drift-low
+# (a value's name under its figures has room at the lowest too)
+set face.show date
+wait 1.5
+expect text December
+shot drift-low-name
+set face.show -
+wait 1
+# water: the brightness back, and it stays while it rings; answered, the clock again a minute later
+zb say sink alarm 1
+wait 2
+expect dialog
+expect text Water leak
+shot leak
+frame-ms 250
+wait 70
+frame-ms 0
+expect dialog
+shot leak-a-minute-on
+tap 305 357
+frame-ms 250
+wait 62
+frame-ms 0
+expect no-dialog
+expect screen face
+shot leak-later
+# the other faces move too, and the picker and the editor bring them to their place
+console face md
+wait 1
+shot modular
+hold 233 233 0.8
+wait 1
+shot picker
+frame-ms 250
+wait 62
+frame-ms 0
+expect no-text Edit
+shot rest-from-picker
+# two presses still turn it off, and a press turns it on again, to stay
+button bottom double
+wait 1.5
+shot off
+press top
+wait 1
+expect screen face
+frame-ms 250
+wait 40
+frame-ms 0
+shot on-again

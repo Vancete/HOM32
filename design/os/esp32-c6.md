@@ -14,7 +14,7 @@ checked are in `tools/figos/profiles/waveshare-c6-amoled-2.16.json` (`make test`
 | --- | --- | --- |
 | CO5300 AMOLED, 480 × 480, corners about 64 px | everything; QSPI at 80 MHz, RGB888 | pictures, from what was sent to it; the corner's radius was not measured on the glass |
 | CST9217 touch | as on the 1.75C | a finger moved through the screens and typed a password (2026-12-25) |
-| AXP2101 | battery, power off, the panel's and the codecs' supplies | reads the USB supply; no battery was fitted |
+| AXP2101 | battery, power off, the panel's and the codecs' supplies | reads the USB supply; says that no battery is fitted, in each of 256 readings over four hours (2026-12-26), and then none is shown; one was never fitted |
 | PCF85063 clock | keeps the time with the power off (its own supply is the battery's) | the time came back after a restart |
 | QMI8658 | nothing yet (`fig_imu.h` reads it) | z reads right lying on a desk; x and y come from Waveshare's drawing |
 | ES8311, speaker | sounds, the water and smoke alarm | a tone played was heard by the board's own microphones, when the firmware still recorded |

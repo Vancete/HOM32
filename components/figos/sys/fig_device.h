@@ -13,9 +13,12 @@ int fig_brightness(void);
 void fig_brightness_set(int v);
 void fig_brightness_preview(int v);
 /// The screen-off timer (Settings › Display › Screen off after): seconds with no touch or press before the screen
-/// locks (10, 15, 30, 60, 300; 15 by default, as Wear; 0: never, the harness's scenarios unless they set "scr.off").
+/// locks (10, 15, 30, 60, 300; 15 by default, as Wear). 0: never; after a minute it rests, on the clock and dimmed (os.c).
+/// The harness's scenarios that don't set "scr.off" stay on and don't rest.
 int fig_screen_off_after(void);
 void fig_screen_off_after_set(int s);
+/// Never off: where the clock is drawn now, px from its place, within ±ax and ±ay (0 when the screen goes off).
+void fig__screen_drift(int ax, int ay, float *dx, float *dy);
 
 // the power menu (power.c) and the lock (os.c), for the OS's own code
 bool fig_power_menu_up(void);

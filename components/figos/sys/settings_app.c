@@ -121,7 +121,7 @@ static void rows_layout(rows_t *R, int n)
 static rows_t *Sp;                        // PSRAM
 #define S (*Sp)
 extern const fig_screen_t FIG_SCREEN_WIFI, FIG_SCREEN_VOLUME, FIG_SCREEN_BRIGHTNESS, FIG_SCREEN_BATTERY, FIG_SCREEN_ABOUT, FIG_SCREEN_DISPLAY;
-static void off_after_name(char *out, size_t n, int sec) { if (sec >= 60) snprintf(out, n, "%d min", (sec / 60) % 100); else snprintf(out, n, "%d s", sec % 100); }
+static void off_after_name(char *out, size_t n, int sec) { if (!sec) snprintf(out, n, "Never"); else if (sec >= 60) snprintf(out, n, "%d min", (sec / 60) % 100); else snprintf(out, n, "%d s", sec % 100); }
 
 /// This device's name, on the screen and to a computer that sets its Wi-Fi up over USB (core/improv.c): the setting "name".
 const char *fig__device_name(void)
@@ -176,7 +176,7 @@ static void settings_fill(void)
     char off[12];
     off_after_name(off, sizeof off, fig_screen_off_after());
     if (fig_screen_off_after() > 0) snprintf(S.sub[4], sizeof S.sub[4], "%d of 8 · off after %s", brightness, off);
-    else snprintf(S.sub[4], sizeof S.sub[4], "%d of 8", brightness);
+    else snprintf(S.sub[4], sizeof S.sub[4], "%d of 8 · always on", brightness);
     snprintf(S.sub[5], sizeof S.sub[5], "%d%%", bat < 0 ? 0 : bat);
     const struct { int icon; const char *label; } rows[] = { { 0 }, { FIG_ICON_WIFI, "Wi-Fi" }, { FIG_ICON_HUB, "Zigbee" },
         { FIG_ICON_VOLUME, "Volume" }, { FIG_ICON_LIGHT_MODE, "Display" }, { FIG_ICON_BATTERY, "Battery" }, { FIG_ICON_PLAY, "Gestures" },
@@ -205,7 +205,14 @@ static void settings_enter(void)
     if (!Sp) return;
     settings_fill(); rows_layout(&S, sN);
 }
-static void settings_step(float dt) { if (!Sp) return; settings_fill(); fig_list_step(&S.L, dt); }
+static void settings_step(float dt)
+{
+    if (!Sp) return;
+    const int n = sN;
+    settings_fill();
+    if (sN != n) rows_layout(&S, sN);                    // (a battery put in or taken out)
+    fig_list_step(&S.L, dt);
+}
 static void settings_draw(const fig_xf_t *f, float a) { fig_list_draw(&S.L, f, a); }
 static void settings_press(float x, float y, bool d) { fig_list_press(&S.L, x, y, d); }
 static void settings_tap(float x, float y)
@@ -231,7 +238,7 @@ const fig_screen_t FIG_SCREEN_SETTINGS = { .name = "settings", .time = true, .en
 
 // ----- Display: Brightness (the M pill as a row: it drags in place) and Screen off after (radio rows) -----
 
-static const int OFF_AFTER[] = { 10, 15, 30, 60, 300 };
+static const int OFF_AFTER[] = { 10, 15, 30, 60, 300, 0 };
 #define NOFF (int)(sizeof OFF_AFTER / sizeof OFF_AFTER[0])
 #define ROW_PILL 2                    // the pill's row
 #define ROW_OFF 4                     // the first radio
@@ -253,7 +260,7 @@ static void display_fill(void)
     for (int k = 0; k < NOFF; k++) {
         bool on = fig_screen_off_after() == OFF_AFTER[k];
         off_after_name(Dsp.sub[ROW_OFF + k], sizeof Dsp.sub[ROW_OFF + k], OFF_AFTER[k]);
-        Dsp.b[ROW_OFF + k] = (fig_button_t){ .icon = -1, .label = Dsp.sub[ROW_OFF + k], .kind = on ? FIG_BTN_TONAL : FIG_BTN_CONTAINER,
+        Dsp.b[ROW_OFF + k] = (fig_button_t){ .icon = -1, .label = Dsp.sub[ROW_OFF + k], .sub = OFF_AFTER[k] ? NULL : "Dims after 1 min", .kind = on ? FIG_BTN_TONAL : FIG_BTN_CONTAINER,
                                      .trailing = on ? FIG_TRAIL_RADIO_ON : FIG_TRAIL_RADIO_OFF };
     }
 }
@@ -369,17 +376,21 @@ const fig_screen_t FIG_SCREEN_LIGHTS = { .name = "lights", .enter = lights_enter
 // ----- battery -----
 
 static fig_spring_t batP;
+static struct { int pct; bool usb, charging; } bat;      // pct < 0: none fitted
 static void battery_enter(void)
 {
     fig_spring_init(&batP, 0, FIG_SPRING_WEAR_EXPRESSIVE_SLOW_SPATIAL, 0.001f);
-    fig_spring_to(&batP, clamp01(board_battery(NULL, NULL) / 100.0f));
+    bat.pct = board_battery(&bat.usb, &bat.charging);
 }
-static void battery_step(float dt) { fig_spring_step(&batP, dt); }
+static void battery_step(float dt)
+{
+    bat.pct = board_battery(&bat.usb, &bat.charging);
+    fig_spring_to(&batP, clamp01(bat.pct / 100.0f));
+    fig_spring_step(&batP, dt);
+}
 static void battery_draw(const fig_xf_t *f, float a)
 {
     const fig_theme_t *th = fig_theme();
-    bool usb = false, charging = false;
-    int bat = board_battery(&usb, &charging);
     // the ring: 12 dp, 2 dp from the edge, a 60° gap at the top for TimeText
     const float r = 217, a0 = -PI_F / 2 + PI_F / 6, sweep = 2 * PI_F * (1 - 60.0f / 360);
     fig_rim_arc(f, r, 24, a0, a0 + sweep, th->surfaceContainer, a);
@@ -387,10 +398,10 @@ static void battery_draw(const fig_xf_t *f, float a)
     if (p > 0.002f) fig_rim_arc(f, r, 24, a0, a0 + sweep * p, th->primary, a);
     fig_icon(f, FIG_ICON_BATTERY, C, 162, 48, th->onSurfaceVariant, a);
     char b[16];
-    snprintf(b, sizeof b, "%d%%", bat < 0 ? 0 : bat);
+    if (bat.pct < 0) snprintf(b, sizeof b, "--"); else snprintf(b, sizeof b, "%d%%", bat.pct);
     fig_text_c(&FIG_TYPE_NUMERAL_LARGE, b, f, C, 186, th->onSurface, a);
-    fig_text_c(&FIG_TYPE_BODY_MEDIUM, usb ? "On USB power" : "On battery", f, C, 282, th->onSurface, a);
-    fig_text_c(&FIG_TYPE_BODY_SMALL, charging ? "Charging" : "Not charging", f, C, 318, th->onSurfaceVariant, a);
+    fig_text_c(&FIG_TYPE_BODY_MEDIUM, bat.pct < 0 ? "No battery" : bat.usb ? "On USB power" : "On battery", f, C, 282, th->onSurface, a);
+    fig_text_c(&FIG_TYPE_BODY_SMALL, bat.pct < 0 ? "On USB power" : bat.charging ? "Charging" : "Not charging", f, C, 318, th->onSurfaceVariant, a);
 }
 const fig_screen_t FIG_SCREEN_BATTERY = { .name = "battery", .time = true, .enter = battery_enter, .step = battery_step, .draw = battery_draw };
 

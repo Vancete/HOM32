@@ -33,7 +33,7 @@ static bool batPressed;
 static void tile_box(int i, float *x, float *y) { *x = 47 + (i % 3) * 128; *y = 128 + (i / 3) * 100; }
 
 // A board with no speaker (the CrowPanel): the Volume tile is Lights (its LEDs' strength, a tap steps it round) and
-// Mute is Lock (the screen off now: it has no bottom button's double press); no battery pill.
+// Mute is Lock (the screen off now: it has no bottom button's double press). No battery fitted: no battery pill.
 static bool quiet(void) { return !fig_has(FIG_HW_SPEAKER); }
 extern int fig__leds_strength(void);
 extern void fig__leds_strength_set(int s);
@@ -71,7 +71,7 @@ static void qs_draw(const fig_xf_t *f, float a)
     int bat = board_battery(&usb, &charging);
     char b[16];
     if (fig_has(FIG_HW_BATTERY)) {
-    snprintf(b, sizeof b, "%d%%", bat < 0 ? 0 : bat);
+    snprintf(b, sizeof b, "%d%%", bat < 0 ? 0 : bat);     // (< 0: taken out within the last second)
     fig_rrect(f, 163, 58, 140, 48, 24, th->surfaceContainerLow, a);
     if (batPressed) fig_rrect(f, 163, 58, 140, 48, 24, th->onSurface, a * FIG_STATE_PRESSED);
     const fig_text_layer_t *bl = fig_text_layer(&FIG_TYPE_TITLE_SMALL, b, 0, 1, FIG_TEXT_LEFT);

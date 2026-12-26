@@ -27,6 +27,16 @@ static bool passOn;                              // the screen's .rotary said th
 /// From a screen's .rotary, before returning false: the turn isn't the screen's now (the face's picker: its list's).
 void fig__rotary_pass(void) { passOn = true; }
 
+/// A battery is fitted, as its chip says. Asked once a second at most: fig_has is called while drawing.
+static bool battery_in(void)
+{
+    static bool in;
+    static float asked = -1;
+    const float t = (float)fig_now();
+    if (asked < 0 || t - asked >= 1) { asked = t; in = board_battery(NULL, NULL) >= 0; }
+    return in;
+}
+
 bool fig_has(uint32_t hw)
 {
     uint32_t c = board_caps(), have = 0;
@@ -36,7 +46,7 @@ bool fig_has(uint32_t hw)
     if (c & BOARD_CAP_KNOB) have |= FIG_HW_KNOB | FIG_HW_TOP_BUTTON;   // its press is the top button
     if (c & BOARD_CAP_IMU) have |= FIG_HW_IMU;
     if (c & BOARD_CAP_SPEAKER) have |= FIG_HW_SPEAKER;
-    if (c & BOARD_CAP_BATTERY) have |= FIG_HW_BATTERY;
+    if ((c & BOARD_CAP_BATTERY) && (hw & FIG_HW_BATTERY) && battery_in()) have |= FIG_HW_BATTERY;
     if (c & BOARD_CAP_POWER_OFF) have |= FIG_HW_POWER_OFF;
     if (c & BOARD_CAP_LEDS) have |= FIG_HW_LEDS;
     if (c & BOARD_CAP_SIDE) have |= FIG_HW_SIDE_BUTTON;

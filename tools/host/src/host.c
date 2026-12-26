@@ -372,9 +372,10 @@ static void run_line(char *line)
     }
     else if (!strcmp(cmd, "frame-ms")) { extern int host_frame_ms; host_frame_ms = atoi(args); }   // frame-ms N: the loop waits N ms between frames
                                                                                               // (a loop as slow as the board's; 0: back to 33 ms)
-    else if (!strcmp(cmd, "battery")) {          // battery N [charging]
+    else if (!strcmp(cmd, "battery")) {          // battery N [charging] | out (none fitted)
         extern bool host_charging;
-        if (sscanf(args, "%d %63s", &host_battery, a) < 1) bad(line);
+        if (!strcmp(args, "out")) host_battery = -1;
+        else if (sscanf(args, "%d %63s", &host_battery, a) < 1) bad(line);
         host_charging = !strcmp(a, "charging");
         fig_comp_changed("sys.battery");          // (on the board the face reads the level every 5 s)
     }
@@ -614,7 +615,7 @@ static void run_line(char *line)
         char *sl = strchr(a, '/');                   // APP/KEY: that app's setting
         if (sl) { extern void fig__settings_ns(const char *, char *); char ns[16]; *sl = 0; fig__settings_ns(a, ns); settings_set_in(ns, sl + 1, strcmp(b, "-") ? b : ""); }
         else settings_set(a, strcmp(b, "-") ? b : "");
-        if (!strncmp(a, "fc.", 3)) { extern void fig__face_reload(void); fig__face_reload(); }
+        if (!strncmp(a, "fc.", 3) || !strncmp(a, "face.", 5)) { extern void fig__face_reload(void); fig__face_reload(); }
     }
     else if (!strcmp(cmd, "zb")) {               // zb add|say|mute|… : the made-up Zigbee devices (zb_fake.c)
         extern bool host_zb(const char *args, char *why, size_t n);

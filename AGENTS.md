@@ -165,6 +165,8 @@ There is no back button: back is the swipe.
 network lives on: the radio is never turned off while there is one.
 
 **The screen goes off by itself** after Settings › Display › Screen off after (15 s at first), dimming for its last 3 s.
+"Never" keeps it on: after a minute untouched the clock comes back from any page or dialog, dimmed, and it moves a few px a
+minute, for the AMOLED's sake (`rest()` in `os.c`).
 A screen that must stay on says so every frame with the condition (`fig_screen_keep_on(&APP, pairing)`), and the OS turns
 it off anyway 10 minutes after the last touch. The lint fails a constant `true`.
 
@@ -435,7 +437,7 @@ static const fig_screen_t MAIN = { …, .draw = still, .draw_moving = moving, .m
 | The card | `fig_files.h` | FAT16/32: `fig_files_list`, `_read`, `_write`, `_append`, `_remove`, answers on the frame loop; `fig_card()` how it is |
 | The place | `fig_place.h` | a city or coordinates: `fig_place_get(&p)` |
 | Motion | `fig_imu.h` | `fig_imu_start(&APP, hz, cutoff)`, `fig_imu_get`, `fig_imu_stop`, in the screen's axes |
-| The parts | `fig_hw.h` | `fig_has(FIG_HW_RADIO)`, `_CARD`, `_SIDE_BUTTON`, `_KNOB`, `_LEDS`, `_SPEAKER`, `_BATTERY` …: a missing part is a normal state |
+| The parts | `fig_hw.h` | `fig_has(FIG_HW_RADIO)`, `_CARD`, `_SIDE_BUTTON`, `_KNOB`, `_LEDS`, `_SPEAKER`, `_BATTERY` (one is fitted now) …: a missing part is a normal state |
 | Sound | `fig_audio.h` | `fig_sfx(FIG_SFX_*)`; nothing records: the board's microphones are off |
 
 The CrowPanel's **knob** turns lists and every toolkit control by itself, and its five **lights** follow
@@ -571,7 +573,7 @@ board (`--target board`).
 | `expect screen NAME`, `text WORDS`, `no-text WORDS`, `target WORDS`, `dialog`, `no-dialog`, `still`, `setting KEY VALUE` | what must be true now. One after each tap that opens something: a missed tap then fails the run |
 | `set KEY VALUE`, `set home/KEY VALUE`, `console CMD ARGS` | a setting, the hub's, a console command |
 | `console wifi sim up\|joining\|wrong-password\|not-found\|lost` | the network |
-| `card FOLDER`, `card out`, `battery N [charging]`, `tilt G`, `accel X Y Z`, `knob +N\|press`, `leds` | the board's inputs |
+| `card FOLDER`, `card out`, `battery N [charging]\|out`, `tilt G`, `accel X Y Z`, `knob +N\|press`, `leds` | the board's inputs |
 | `http reply MATCH STATUS FILE\|-`, `http fail MATCH`, `http offline on\|off` | the HTTPS client's answers |
 | `alloc fail internal\|psram\|any N`, `frame-ms N`, `finger on\|off`, `seed N` | faults and a slower loop |
 | `info` **B**, `log N` **B**, `budgets` | the screen on top, the last log lines, the budgets so far (`dev` only) |
@@ -623,7 +625,7 @@ New board bring-up (the console's commands go through `bin/figos dev --target bo
 - **Touch**: `trace on`, then a finger near 12 o'clock and near 3 o'clock: the `@T` lines in the log must read y near
   0, then x near 465 (else fix `touch_flags` in board.c: swap/mirror). `in tap`/`drag` bypass the chip: they don't verify it.
 - **PMU / battery**: the boot log has no "no AXP2101"; Settings › Battery with a battery fitted, cable in and out: the
-  percent, On USB power / On battery, Charging / Not charging. No battery or no PMU reads -1 (shown as 0 %).
+  percent, On USB power / On battery, Charging / Not charging. No battery or no PMU reads -1, and nothing on screen speaks of one.
 - **RTC**: the C6 has one and it keeps the time; the S3 boards get it from SNTP or the computer (sys/clock.c,
   design/os/time-setting.md; console `time`, `rtc`).
 - **Speaker**: `tone` (also played at every boot) must be heard at volume 7 and 10 and not at 0 (quick settings).

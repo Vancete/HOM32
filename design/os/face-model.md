@@ -42,6 +42,8 @@ cut figures that wide, it is drawn at 0.85 and Modular is the default. No date, 
   same page, since there are no slots.
 - **The OS's layer** is at 12 o'clock here, because the figures reach 9 and a value's name is at 6: the unread dot at
   (233, 44), and the ongoing chip there with the dot beside it.
+- **On a screen that never goes off** (Settings › Display) it moves a step each minute, as the other faces do
+  ([power.md](power.md)).
 - The values come from `fig_things.h`, not from providers: a provider is one value of one app, and these are one for every
   device the home has.
 
@@ -137,7 +139,7 @@ share none, the slot is empty.
 - A short text with an image whose text changed pops from 1.25 to 1 on `FIG_SPRING_WEAR_EXPRESSIVE_FAST_SPATIAL`.
 
 **Providers that ship**
-- The OS: `sys.battery` (SHORT_TEXT, RANGED_VALUE; the bolt icon while charging; EMPTY on a board with no battery; a tap
+- The OS: `sys.battery` (SHORT_TEXT, RANGED_VALUE; the bolt icon while charging; EMPTY with no battery fitted, and then not offered to a slot; a tap
   opens the battery screen).
 - The OS, for every app with icon artwork (`fig_app_t.icon_image`): `<app>.app`, a SMALL_IMAGE of its icon whose tap
   opens the app (up to 8 apps).

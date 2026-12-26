@@ -58,7 +58,7 @@ sleeps holds it within a minute).
 ## The screen-off timer
 
 Until then the screen only went off with two bottom presses. Now, after Settings › Display › Screen off after (10 s,
-15 s by default as on Wear, 30 s, 1 min, 5 min; setting `scr.off`) with no touch or press, it dims to 40 % of the
+15 s by default as on Wear, 30 s, 1 min, 5 min or never; setting `scr.off`) with no touch or press, it dims to 40 % of the
 brightness for the last 3 s (a touch or press puts it back and counts again) and then locks: the same lock and
 low-power state, waking on the face. It doesn't count while a finger is down, a button is held, the mic records, a
 spoken reply plays or the gesture tour shows. An app keeps it on with `fig_screen_keep_on(&APP, condition)` every
@@ -72,6 +72,15 @@ frame, honoured only while one of its screens is on top and for at most 10 minut
 | Timer | its last 10 s |
 | Pomodoro | its last 10 s and while it rings |
 | Controller | while its deck shows (a remote) |
+
+**Never** (`scr.off` 0) is for a hub that hangs on a wall as a clock. The screen doesn't lock, so it rests: after a minute with
+no touch or press the clock comes back from whatever showed (a page, a blind, a dialog, the picker: as a wake does, and a
+notification stays in its list) and the brightness goes to the same 40 %. A touch or press puts the brightness back and also
+does what it does: there is nothing to wake. What keeps the screen on keeps it from resting too (devices joining, a password half
+typed, an alarm ringing). An AMOLED keeps a mark of what it shows for long, so the clock also moves a step each minute, with
+the figure that changes: across ±6 px and back in 12 minutes, down ±16 px and back in 32 (the other faces ±6; ±3 on a round
+glass). The dim and the moves make a mark slower to come; they don't rule it out. Two presses of the bottom button still turn the
+screen off. `h7-always-on.scn` plays all of it.
 
 The lint (`figos check`) fails `fig_screen_keep_on(…, true)`: a keep-on is always a condition. The harness's scenarios
 run with the timer off unless they pick a length (`p4-screen-off.scn` picks 15 s).

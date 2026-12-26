@@ -33,7 +33,7 @@
   "pmu": { "chip": "AXP2101", "i2c_addr": "0x34",
            "reads": "as the 1.75C's (percent, battery present, VBUS, charging); its key's presses on GPIO 18",
            "low_pct": 15, "critical_pct": null,
-           "verified": "the chip answers and switches the panel's, the codecs' and the amplifier's rails; no battery fitted" },
+           "verified": "the chip answers and switches the panel's, the codecs' and the amplifier's rails; no battery fitted, and its battery-present bit said so in 256 readings of 256 over four hours (2026-12-26)" },
   "mic": { "chip": "ES7210", "i2c_addr": "0x40", "mics": 2, "note": "not used: the hub records nothing" },
   "speaker": { "codec": "ES8311", "i2c_addr": "0x18", "rate_hz": 16000, "channels": 2, "bits": 16, "pa": "the AXP2101's ALDO2", "volume_default": 7,
                "verified": "2026-12-24, by the board's own mics (a build that still recorded): the console's tone at volume 7 came back in them" },

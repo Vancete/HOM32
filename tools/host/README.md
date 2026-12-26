@@ -64,7 +64,7 @@ the fake clock.
 | `swipe up\|down\|left\|right\|back` | a finger across the middle (back: from the left edge) |
 | `press top\|bottom\|side` | a short click |
 | `button top\|bottom down\|up\|press\|hold\|double` | the buttons by hand, or press 80 ms, hold 800 ms, two presses 120 ms apart |
-| `battery N` | `board_battery` |
+| `battery N [charging]`, `battery out` | `board_battery`; none fitted |
 | `finger on\|off` | a fingertip instead of a mouse point: the touch reports a contact's centroid, which can't come within 16 px of the glass's edge, with ±1.5 px of jitter; a drag lifts while still moving (its release velocity, no 50 ms rest); `swipe back` starts 22 px in, where a fingertip first reports at the edge. Touch is read once a frame: with `--pace` at the board's 59.4, 29.7 or 19.8 Hz, else 30 Hz |
 | `tilt G`, `accel AX AY AZ`, `shake` | the accelerometer, in g |
 | `invalidate` | `gfx_invalidate()` |
@@ -353,6 +353,7 @@ Each file's first lines say what it covers. The hub's own, in `scenarios-480/`:
 | `h4-chance` | ten thousand frames and arrivals made of chance (`zb fuzz`) while the hub pairs and shows its devices; a real one still joins after them |
 | `h5-real` | Sonoff's SNZB-02DR2 and SNZB-04PR2 and a Nous plug, with the endpoints and clusters real ones declare; a power cut, with a sensor that sleeps through it |
 | `h6-clock` | the Tall face: the colon, the minute, what takes turns with the time and the page that picks it, a value that changes, one that doesn't fit, a device that goes, no time |
+| `h7-always-on` | Screen off after: Never: the rest after a minute from a page, a blind, a dialog and the picker, the clock's small moves, a leak meanwhile; the battery, none fitted, put in and taken out |
 | `p15-side-button`, `p15-memory-card` | the C6's third button and what it opens; Settings › Memory card |
 
 The system's, in `scenarios/`:

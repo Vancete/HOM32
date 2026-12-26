@@ -17,7 +17,7 @@ typedef enum {
     FIG_HW_IMU = 1 << 4,         // fig_imu.h
     FIG_HW_SPEAKER = 1 << 5,     // fig_sfx makes a sound
     // (1 << 6: free)
-    FIG_HW_BATTERY = 1 << 7,
+    FIG_HW_BATTERY = 1 << 7,     // one is fitted (its chip says so): it can be put in and taken out while it runs
     FIG_HW_POWER_OFF = 1 << 8,
     FIG_HW_LEDS = 1 << 9,        // fig_leds_* below shows
     FIG_HW_SIDE_BUTTON = 1 << 12, // a third button: opens the app the user picked for it (Settings: Side button)

@@ -1028,12 +1028,23 @@ static void draw_face(int fi, const fig_xf_t *f, float a, bool live, float outli
 
 static int offeredIdx(int fi, const int *off, int n) { for (int i = 0; i < n; i++) if (off[i] == fi) return i; return 0; }
 
+/// A screen that never goes off (Settings › Display): the face moves a little each minute (os.c). Tall has room above and below.
+static void drift(float *dx, float *dy)
+{
+#if FIG_GLASS_CORNER
+    fig__screen_drift(6, curFace == F_TALL ? 16 : 6, dx, dy);
+#else
+    fig__screen_drift(3, 3, dx, dy);                            // (nearer the rim)
+#endif
+}
+
 void fig__face_draw(const fig_xf_t *f, float a)
 {
     init();
     if (!SC) return;
-    float z = clamp01(M.zoom.value), ek = M.editK.value;
-    if (M.mode == 0 && z > 0.999f && ek < 0.001f) { draw_face(curFace, f, a, true, 0); return; }
+    float z = clamp01(M.zoom.value), ek = M.editK.value, dx, dy;
+    drift(&dx, &dy);
+    if (M.mode == 0 && z > 0.999f && ek < 0.001f) { const fig_xf_t g = fig_xf_in(f, (fig_xf_t){ 1, dx, dy }); draw_face(curFace, &g, a, true, 0); return; }
     // the picker (faces at 0.6, side by side) and the editor (the face at 0.86 with its slots outlined)
     int off[MAXOFFER], n = offered(off);
     float k = lerpf(1, 0.6f, 1 - z), gap = 466 * k + 22;
@@ -1044,7 +1055,8 @@ void fig__face_draw(const fig_xf_t *f, float a)
         if (fabsf(o) >= 466) continue;
         if (z > 0.999f && fi != curFace) continue;
         float kk = k * (1 - 0.14f * ek), ty = -18 * ek - 44 * (1 - z);
-        fig_xf_t g = fig_xf_in(f, (fig_xf_t){ kk, o, ty });
+        const float dk = fi == curFace ? z * (1 - ek) : 0;       // (its drift goes as the picker or the editor comes)
+        fig_xf_t g = fig_xf_in(f, (fig_xf_t){ kk, o + dx * dk, ty + dy * dk });
         if (z < 0.999f) {
             float rr = 233 * kk + 3 * f->k;
 #if FIG_GLASS_CORNER
@@ -1311,6 +1323,9 @@ bool fig__face_tap(float x, float y)
         } else if (y > 400 || y < 60) { fig_sfx(FIG_SFX_CLICK); fig__face_leave(); }
         return true;
     }
+    float dx, dy;
+    drift(&dx, &dy);
+    x -= dx; y -= dy;                                           // (as it's drawn)
     int si = slot_at(curFace, x, y, 1, 0);
     if (si == 3) {
         const fig_app_t *app = heroId[curFace][0] ? hero_app(heroId[curFace]) : NULL;
@@ -1353,6 +1368,9 @@ void fig__face_press(float x, float y, bool down)
     init();
     if (down) {
         M.down = true; M.downT = fig_now(); M.downX = x; M.downY = y; M.lpFired = false;
+        float dx, dy;
+        drift(&dx, &dy);
+        x -= dx; y -= dy;
         if (M.mode == 0) {
             int si = slot_at(curFace, x, y, 1, 0);
             M.pressedSlot = si >= 0 && si < 3 && FACES[curFace].s[si].shape == SH_CIRCLE && hypotf(x - FACES[curFace].s[si].x, y - FACES[curFace].s[si].y) <= FACES[curFace].s[si].d / 2 + 8 ? si : -1;
@@ -1444,11 +1462,12 @@ static void pl_enter(void)
     } else {
         const slot_t *s = &FACES[M.listFace].s[M.listSlot];
         int cp = SC[M.listFace * 3 + M.listSlot].prov;
-        PL->cur = cp >= 0 ? reg[cp].p : NULL;
+        const bool battery = fig_has(FIG_HW_BATTERY);           // (none fitted: not offered, and a slot of its shows nothing)
+        PL->cur = cp >= 0 && (battery || reg[cp].p != &SYS_BATTERY) ? reg[cp].p : NULL;
         for (int i = 0; i < nreg && L->n < FIG_LIST_MAX - 1; i++) {
             bool ok = false;
             for (int j = 0; j < 3 && s->order[j]; j++) ok |= provides(reg[i].p, s->order[j]);
-            if (!ok) continue;
+            if (!ok || (!battery && reg[i].p == &SYS_BATTERY)) continue;
             PL->prov[L->n] = reg[i].p; L->h[L->n] = rowH; L->w[L->n] = FIG_ROW_W; L->r0[L->n] = FIG_RADIUS_L; L->n++;
         }
     }

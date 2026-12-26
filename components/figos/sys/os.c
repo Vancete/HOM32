@@ -313,13 +313,20 @@ static bool top_hold_to_app(int ev)
 // the screen locks as two bottom presses do (the low-power state; it wakes on the face). For its last 3 s it dims to
 // 40 % of the brightness (Wear and Android do); a touch or press puts it back. An app keeps it on with
 // fig_screen_keep_on while one of its screens is on top, for at most 10 minutes after the last touch or press. Not
-// while a finger is down, a button held or the gesture tour showing. -----
+// while a finger is down, a button held or the gesture tour showing.
+//
+// "Never" (0) leaves it on for days, on an AMOLED, so it rests instead: after a minute with no touch or press the clock
+// comes back from whatever showed and the brightness goes to the same 40 %; a touch or press puts that back, and does
+// what it does. The clock also moves a little each minute (fig__screen_drift), so its edges aren't always on the same
+// pixels. -----
 
 #define DIM_S 3.0
 #define KEEP_ON_CAP_S 600.0
+#define REST_S 60.0
 static double idleFrom, lastInput;    // when the idle time started (input, or a keep-on ending); the last input
 static int offAfter = -1;             // seconds; 0: never
-static bool dimmed, capSaid;
+static bool dimmed, capSaid, resting;
+static bool harness;                  // the harness's scenarios that chose no length: always on, and no rest
 
 int fig_screen_off_after(void)
 {
@@ -327,7 +334,8 @@ int fig_screen_off_after(void)
         char v[8] = "";
 #ifdef HOST
         extern int host_realtime;                          // the harness's scenarios: off unless they set it
-        offAfter = settings_get("scr.off", v, sizeof v) ? atoi(v) : host_realtime ? 15 : 0;
+        harness = !settings_get("scr.off", v, sizeof v) && !host_realtime;
+        offAfter = harness ? 0 : v[0] ? atoi(v) : 15;
 #else
         offAfter = settings_get("scr.off", v, sizeof v) ? atoi(v) : 15;
 #endif
@@ -338,7 +346,7 @@ int fig_screen_off_after(void)
 void fig_screen_off_after_set(int sec)
 {
     char v[8];
-    offAfter = sec;
+    offAfter = sec; harness = false;
     snprintf(v, sizeof v, "%d", sec);
     settings_set("scr.off", v);
     idleFrom = now();                                       // a new length counts from now
@@ -353,7 +361,33 @@ static void dim(bool on)
     board_brightness(on ? full * 2 / 5 : full);
 }
 
-void fig__screen_timer_reset(double tn) { idleFrom = lastInput = tn; capSaid = false; dim(false); }
+void fig__screen_timer_reset(double tn) { idleFrom = lastInput = tn; capSaid = resting = false; dim(false); }
+
+/// Never off: at rest (above), or not any more.
+static void rest(bool on)
+{
+    dim(on);
+    if (on == resting) return;
+    resting = on;
+    if (!on) return;
+    ESP_LOGI(TAG, "never off: the clock, dimmed");
+    if (fig_nav_top() == fig_nav_root() && !fig_nav_moving() && !fig_menu_up() && !fig_dialog_any() && fig__home_page() == FIG_PAGE_FACE && !fig__face_editing()) return;
+    fig_dialogs_close_now();                                // (as a wake does; a notification stays in its list)
+    fig_nav_jump(NULL);
+    fig__home_reset();
+    fig__face_wake();
+}
+
+/// Where the clock is drawn, px from its place, within ax across and ay down: a step a minute, across and back in 12
+/// and down and back in 32. 0 while the screen goes off by itself.
+void fig__screen_drift(int ax, int ay, float *dx, float *dy)
+{
+    *dx = *dy = 0;
+    if (fig_screen_off_after() > 0 || harness) return;
+    const int m = (int)(time(NULL) / 60 % 96), x = m % 12, y = m % 32;
+    *dx = roundf(ax * ((x < 6 ? x : 12 - x) / 3.0f - 1));
+    *dy = roundf(ay * ((y < 16 ? y : 32 - y) / 8.0f - 1));
+}
 
 static void screen_timer(double tn, bool input)
 {
@@ -361,7 +395,7 @@ static void screen_timer(double tn, bool input)
     if (input) { idleFrom = lastInput = tn; capSaid = false; }
     int after = fig_screen_off_after();
     extern bool fig__wifi_keep_on(void);
-    bool exempt = after <= 0 || fig_tour_on() || fig__wifi_keep_on() || fig__hub_keep_on();   // a password half typed or a network being joined; devices joining
+    bool exempt = harness || fig_tour_on() || fig__wifi_keep_on() || fig__hub_keep_on();   // a password half typed or a network being joined; devices joining
     const fig_app_t *fg = fig_app_foreground();
     bool keep = false;
     for (int i = 0; i < napps && fg; i++) if (apps[i] == fg && keepOn[i]) keep = true;
@@ -369,8 +403,9 @@ static void screen_timer(double tn, bool input)
         if (!capSaid) { capSaid = true; ESP_LOGW(TAG, "%s kept the screen on 10 min after the last touch: the timer runs again", fg->id); }
         keep = false;
     }
-    if (exempt || keep) { idleFrom = tn; dim(false); return; }
+    if (exempt || keep) { idleFrom = tn; rest(false); return; }
     double idle = tn - idleFrom;
+    if (after <= 0) { rest(idle >= REST_S); return; }
     if (idle >= after) { ESP_LOGI(TAG, "screen off after %d s", after); lock(tn); return; }
     dim(idle >= after - DIM_S);
 }
