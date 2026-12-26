@@ -2,37 +2,37 @@
 #include "text.h"
 #include "fig_gfx.h"   // FIG_W: the panel size picks the small roles
 
-extern const uint8_t tf_gsf_w599_wd100_op18[] asm("_binary_GoogleSansFlex_w599_wd100_op18_ttf_start");
-extern const uint8_t tf_gsf_w599_wd100_op15[] asm("_binary_GoogleSansFlex_w599_wd100_op15_ttf_start");
-extern const uint8_t tf_gsf_w560_wd100_op14[] asm("_binary_GoogleSansFlex_w560_wd100_op14_ttf_start");
-extern const uint8_t tf_gsf_w500_wd110_op40[] asm("_binary_GoogleSansFlex_w500_wd110_op40_ttf_start");
-extern const uint8_t tf_gsf_w520_wd110_op30[] asm("_binary_GoogleSansFlex_w520_wd110_op30_ttf_start");
-extern const uint8_t tf_gsf_w550_wd110_op24[] asm("_binary_GoogleSansFlex_w550_wd110_op24_ttf_start");
-extern const uint8_t tf_gsf_w500_wd110_op18[] asm("_binary_GoogleSansFlex_w500_wd110_op18_ttf_start");
-extern const uint8_t tf_gsf_w550_wd110_op16[] asm("_binary_GoogleSansFlex_w550_wd110_op16_ttf_start");
-extern const uint8_t tf_gsf_w550_wd110_op14[] asm("_binary_GoogleSansFlex_w550_wd110_op14_ttf_start");
-extern const uint8_t tf_gsf_w500_wd110_op20[] asm("_binary_GoogleSansFlex_w500_wd110_op20_ttf_start");
-extern const uint8_t tf_gsf_w500_wd110_op15[] asm("_binary_GoogleSansFlex_w500_wd110_op15_ttf_start");
-extern const uint8_t tf_gsf_w500_wd110_op13[] asm("_binary_GoogleSansFlex_w500_wd110_op13_ttf_start");
-extern const uint8_t tf_gsf_w450_wd110_op16[] asm("_binary_GoogleSansFlex_w450_wd110_op16_ttf_start");
-extern const uint8_t tf_gsf_w650_wd110_op16[] asm("_binary_GoogleSansFlex_w650_wd110_op16_ttf_start");
-extern const uint8_t tf_gsf_w450_wd110_op14[] asm("_binary_GoogleSansFlex_w450_wd110_op14_ttf_start");
-extern const uint8_t tf_gsf_w650_wd110_op14[] asm("_binary_GoogleSansFlex_w650_wd110_op14_ttf_start");
-extern const uint8_t tf_gsf_w500_wd110_op12[] asm("_binary_GoogleSansFlex_w500_wd110_op12_ttf_start");
-extern const uint8_t tf_gsf_w700_wd110_op12[] asm("_binary_GoogleSansFlex_w700_wd110_op12_ttf_start");
-extern const uint8_t tf_gsf_w500_wd104_op10[] asm("_binary_GoogleSansFlex_w500_wd104_op10_ttf_start");
-extern const uint8_t tf_gsf_w700_wd104_op10[] asm("_binary_GoogleSansFlex_w700_wd104_op10_ttf_start");
-extern const uint8_t tf_gsf_w560_wd110_op60_tnum[] asm("_binary_GoogleSansFlex_w560_wd110_op60_tnum_ttf_start");
-extern const uint8_t tf_gsf_w760_wd110_op60_tnum[] asm("_binary_GoogleSansFlex_w760_wd110_op60_tnum_ttf_start");
-extern const uint8_t tf_gsf_w580_wd110_op50_tnum[] asm("_binary_GoogleSansFlex_w580_wd110_op50_tnum_ttf_start");
-extern const uint8_t tf_gsf_w780_wd110_op50_tnum[] asm("_binary_GoogleSansFlex_w780_wd110_op50_tnum_ttf_start");
-extern const uint8_t tf_gsf_w580_wd100_op40_tnum[] asm("_binary_GoogleSansFlex_w580_wd100_op40_tnum_ttf_start");
-extern const uint8_t tf_gsf_w780_wd100_op40_tnum[] asm("_binary_GoogleSansFlex_w780_wd100_op40_tnum_ttf_start");
-extern const uint8_t tf_gsf_w550_wd100_op30_tnum[] asm("_binary_GoogleSansFlex_w550_wd100_op30_tnum_ttf_start");
-extern const uint8_t tf_gsf_w750_wd100_op30_tnum[] asm("_binary_GoogleSansFlex_w750_wd100_op30_tnum_ttf_start");
-extern const uint8_t tf_gsf_w550_wd100_op24_tnum[] asm("_binary_GoogleSansFlex_w550_wd100_op24_tnum_ttf_start");
-extern const uint8_t tf_gsf_w750_wd100_op24_tnum[] asm("_binary_GoogleSansFlex_w750_wd100_op24_tnum_ttf_start");
-extern const uint8_t tf_gsf_w580_wd100_op96[] asm("_binary_GoogleSansFlex_w580_wd100_op96_ttf_start");
+extern const uint8_t tf_gsf_w599_wd90_op18[] asm("_binary_GoogleSansFlex_w599_wd90_op18_ttf_start");
+extern const uint8_t tf_gsf_w599_wd90_op15[] asm("_binary_GoogleSansFlex_w599_wd90_op15_ttf_start");
+extern const uint8_t tf_gsf_w560_wd90_op14[] asm("_binary_GoogleSansFlex_w560_wd90_op14_ttf_start");
+extern const uint8_t tf_gsf_w500_wd90_op40[] asm("_binary_GoogleSansFlex_w500_wd90_op40_ttf_start");
+extern const uint8_t tf_gsf_w520_wd90_op30[] asm("_binary_GoogleSansFlex_w520_wd90_op30_ttf_start");
+extern const uint8_t tf_gsf_w550_wd90_op24[] asm("_binary_GoogleSansFlex_w550_wd90_op24_ttf_start");
+extern const uint8_t tf_gsf_w500_wd90_op18[] asm("_binary_GoogleSansFlex_w500_wd90_op18_ttf_start");
+extern const uint8_t tf_gsf_w550_wd90_op16[] asm("_binary_GoogleSansFlex_w550_wd90_op16_ttf_start");
+extern const uint8_t tf_gsf_w550_wd90_op14[] asm("_binary_GoogleSansFlex_w550_wd90_op14_ttf_start");
+extern const uint8_t tf_gsf_w500_wd90_op20[] asm("_binary_GoogleSansFlex_w500_wd90_op20_ttf_start");
+extern const uint8_t tf_gsf_w500_wd90_op15[] asm("_binary_GoogleSansFlex_w500_wd90_op15_ttf_start");
+extern const uint8_t tf_gsf_w500_wd90_op13[] asm("_binary_GoogleSansFlex_w500_wd90_op13_ttf_start");
+extern const uint8_t tf_gsf_w450_wd90_op16[] asm("_binary_GoogleSansFlex_w450_wd90_op16_ttf_start");
+extern const uint8_t tf_gsf_w650_wd90_op16[] asm("_binary_GoogleSansFlex_w650_wd90_op16_ttf_start");
+extern const uint8_t tf_gsf_w450_wd90_op14[] asm("_binary_GoogleSansFlex_w450_wd90_op14_ttf_start");
+extern const uint8_t tf_gsf_w650_wd90_op14[] asm("_binary_GoogleSansFlex_w650_wd90_op14_ttf_start");
+extern const uint8_t tf_gsf_w500_wd90_op12[] asm("_binary_GoogleSansFlex_w500_wd90_op12_ttf_start");
+extern const uint8_t tf_gsf_w700_wd90_op12[] asm("_binary_GoogleSansFlex_w700_wd90_op12_ttf_start");
+extern const uint8_t tf_gsf_w500_wd90_op10[] asm("_binary_GoogleSansFlex_w500_wd90_op10_ttf_start");
+extern const uint8_t tf_gsf_w700_wd90_op10[] asm("_binary_GoogleSansFlex_w700_wd90_op10_ttf_start");
+extern const uint8_t tf_gsf_w560_wd90_op60_tnum[] asm("_binary_GoogleSansFlex_w560_wd90_op60_tnum_ttf_start");
+extern const uint8_t tf_gsf_w760_wd90_op60_tnum[] asm("_binary_GoogleSansFlex_w760_wd90_op60_tnum_ttf_start");
+extern const uint8_t tf_gsf_w580_wd90_op50_tnum[] asm("_binary_GoogleSansFlex_w580_wd90_op50_tnum_ttf_start");
+extern const uint8_t tf_gsf_w780_wd90_op50_tnum[] asm("_binary_GoogleSansFlex_w780_wd90_op50_tnum_ttf_start");
+extern const uint8_t tf_gsf_w580_wd90_op40_tnum[] asm("_binary_GoogleSansFlex_w580_wd90_op40_tnum_ttf_start");
+extern const uint8_t tf_gsf_w780_wd90_op40_tnum[] asm("_binary_GoogleSansFlex_w780_wd90_op40_tnum_ttf_start");
+extern const uint8_t tf_gsf_w550_wd90_op30_tnum[] asm("_binary_GoogleSansFlex_w550_wd90_op30_tnum_ttf_start");
+extern const uint8_t tf_gsf_w750_wd90_op30_tnum[] asm("_binary_GoogleSansFlex_w750_wd90_op30_tnum_ttf_start");
+extern const uint8_t tf_gsf_w550_wd90_op24_tnum[] asm("_binary_GoogleSansFlex_w550_wd90_op24_tnum_ttf_start");
+extern const uint8_t tf_gsf_w750_wd90_op24_tnum[] asm("_binary_GoogleSansFlex_w750_wd90_op24_tnum_ttf_start");
+extern const uint8_t tf_gsf_w580_wd90_op96[] asm("_binary_GoogleSansFlex_w580_wd90_op96_ttf_start");
 extern const uint8_t tf_gsf_w540_wd100_op67_tnum_r0_digits[] asm("_binary_GoogleSansFlex_w540_wd100_op67_tnum_r0_digits_ttf_start");
 extern const uint8_t tf_gsf_w760_wd100_op86_tnum_digits[] asm("_binary_GoogleSansFlex_w760_wd100_op86_tnum_digits_ttf_start");
 extern const uint8_t tf_gsf_w520_wd100_op59_tnum_r50_digits[] asm("_binary_GoogleSansFlex_w520_wd100_op59_tnum_r50_digits_ttf_start");
@@ -43,37 +43,37 @@ extern const uint8_t tf_mona_medium[] asm("_binary_MonaSans_Medium_ttf_start");
 extern const uint8_t tf_mona_semibold[] asm("_binary_MonaSans_SemiBold_ttf_start");
 
 const text_font_info text_fonts[TF_COUNT] = {
-    [TF_GSF_W599_WD100_OP18] = { "GoogleSansFlex-w599-wd100-op18", tf_gsf_w599_wd100_op18 },
-    [TF_GSF_W599_WD100_OP15] = { "GoogleSansFlex-w599-wd100-op15", tf_gsf_w599_wd100_op15 },
-    [TF_GSF_W560_WD100_OP14] = { "GoogleSansFlex-w560-wd100-op14", tf_gsf_w560_wd100_op14 },
-    [TF_GSF_W500_WD110_OP40] = { "GoogleSansFlex-w500-wd110-op40", tf_gsf_w500_wd110_op40 },
-    [TF_GSF_W520_WD110_OP30] = { "GoogleSansFlex-w520-wd110-op30", tf_gsf_w520_wd110_op30 },
-    [TF_GSF_W550_WD110_OP24] = { "GoogleSansFlex-w550-wd110-op24", tf_gsf_w550_wd110_op24 },
-    [TF_GSF_W500_WD110_OP18] = { "GoogleSansFlex-w500-wd110-op18", tf_gsf_w500_wd110_op18 },
-    [TF_GSF_W550_WD110_OP16] = { "GoogleSansFlex-w550-wd110-op16", tf_gsf_w550_wd110_op16 },
-    [TF_GSF_W550_WD110_OP14] = { "GoogleSansFlex-w550-wd110-op14", tf_gsf_w550_wd110_op14 },
-    [TF_GSF_W500_WD110_OP20] = { "GoogleSansFlex-w500-wd110-op20", tf_gsf_w500_wd110_op20 },
-    [TF_GSF_W500_WD110_OP15] = { "GoogleSansFlex-w500-wd110-op15", tf_gsf_w500_wd110_op15 },
-    [TF_GSF_W500_WD110_OP13] = { "GoogleSansFlex-w500-wd110-op13", tf_gsf_w500_wd110_op13 },
-    [TF_GSF_W450_WD110_OP16] = { "GoogleSansFlex-w450-wd110-op16", tf_gsf_w450_wd110_op16 },
-    [TF_GSF_W650_WD110_OP16] = { "GoogleSansFlex-w650-wd110-op16", tf_gsf_w650_wd110_op16 },
-    [TF_GSF_W450_WD110_OP14] = { "GoogleSansFlex-w450-wd110-op14", tf_gsf_w450_wd110_op14 },
-    [TF_GSF_W650_WD110_OP14] = { "GoogleSansFlex-w650-wd110-op14", tf_gsf_w650_wd110_op14 },
-    [TF_GSF_W500_WD110_OP12] = { "GoogleSansFlex-w500-wd110-op12", tf_gsf_w500_wd110_op12 },
-    [TF_GSF_W700_WD110_OP12] = { "GoogleSansFlex-w700-wd110-op12", tf_gsf_w700_wd110_op12 },
-    [TF_GSF_W500_WD104_OP10] = { "GoogleSansFlex-w500-wd104-op10", tf_gsf_w500_wd104_op10 },
-    [TF_GSF_W700_WD104_OP10] = { "GoogleSansFlex-w700-wd104-op10", tf_gsf_w700_wd104_op10 },
-    [TF_GSF_W560_WD110_OP60_TNUM] = { "GoogleSansFlex-w560-wd110-op60-tnum", tf_gsf_w560_wd110_op60_tnum },
-    [TF_GSF_W760_WD110_OP60_TNUM] = { "GoogleSansFlex-w760-wd110-op60-tnum", tf_gsf_w760_wd110_op60_tnum },
-    [TF_GSF_W580_WD110_OP50_TNUM] = { "GoogleSansFlex-w580-wd110-op50-tnum", tf_gsf_w580_wd110_op50_tnum },
-    [TF_GSF_W780_WD110_OP50_TNUM] = { "GoogleSansFlex-w780-wd110-op50-tnum", tf_gsf_w780_wd110_op50_tnum },
-    [TF_GSF_W580_WD100_OP40_TNUM] = { "GoogleSansFlex-w580-wd100-op40-tnum", tf_gsf_w580_wd100_op40_tnum },
-    [TF_GSF_W780_WD100_OP40_TNUM] = { "GoogleSansFlex-w780-wd100-op40-tnum", tf_gsf_w780_wd100_op40_tnum },
-    [TF_GSF_W550_WD100_OP30_TNUM] = { "GoogleSansFlex-w550-wd100-op30-tnum", tf_gsf_w550_wd100_op30_tnum },
-    [TF_GSF_W750_WD100_OP30_TNUM] = { "GoogleSansFlex-w750-wd100-op30-tnum", tf_gsf_w750_wd100_op30_tnum },
-    [TF_GSF_W550_WD100_OP24_TNUM] = { "GoogleSansFlex-w550-wd100-op24-tnum", tf_gsf_w550_wd100_op24_tnum },
-    [TF_GSF_W750_WD100_OP24_TNUM] = { "GoogleSansFlex-w750-wd100-op24-tnum", tf_gsf_w750_wd100_op24_tnum },
-    [TF_GSF_W580_WD100_OP96] = { "GoogleSansFlex-w580-wd100-op96", tf_gsf_w580_wd100_op96 },
+    [TF_GSF_W599_WD90_OP18] = { "GoogleSansFlex-w599-wd90-op18", tf_gsf_w599_wd90_op18 },
+    [TF_GSF_W599_WD90_OP15] = { "GoogleSansFlex-w599-wd90-op15", tf_gsf_w599_wd90_op15 },
+    [TF_GSF_W560_WD90_OP14] = { "GoogleSansFlex-w560-wd90-op14", tf_gsf_w560_wd90_op14 },
+    [TF_GSF_W500_WD90_OP40] = { "GoogleSansFlex-w500-wd90-op40", tf_gsf_w500_wd90_op40 },
+    [TF_GSF_W520_WD90_OP30] = { "GoogleSansFlex-w520-wd90-op30", tf_gsf_w520_wd90_op30 },
+    [TF_GSF_W550_WD90_OP24] = { "GoogleSansFlex-w550-wd90-op24", tf_gsf_w550_wd90_op24 },
+    [TF_GSF_W500_WD90_OP18] = { "GoogleSansFlex-w500-wd90-op18", tf_gsf_w500_wd90_op18 },
+    [TF_GSF_W550_WD90_OP16] = { "GoogleSansFlex-w550-wd90-op16", tf_gsf_w550_wd90_op16 },
+    [TF_GSF_W550_WD90_OP14] = { "GoogleSansFlex-w550-wd90-op14", tf_gsf_w550_wd90_op14 },
+    [TF_GSF_W500_WD90_OP20] = { "GoogleSansFlex-w500-wd90-op20", tf_gsf_w500_wd90_op20 },
+    [TF_GSF_W500_WD90_OP15] = { "GoogleSansFlex-w500-wd90-op15", tf_gsf_w500_wd90_op15 },
+    [TF_GSF_W500_WD90_OP13] = { "GoogleSansFlex-w500-wd90-op13", tf_gsf_w500_wd90_op13 },
+    [TF_GSF_W450_WD90_OP16] = { "GoogleSansFlex-w450-wd90-op16", tf_gsf_w450_wd90_op16 },
+    [TF_GSF_W650_WD90_OP16] = { "GoogleSansFlex-w650-wd90-op16", tf_gsf_w650_wd90_op16 },
+    [TF_GSF_W450_WD90_OP14] = { "GoogleSansFlex-w450-wd90-op14", tf_gsf_w450_wd90_op14 },
+    [TF_GSF_W650_WD90_OP14] = { "GoogleSansFlex-w650-wd90-op14", tf_gsf_w650_wd90_op14 },
+    [TF_GSF_W500_WD90_OP12] = { "GoogleSansFlex-w500-wd90-op12", tf_gsf_w500_wd90_op12 },
+    [TF_GSF_W700_WD90_OP12] = { "GoogleSansFlex-w700-wd90-op12", tf_gsf_w700_wd90_op12 },
+    [TF_GSF_W500_WD90_OP10] = { "GoogleSansFlex-w500-wd90-op10", tf_gsf_w500_wd90_op10 },
+    [TF_GSF_W700_WD90_OP10] = { "GoogleSansFlex-w700-wd90-op10", tf_gsf_w700_wd90_op10 },
+    [TF_GSF_W560_WD90_OP60_TNUM] = { "GoogleSansFlex-w560-wd90-op60-tnum", tf_gsf_w560_wd90_op60_tnum },
+    [TF_GSF_W760_WD90_OP60_TNUM] = { "GoogleSansFlex-w760-wd90-op60-tnum", tf_gsf_w760_wd90_op60_tnum },
+    [TF_GSF_W580_WD90_OP50_TNUM] = { "GoogleSansFlex-w580-wd90-op50-tnum", tf_gsf_w580_wd90_op50_tnum },
+    [TF_GSF_W780_WD90_OP50_TNUM] = { "GoogleSansFlex-w780-wd90-op50-tnum", tf_gsf_w780_wd90_op50_tnum },
+    [TF_GSF_W580_WD90_OP40_TNUM] = { "GoogleSansFlex-w580-wd90-op40-tnum", tf_gsf_w580_wd90_op40_tnum },
+    [TF_GSF_W780_WD90_OP40_TNUM] = { "GoogleSansFlex-w780-wd90-op40-tnum", tf_gsf_w780_wd90_op40_tnum },
+    [TF_GSF_W550_WD90_OP30_TNUM] = { "GoogleSansFlex-w550-wd90-op30-tnum", tf_gsf_w550_wd90_op30_tnum },
+    [TF_GSF_W750_WD90_OP30_TNUM] = { "GoogleSansFlex-w750-wd90-op30-tnum", tf_gsf_w750_wd90_op30_tnum },
+    [TF_GSF_W550_WD90_OP24_TNUM] = { "GoogleSansFlex-w550-wd90-op24-tnum", tf_gsf_w550_wd90_op24_tnum },
+    [TF_GSF_W750_WD90_OP24_TNUM] = { "GoogleSansFlex-w750-wd90-op24-tnum", tf_gsf_w750_wd90_op24_tnum },
+    [TF_GSF_W580_WD90_OP96] = { "GoogleSansFlex-w580-wd90-op96", tf_gsf_w580_wd90_op96 },
     [TF_GSF_W540_WD100_OP67_TNUM_R0_DIGITS] = { "GoogleSansFlex-w540-wd100-op67-tnum-r0-digits", tf_gsf_w540_wd100_op67_tnum_r0_digits },
     [TF_GSF_W760_WD100_OP86_TNUM_DIGITS] = { "GoogleSansFlex-w760-wd100-op86-tnum-digits", tf_gsf_w760_wd100_op86_tnum_digits },
     [TF_GSF_W520_WD100_OP59_TNUM_R50_DIGITS] = { "GoogleSansFlex-w520-wd100-op59-tnum-r50-digits", tf_gsf_w520_wd100_op59_tnum_r50_digits },

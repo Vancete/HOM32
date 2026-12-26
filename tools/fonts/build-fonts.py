@@ -59,42 +59,43 @@ SLNT = 0
 KERN_MIN_PX = 0.2   # kerning pairs smaller than this at the role's size are dropped
 PX_PER_SP = 2       # the shell's grid: 466 px = 233 dp
 
-# The Wear Material 3 type scale (design/round-shell/wear-m3-spec.md §3.1, from TypeScaleTokens.kt):
+# The Wear Material 3 type scale (design/round-shell/wear-m3-spec.md §3.1, from TypeScaleTokens.kt), all of it at wdth 90:
+# Wear's widths (110 for most text) were set for Roboto Flex, and made Google Sans Flex, rounder and wider, look squashed
 # role, size sp, line height sp, wght, wdth, tracking sp (arc roles: top, bottom), tabular figures
 ROLES = [
-    ("ARC_LARGE",            18, 22, 599, 100, (0.4, 1.6), False),
-    ("ARC_MEDIUM",           15, 18, 599, 100, (0.6, 1.4), False),
-    ("ARC_SMALL",            14, 16, 560, 100, (0.6, 1.4), False),
-    ("DISPLAY_LARGE",        40, 44, 500, 110, 0.2, False),
-    ("DISPLAY_MEDIUM",       30, 34, 520, 110, 0.2, False),
-    ("DISPLAY_SMALL",        24, 26, 550, 110, 0.2, False),
-    ("TITLE_LARGE",          18, 20, 500, 110, 0.2, False),
-    ("TITLE_MEDIUM",         16, 18, 550, 110, 0.4, False),
-    ("TITLE_SMALL",          14, 16, 550, 110, 0.4, False),
-    ("LABEL_LARGE",          20, 22, 500, 110, 0.4, False),
-    ("LABEL_MEDIUM",         15, 18, 500, 110, 0.4, False),
-    ("LABEL_SMALL",          13, 16, 500, 110, 0.4, False),
-    ("BODY_LARGE",           16, 18, 450, 110, 0.4, False),
-    ("BODY_LARGE_PROMINENT", 16, 18, 650, 110, 0.4, False),
-    ("BODY_MEDIUM",          14, 16, 450, 110, 0.4, False),
-    ("BODY_MEDIUM_PROMINENT", 14, 16, 650, 110, 0.4, False),
-    ("BODY_SMALL",           12, 14, 500, 110, 0.4, False),
-    ("BODY_SMALL_PROMINENT", 12, 14, 700, 110, 0.4, False),
-    ("BODY_EXTRA_SMALL",     10, 12, 500, 104, 0.2, False),
-    ("BODY_EXTRA_SMALL_PROMINENT", 10, 12, 700, 104, 0.2, False),
-    ("NUMERAL_EXTRA_LARGE",  60, 60, 560, 110, 0.0, True),
-    ("NUMERAL_EXTRA_LARGE_PROMINENT", 60, 60, 760, 110, 0.0, True),
-    ("NUMERAL_LARGE",        50, 50, 580, 110, 0.0, True),
-    ("NUMERAL_LARGE_PROMINENT", 50, 50, 780, 110, 0.0, True),
-    ("NUMERAL_MEDIUM",       40, 40, 580, 100, 0.0, True),
-    ("NUMERAL_MEDIUM_PROMINENT", 40, 40, 780, 100, 0.0, True),
-    ("NUMERAL_SMALL",        30, 30, 550, 100, 0.0, True),
-    ("NUMERAL_SMALL_PROMINENT", 30, 30, 750, 100, 0.0, True),
-    ("NUMERAL_EXTRA_SMALL",  24, 24, 550, 100, 0.0, True),
-    ("NUMERAL_EXTRA_SMALL_PROMINENT", 24, 24, 750, 100, 0.0, True),
-    # the circular controls' large numerals (design/round-shell/circular): proportional figures at the normal width, the
+    ("ARC_LARGE",            18, 22, 599, 90, (0.4, 1.6), False),
+    ("ARC_MEDIUM",           15, 18, 599, 90, (0.6, 1.4), False),
+    ("ARC_SMALL",            14, 16, 560, 90, (0.6, 1.4), False),
+    ("DISPLAY_LARGE",        40, 44, 500, 90, 0.2, False),
+    ("DISPLAY_MEDIUM",       30, 34, 520, 90, 0.2, False),
+    ("DISPLAY_SMALL",        24, 26, 550, 90, 0.2, False),
+    ("TITLE_LARGE",          18, 20, 500, 90, 0.2, False),
+    ("TITLE_MEDIUM",         16, 18, 550, 90, 0.4, False),
+    ("TITLE_SMALL",          14, 16, 550, 90, 0.4, False),
+    ("LABEL_LARGE",          20, 22, 500, 90, 0.4, False),
+    ("LABEL_MEDIUM",         15, 18, 500, 90, 0.4, False),
+    ("LABEL_SMALL",          13, 16, 500, 90, 0.4, False),
+    ("BODY_LARGE",           16, 18, 450, 90, 0.4, False),
+    ("BODY_LARGE_PROMINENT", 16, 18, 650, 90, 0.4, False),
+    ("BODY_MEDIUM",          14, 16, 450, 90, 0.4, False),
+    ("BODY_MEDIUM_PROMINENT", 14, 16, 650, 90, 0.4, False),
+    ("BODY_SMALL",           12, 14, 500, 90, 0.4, False),
+    ("BODY_SMALL_PROMINENT", 12, 14, 700, 90, 0.4, False),
+    ("BODY_EXTRA_SMALL",     10, 12, 500, 90, 0.2, False),
+    ("BODY_EXTRA_SMALL_PROMINENT", 10, 12, 700, 90, 0.2, False),
+    ("NUMERAL_EXTRA_LARGE",  60, 60, 560, 90, 0.0, True),
+    ("NUMERAL_EXTRA_LARGE_PROMINENT", 60, 60, 760, 90, 0.0, True),
+    ("NUMERAL_LARGE",        50, 50, 580, 90, 0.0, True),
+    ("NUMERAL_LARGE_PROMINENT", 50, 50, 780, 90, 0.0, True),
+    ("NUMERAL_MEDIUM",       40, 40, 580, 90, 0.0, True),
+    ("NUMERAL_MEDIUM_PROMINENT", 40, 40, 780, 90, 0.0, True),
+    ("NUMERAL_SMALL",        30, 30, 550, 90, 0.0, True),
+    ("NUMERAL_SMALL_PROMINENT", 30, 30, 750, 90, 0.0, True),
+    ("NUMERAL_EXTRA_SMALL",  24, 24, 550, 90, 0.0, True),
+    ("NUMERAL_EXTRA_SMALL_PROMINENT", 24, 24, 750, 90, 0.0, True),
+    # the circular controls' large numerals (design/round-shell/circular): proportional figures, the
     # optical size of their pixel size (96, not 48), so "21" sits tight
-    ("NUMERAL_DISPLAY",      48, 48, 580, 100, 0.0, False),
+    ("NUMERAL_DISPLAY",      48, 48, 580, 90, 0.0, False),
 ]
 OPSZ_PX = {"NUMERAL_DISPLAY"}   # roles whose opsz is their size in px (the prototype's), not in sp
 

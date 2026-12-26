@@ -235,38 +235,40 @@ Colour names are the roles in §4. Wear values are from source.
 ### 3.1 Type roles (`fig_text.h`)
 The roles are generated from `tools/fonts/build-fonts.py` (`ROLES`), which copies Wear's type scale
 [W:tokens/TypeScaleTokens.kt]. Each role is a static instance of Google Sans Flex with every axis pinned: ROND 100,
-slnt 0, opsz equal to the size in sp. Numeral roles use tabular figures. A `fig_text_style_t` holds the font, the size,
+slnt 0, opsz equal to the size in sp. Numeral roles use tabular figures. The width (wdth) is figOS's own, 90 in every
+role: Wear's are 110 for most text, 104 for bodyExtraSmall and 100 for the arcs and the smaller numerals, but they were set
+for Roboto Flex; Google Sans Flex is rounder and wider, and at 110 its letters looked squashed. A `fig_text_style_t` holds the font, the size,
 the line height and the tracking, in px.
 
 | Token | Wear role | Size sp | Line sp | wght | wdth | Tracking sp | Size px | Line px |
 |---|---|---|---|---|---|---|---|---|
-| `FIG_TYPE_ARC_LARGE` / `_BOTTOM` | arcLarge | 18 | 22 | 599 | 100 | top 0.4 / bottom 1.6 | 36 | 44 |
-| `FIG_TYPE_ARC_MEDIUM` / `_BOTTOM` | arcMedium | 15 | 18 | 599 | 100 | 0.6 / 1.4 | 30 | 36 |
-| `FIG_TYPE_ARC_SMALL` / `_BOTTOM` | arcSmall | 14 | 16 | 560 | 100 | 0.6 / 1.4 | 28 | 32 |
-| `FIG_TYPE_DISPLAY_LARGE` | displayLarge | 40 | 44 | 500 | 110 | 0.2 | 80 | 88 |
-| `FIG_TYPE_DISPLAY_MEDIUM` | displayMedium | 30 | 34 | 520 | 110 | 0.2 | 60 | 68 |
-| `FIG_TYPE_DISPLAY_SMALL` | displaySmall | 24 | 26 | 550 | 110 | 0.2 | 48 | 52 |
-| `FIG_TYPE_TITLE_LARGE` | titleLarge | 18 | 20 | 500 | 110 | 0.2 | 36 | 40 |
-| `FIG_TYPE_TITLE_MEDIUM` | titleMedium | 16 | 18 | 550 | 110 | 0.4 | 32 | 36 |
-| `FIG_TYPE_TITLE_SMALL` | titleSmall | 14 | 16 | 550 | 110 | 0.4 | 28 | 32 |
-| `FIG_TYPE_LABEL_LARGE` | labelLarge | 20 | 22 | 500 | 110 | 0.4 | 40 | 44 |
-| `FIG_TYPE_LABEL_MEDIUM` | labelMedium | 15 | 18 | 500 | 110 | 0.4 | 30 | 36 |
-| `FIG_TYPE_LABEL_SMALL` | labelSmall | 13 | 16 | 500 | 110 | 0.4 | 26 | 32 |
-| `FIG_TYPE_BODY_LARGE` / `_PROMINENT` | bodyLarge | 16 | 18 | 450 / 650 | 110 | 0.4 | 32 | 36 |
-| `FIG_TYPE_BODY_MEDIUM` / `_PROMINENT` | bodyMedium | 14 | 16 | 450 / 650 | 110 | 0.4 | 28 | 32 |
-| `FIG_TYPE_BODY_SMALL` / `_PROMINENT` | bodySmall | 12 | 14 | 500 / 700 | 110 | 0.4 | 24 | 28 |
-| `FIG_TYPE_BODY_EXTRA_SMALL` / `_PROMINENT` | bodyExtraSmall | 10 | 12 | 500 / 700 | 104 | 0.2 | 20 | 24 |
-| `FIG_TYPE_NUMERAL_EXTRA_LARGE` / `_PROMINENT` | numeralExtraLarge | 60 | 60 | 560 / 760 | 110 | 0 | 120 | 120 |
-| `FIG_TYPE_NUMERAL_LARGE` / `_PROMINENT` | numeralLarge | 50 | 50 | 580 / 780 | 110 | 0 | 100 | 100 |
-| `FIG_TYPE_NUMERAL_MEDIUM` / `_PROMINENT` | numeralMedium | 40 | 40 | 580 / 780 | 100 | 0 | 80 | 80 |
-| `FIG_TYPE_NUMERAL_SMALL` / `_PROMINENT` | numeralSmall | 30 | 30 | 550 / 750 | 100 | 0 | 60 | 60 |
-| `FIG_TYPE_NUMERAL_EXTRA_SMALL` / `_PROMINENT` | numeralExtraSmall | 24 | 24 | 550 / 750 | 100 | 0 | 48 | 48 |
+| `FIG_TYPE_ARC_LARGE` / `_BOTTOM` | arcLarge | 18 | 22 | 599 | 90 | top 0.4 / bottom 1.6 | 36 | 44 |
+| `FIG_TYPE_ARC_MEDIUM` / `_BOTTOM` | arcMedium | 15 | 18 | 599 | 90 | 0.6 / 1.4 | 30 | 36 |
+| `FIG_TYPE_ARC_SMALL` / `_BOTTOM` | arcSmall | 14 | 16 | 560 | 90 | 0.6 / 1.4 | 28 | 32 |
+| `FIG_TYPE_DISPLAY_LARGE` | displayLarge | 40 | 44 | 500 | 90 | 0.2 | 80 | 88 |
+| `FIG_TYPE_DISPLAY_MEDIUM` | displayMedium | 30 | 34 | 520 | 90 | 0.2 | 60 | 68 |
+| `FIG_TYPE_DISPLAY_SMALL` | displaySmall | 24 | 26 | 550 | 90 | 0.2 | 48 | 52 |
+| `FIG_TYPE_TITLE_LARGE` | titleLarge | 18 | 20 | 500 | 90 | 0.2 | 36 | 40 |
+| `FIG_TYPE_TITLE_MEDIUM` | titleMedium | 16 | 18 | 550 | 90 | 0.4 | 32 | 36 |
+| `FIG_TYPE_TITLE_SMALL` | titleSmall | 14 | 16 | 550 | 90 | 0.4 | 28 | 32 |
+| `FIG_TYPE_LABEL_LARGE` | labelLarge | 20 | 22 | 500 | 90 | 0.4 | 40 | 44 |
+| `FIG_TYPE_LABEL_MEDIUM` | labelMedium | 15 | 18 | 500 | 90 | 0.4 | 30 | 36 |
+| `FIG_TYPE_LABEL_SMALL` | labelSmall | 13 | 16 | 500 | 90 | 0.4 | 26 | 32 |
+| `FIG_TYPE_BODY_LARGE` / `_PROMINENT` | bodyLarge | 16 | 18 | 450 / 650 | 90 | 0.4 | 32 | 36 |
+| `FIG_TYPE_BODY_MEDIUM` / `_PROMINENT` | bodyMedium | 14 | 16 | 450 / 650 | 90 | 0.4 | 28 | 32 |
+| `FIG_TYPE_BODY_SMALL` / `_PROMINENT` | bodySmall | 12 | 14 | 500 / 700 | 90 | 0.4 | 24 | 28 |
+| `FIG_TYPE_BODY_EXTRA_SMALL` / `_PROMINENT` | bodyExtraSmall | 10 | 12 | 500 / 700 | 90 | 0.2 | 20 | 24 |
+| `FIG_TYPE_NUMERAL_EXTRA_LARGE` / `_PROMINENT` | numeralExtraLarge | 60 | 60 | 560 / 760 | 90 | 0 | 120 | 120 |
+| `FIG_TYPE_NUMERAL_LARGE` / `_PROMINENT` | numeralLarge | 50 | 50 | 580 / 780 | 90 | 0 | 100 | 100 |
+| `FIG_TYPE_NUMERAL_MEDIUM` / `_PROMINENT` | numeralMedium | 40 | 40 | 580 / 780 | 90 | 0 | 80 | 80 |
+| `FIG_TYPE_NUMERAL_SMALL` / `_PROMINENT` | numeralSmall | 30 | 30 | 550 / 750 | 90 | 0 | 60 | 60 |
+| `FIG_TYPE_NUMERAL_EXTRA_SMALL` / `_PROMINENT` | numeralExtraSmall | 24 | 24 | 550 / 750 | 90 | 0 | 48 | 48 |
 
 figOS adds roles that Wear does not have:
 
 | Token | Use | Size px | wght | wdth | Notes |
 |---|---|---|---|---|---|
-| `FIG_TYPE_NUMERAL_DISPLAY` | the circular controls' large numerals | 96 | 580 | 100 | proportional figures, opsz 96 (its px size), scaled with `fig_text_scaled` |
+| `FIG_TYPE_NUMERAL_DISPLAY` | the circular controls' large numerals | 96 | 580 | 90 | proportional figures, opsz 96 (its px size), scaled with `fig_text_scaled` |
 | `FIG_TYPE_FACE_MODULAR` | the Modular face's time | 134 | 540 | 100 | tracking −0.5 sp, ROND 0 |
 | `FIG_TYPE_FACE_BOLD` | the Bold face's time | 172 | 760 | 100 | tracking −2 sp, ROND 100 |
 | `FIG_TYPE_FACE_COMPANION` | the Companion face's time | 118 | 520 | 100 | tracking −0.5 sp, ROND 50 |
@@ -287,7 +289,7 @@ figOS adds roles that Wear does not have:
 
 ### 3.2 Fonts
 - **Google Sans Flex** (OFL, Google Fonts), `GoogleSansFlex[ROND,opsz,slnt,wdth,wght].ttf`, with axes ROND 0 to 100,
-  opsz 1 to 144, slnt −10 to 0, wdth 25 to 151, wght 1 to 1000 [S13]. Its ranges cover every Wear token (wdth 100 to 110,
+  opsz 1 to 144, slnt −10 to 0, wdth 25 to 151, wght 1 to 1000 [S13]. Its ranges cover every token (wdth 90; Wear's 100 to 110,
   wght 450 to 780). The build pins it at a commit of google/fonts and checks its hash.
 - ROND 100 is a figOS choice. Wear OS 6 brought more rounded fonts [S18]; which font and ROND value the Pixel Watch system
   UI uses has no primary source.

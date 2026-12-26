@@ -1250,15 +1250,15 @@ void text_flush(void)
 //
 // Their px was stbtt_ScaleForPixelHeight's: the font's ascent-to-descent height, not the em. That's kept (so ui.c's
 // layout is unchanged): the em is px × upem / (ascent + descent). FONT_SANS is Google Sans Flex at wght 500, FONT_SANS_BOLD
-// at 550 (wdth 110, the Wear body width), each at the instance whose optical size is nearest; no tracking.
+// at 550 (wdth 90, as every role), each at the instance whose optical size is nearest; no tracking.
 
 static int compat_font(gfx_font f, float em)
 {
     static const struct { uint8_t id; uint8_t sp; } sans[] = {
-        { TF_GSF_W500_WD110_OP13, 13 }, { TF_GSF_W500_WD110_OP15, 15 }, { TF_GSF_W500_WD110_OP18, 18 },
-        { TF_GSF_W500_WD110_OP20, 20 }, { TF_GSF_W500_WD110_OP40, 40 } };
+        { TF_GSF_W500_WD90_OP13, 13 }, { TF_GSF_W500_WD90_OP15, 15 }, { TF_GSF_W500_WD90_OP18, 18 },
+        { TF_GSF_W500_WD90_OP20, 20 }, { TF_GSF_W500_WD90_OP40, 40 } };
     static const struct { uint8_t id; uint8_t sp; } bold[] = {
-        { TF_GSF_W550_WD110_OP14, 14 }, { TF_GSF_W550_WD110_OP16, 16 }, { TF_GSF_W550_WD110_OP24, 24 } };
+        { TF_GSF_W550_WD90_OP14, 14 }, { TF_GSF_W550_WD90_OP16, 16 }, { TF_GSF_W550_WD90_OP24, 24 } };
     if (f == FONT_MONO) return TF_MONO;
     float sp = em / 2;
     int best = -1;
@@ -1277,7 +1277,7 @@ static fig_text_style_t compat(gfx_font f, float px)
     init();
     // the em of a font whose ascent + descent is px (near enough for picking the optical size from one instance,
     // then exactly from the one picked)
-    font_t *ref = font_of(f == FONT_MONO ? TF_MONO : TF_GSF_W500_WD110_OP15);
+    font_t *ref = font_of(f == FONT_MONO ? TF_MONO : TF_GSF_W500_WD90_OP15);
     float em = ref ? px * ref->upem / (float)(ref->ascent + ref->descent) : px;
     int id = compat_font(f, em);
     font_t *ff = font_of(id);

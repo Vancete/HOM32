@@ -27,7 +27,7 @@ import argparse, hashlib, io, os, re, shutil, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ICONS = os.path.join(ROOT, 'design', 'round-shell', 'icons')
-FONT = os.path.join(ROOT, 'components', 'figos', 'assets', 'fonts', 'GoogleSansFlex-w780-wd110-op50-tnum.ttf')
+FONT = os.path.join(ROOT, 'components', 'figos', 'assets', 'fonts', 'GoogleSansFlex-w780-wd90-op50-tnum.ttf')
 SIZES = (128, 92, 66, 48, 36)
 # resvg: on PATH (brew install resvg), or on Windows MSYS2's clang64 (pacman -S mingw-w64-clang-x86_64-resvg)
 RESVG = shutil.which('resvg') or shutil.which('resvg', path=os.path.join(os.environ.get('MSYS2_ROOT') or r'C:\msys64', 'clang64', 'bin')) or 'resvg'

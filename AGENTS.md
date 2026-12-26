@@ -423,7 +423,7 @@ static const fig_screen_t MAIN = { …, .draw = still, .draw_moving = moving, .m
 
 - Text that the controls set: `fig_circ_text(st, s, f, x, y, k, colour, a)` centres a line on (x, y)
   (the baseline at y + 0.35 em) and scales it smoothly by k (a carousel item's number as it grows).
-  `FIG_TYPE_NUMERAL_DISPLAY` is their numeral: 96 px, proportional figures at the normal width (scale it).
+  `FIG_TYPE_NUMERAL_DISPLAY` is their numeral: 96 px, proportional figures (scale it).
 - The golden tour of the controls themselves is `tools/host/scenarios/p8-circular.scn`, on
   host-only fixture screens (`tools/host/src/fixture_circular.c`).
 

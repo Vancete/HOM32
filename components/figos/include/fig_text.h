@@ -41,7 +41,7 @@ extern const fig_text_style_t FIG_TYPE_BODY_LARGE, FIG_TYPE_BODY_LARGE_PROMINENT
 extern const fig_text_style_t FIG_TYPE_NUMERAL_EXTRA_LARGE, FIG_TYPE_NUMERAL_EXTRA_LARGE_PROMINENT, FIG_TYPE_NUMERAL_LARGE,
     FIG_TYPE_NUMERAL_LARGE_PROMINENT, FIG_TYPE_NUMERAL_MEDIUM, FIG_TYPE_NUMERAL_MEDIUM_PROMINENT, FIG_TYPE_NUMERAL_SMALL,
     FIG_TYPE_NUMERAL_SMALL_PROMINENT, FIG_TYPE_NUMERAL_EXTRA_SMALL, FIG_TYPE_NUMERAL_EXTRA_SMALL_PROMINENT;
-// The circular controls' large numerals (fig_circular.h): 96 px, proportional figures at the normal width and the optical
+// The circular controls' large numerals (fig_circular.h): 96 px, proportional figures and the optical
 // size of 96 px, so a value sets tight ("21", not "2 1"); scale it with fig_text_scaled.
 extern const fig_text_style_t FIG_TYPE_NUMERAL_DISPLAY;
 // The watch faces' times (face.c; digits, the colon and the hyphen only): Modular 134 px, Bold 172, Companion 118, Card 104.
