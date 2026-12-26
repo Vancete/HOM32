@@ -116,7 +116,7 @@ static void off_after_name(char *out, size_t n, int sec) { if (!sec) snprintf(ou
 const char *fig__device_name(void)
 {
     static char name[33];
-    if (!settings_get("name", name, sizeof name) || !name[0]) strcpy(name, "figOS");
+    if (!settings_get("name", name, sizeof name) || !name[0]) strcpy(name, "HOM32");
     return name;
 }
 
@@ -495,8 +495,8 @@ static void card_fill(void)
     Qp->b[1] = (fig_button_t){ .icon = FIG_ICON_SD_CARD, .label = Qp->sub[2], .sub = Qp->sub[1] };
     Qp->b[2] = (fig_button_t){ .icon = FIG_ICON_REFRESH, .label = TRC("card", "Look again") };
     Qp->kind[3] = 2;
-    Qp->b[3].label = c.state == FIG_CARD_UNREADABLE ? TR("figOS reads FAT32 cards. A computer can format this one, which erases it.")
-                     : c.state == FIG_CARD_READY ? TR("Before you take it out, wait 20 seconds after it was last used.") : TR("Put a microSD card in the slot. figOS reads FAT32.");
+    Qp->b[3].label = c.state == FIG_CARD_UNREADABLE ? TR("HOM32 reads FAT32 cards. A computer can format this one, which erases it.")
+                     : c.state == FIG_CARD_READY ? TR("Before you take it out, wait 20 seconds after it was last used.") : TR("Put a microSD card in the slot. HOM32 reads FAT32.");
 }
 static void card_got(const fig_files_result_t *r, void *ctx) { (void)r; (void)ctx; cardAsk = 0; if (Qp) card_fill(); }
 static void card_ask(void)

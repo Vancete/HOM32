@@ -1,5 +1,5 @@
 // The time of day (fig_clock.h; design/os/time-setting.md). The boards have no RTC: after a power loss the clock counts
-// from 1970 until SNTP (Wi-Fi), a computer on USB (`clock`, from figos-board serial) or the user (Settings › Date & time)
+// from 1970 until SNTP (Wi-Fi), a computer on USB (`clock`, from hom32-board serial) or the user (Settings › Date & time)
 // sets it. ESP-IDF's system time keeps counting through a software reset (CONFIG_LIBC_TIME_SYSCALL_USE_RTC_HRT: the RTC
 // timer and the boot time are in the RTC domain), so a restart keeps the time; what set it is kept beside it in RTC
 // memory, so the OS can still say where it came from. A board with a clock chip (BOARD_HAS_RTC) keeps the time there too,
@@ -287,7 +287,7 @@ bool fig__clock_now(struct tm *tm)
 
 // ----- the console: `clock` (the computer's time on USB) and `time` -----
 
-// clock EPOCH [POSIX [IANA]]: the time from the computer on the USB port and its zone (figos-board serial sends them when
+// clock EPOCH [POSIX [IANA]]: the time from the computer on the USB port and its zone (hom32-board serial sends them when
 // it connects and when the board boots). A time within 2 s of a known one is left alone (SNTP's stays SNTP's). The zone
 // is kept as the settings tz and tz.id.
 static void cmd_clock(const char *a, const char *b)

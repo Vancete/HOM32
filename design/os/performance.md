@@ -125,7 +125,7 @@ Costs on this board (one core drawing, the other sending; 16.8 ms per refresh):
 
 ## The cost model (the simulator's estimate of a frame on the board, 2026-11-07)
 
-The simulator (`tools/host`, `--budget`, `figos check`) estimates each frame's work on this board from the run on the
+The simulator (`tools/host`, `--budget`, `hom32 check`) estimates each frame's work on this board from the run on the
 Mac: `send = pixels sent × 117 ns` (the full send above: 15.8 ms, 117 ns/px on the face, QSPI at 80 MHz), `draw = the
 Mac's thread CPU time drawing the frame × draw_scale`, `work = max(send, draw) + 0.5 ms`. It then runs the board's
 pacing (`os.c pace`) on that work: a frame starts on every k-th refresh edge (16.825 ms), k the fewest periods that hold
@@ -162,7 +162,7 @@ F.txt --profile P.json`, and compare with `pwin` or the pacing lines on the boar
 motion (5 frames or more drawn in a row) averages under 25 fps, however short: a 300 ms transition at 19.8 fps fails
 even when the rest of the run is still.
 
-**Pacing in the simulator** (`--pace`, and `figos sim APP SCN`'s films, GIF and MP4): the fake clock waits each frame
+**Pacing in the simulator** (`--pace`, and `hom32 sim APP SCN`'s films, GIF and MP4): the fake clock waits each frame
 for its modelled refresh edge, so a frame's step is the board's dt, and recordings repeat each frame for the refreshes
 it stays on the glass (encoded at 59.4 fps): a GIF shows the board's cadence and its stutter. The shots and goldens come
 from the unpaced run (33 ms frames), which stays deterministic.
@@ -187,7 +187,7 @@ setup semaphore deleted. The raw TE interrupt (`TE_RAW_ISR`, ~0.5 KB more) is bu
 ## Launcher grid scroll with 24 entries (2026-10-17)
 
 The grid with figOS's four entries barely scrolls, so for this measurement only the launcher reads a debug setting,
-`dbg.grid` N, that adds N placeholder entries after Settings (`bin/figos-board set dbg.grid 20`; set back to 0 after,
+`dbg.grid` N, that adds N placeholder entries after Settings (`bin/hom32-board set dbg.grid 20`; set back to 0 after,
 as on a shipping board). Board: a product's firmware built on figOS (its app, Stopwatch, Timer, Settings + 20 placeholders: 8 rows), Wi-Fi up.
 "Scroll": a finger dragged 280 px over 1.6 s, down and back (`drag 233 400 233 120 1.6`); "fling": six flings, 280 px
 in 0.1 s, alternately up and down the whole grid. Numbers from `pwin` over each run (the rests between flings excluded
@@ -240,7 +240,7 @@ shell's screens drawn per band in internal RAM), not tuning.
    watchdog reset the chip, and the USB port re-enumerated every cycle (only the bootloader log gets through). The
    source is back on the ISR service, which clears every pending bit (the last build that ran, plus two hardening
    fixes: the direct SPI waits are bounded, the send timer is stopped before re-arming). Recover: replug holding BOOT
-   (download mode), then `bin/figos-board flash`.
+   (download mode), then `bin/hom32-board flash`.
 3. Verify by eye that nothing tears and the direct-register pixel path draws correctly (the screenshot command reads
    the frame, not the glass).
 4. A multi-hour soak of this build (refresh timing, direct SPI path) with Wi-Fi and audio in use.
@@ -253,7 +253,7 @@ moving part (`fig_screen_t.draw_moving`, `.moving_box`). Each frame the OS probe
 when that equals the last frame's, it draws the whole frame through a clip around the part's box now and last frame
 (`gfx_frame_clip`: shapes, text, rows and the curved text honour it; a blit that can't is cleared back at `gfx_end`),
 and `gfx_retain` sends only that box, the panel keeping the rest. The clip is on even pixels (the panel's windows).
-`figos check` now compares every app scenario frame by frame with a full re-render (as `make test` does the OS's).
+`hom32 check` now compares every app scenario frame by frame with a full re-render (as `make test` does the OS's).
 
 Board, figOS with an extra app compiled in, Tilt Maze level 1 with `imu inject circle 0.4 2.5` (the ball rolling all the time), 5 s windows:
 
@@ -325,7 +325,7 @@ I (78562) notes: note/dictated d11 (live): 273 ms after release: "call the plumb
 What this doesn't cover: the board's own microphone (the phrase is injected after the recording stops; voice activity
 and encoding run as usual), and a drop on the board (the host wasn't stopped for it). Both were done in the simulator:
 
-**In the simulator** (`figos sim notes --link`, `FIGOS_SIM_MIC_WAV`, a second host as the README says: app id
+**In the simulator** (`hom32 sim notes --link`, `FIGOS_SIM_MIC_WAV`, a second host as the README says: app id
 `dev.figos.example.notes.test`, port 52300, Whisper 50072, the rules cleaner):
 
 | Case | release → note/dictated |

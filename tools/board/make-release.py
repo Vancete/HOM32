@@ -49,7 +49,7 @@ def image(name, path, data, offset):
 
 
 def notices():
-    head = ['figOS binary notices', '', 'This firmware contains the third-party software below. Licences not in the figOS',
+    head = ['HOM32 binary notices', '', 'This firmware contains the third-party software below. Licences not in the HOM32',
             'repository are copied here from the components the build used.', '']
     readme = open(os.path.join(ROOT, 'README.md'), encoding='utf-8').read()
     m = re.search(r'^## (?:Licence and c|C)redits\n(.*?)(?=^## |\Z)', readme, re.S | re.M)
@@ -114,7 +114,7 @@ def make(build, out, merged, tag=None, board=BOARD):
     prof = json.load(open(os.path.join(ROOT, f'tools/figos/profiles/{board}.json')))
     fs = fa['flash_settings']
     manifest = {
-        'schema': 1, 'product': 'figOS', 'version': version, 'commit': commit, 'idf': desc.get('git_revision', ''),
+        'schema': 1, 'product': 'HOM32', 'version': version, 'commit': commit, 'idf': desc.get('git_revision', ''),
         'board': {'id': board, 'name': prof['name'], 'chip': re.match(r'ESP32(-[A-Z]\d)?', prof['soc']['chip']).group(0), 'flash_mb': prof['soc']['flash_mb']},
         'improv': True,                  # the firmware answers Improv on its USB console (core/improv.c)
         'flash': fs, 'images': images,

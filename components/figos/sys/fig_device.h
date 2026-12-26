@@ -27,6 +27,8 @@ void fig__brightness_sweep(void);
 /// Each frame, from the frame loop: a block that n screens share, given back once none of them is on the stack and nothing has
 /// moved there for half a second (the knob's and the lights' last frames still point into it).
 void fig__page_sweep(void **block, const fig_screen_t *const *of, int n);
+void fig__splash_start(bool tour);                       // splash.c: HOM32 and a ring while Wi-Fi brings the time, then the tour if asked
+void fig__splash_frame(void);
 void fig__settings_sweep(void);                          // settings_app.c
 void fig__datetime_sweep(void);                          // datetime_ui.c
 void fig__system_sweep(void);                            // recovery_ui.c

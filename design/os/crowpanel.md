@@ -19,15 +19,15 @@ From Elecrow's factory sketch and schematic (V1.0), each confirmed by the board 
 | Absent | no IMU, speaker, mics, battery chip, RTC | the schematic; `fig_has` says so |
 
 Flash 16 MB (layout 2-16: `partitions-16mb.csv`), octal PSRAM 8 MB. Before the first figOS flash,
-`bin/figos-board flash` stops and prints the command that copies the factory firmware:
+`bin/hom32-board flash` stops and prints the command that copies the factory firmware:
 `esptool.py --chip esp32s3 -p PORT read_flash 0 ALL backup.bin`. It writes the whole 16 MB flash to `backup.bin` in
 the current folder, and `esptool.py --chip esp32s3 -p PORT write_flash 0 backup.bin` restores it.
 
-Build and flash: `bin/figos-board flash` (macOS, Linux, Windows) reads the chip's flash size (16 MB: the CrowPanel; 32 MB:
+Build and flash: `bin/hom32-board flash` (macOS, Linux, Windows) reads the chip's flash size (16 MB: the CrowPanel; 32 MB:
 the 1.75C), builds for that board in its own folder (`build-crowpanel`) and flashes it; `--board crowpanel-1.28` names
 it, and another board's firmware is refused before anything is written. By hand: `FIGOS_BOARD=crowpanel-1.28 idf.py -B
 build-crowpanel build`, then `idf.py -B build-crowpanel -p PORT flash`. The board tools take the port: `FIGOS_PORT=PORT
-bin/figos-board …` (two boards on one computer: one serial reader each, per port). The reader sends the computer's time
+bin/hom32-board …` (two boards on one computer: one serial reader each, per port). The reader sends the computer's time
 and time zone on connect, on reconnect and at each boot (`clock EPOCH TZ`, the zone kept as the setting `tz`): a desk
 board with no Wi-Fi yet still shows the local time.
 

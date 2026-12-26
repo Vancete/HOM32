@@ -11,7 +11,7 @@
 //   - a gesture: a ghost finger (a 64 px circle) moving along it, drawn over the screen and the capsule.
 //   - Skip: the EdgeButton, only on the face (and its pages) and the device list, where the bottom is the OS's.
 // The capsule must stay inside ±70° of 12 o'clock and clear of a button's arc: an instruction that doesn't is logged as
-// an error (figos check and make test fail), and the fix is shorter words.
+// an error (hom32 check and make test fail), and the fix is shorter words.
 //
 // Steps: swipe up (the devices) · swipe right (back) · bottom (the devices, from anywhere) · top (the face) · the side button
 // where there is one (what it opens, then the face) · swipe down on the face (quick settings) · swipe up (close them) ·

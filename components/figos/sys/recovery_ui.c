@@ -101,7 +101,7 @@ static void reset_now(void *ctx)
 {
     if (fig_reset_start((fig_reset_t)(intptr_t)ctx)) return;      // (it restarts)
     fig_alert_open(&(fig_alert_t){ .icon = FIG_ICON_CLOSE, .title = TR("Couldn't start the reset"),
-        .text = TR("This device has no system record: its partition table is older than this firmware's. Flash figOS again over USB."), .dismiss_only = true });
+        .text = TR("This device has no system record: its partition table is older than this firmware's. Flash HOM32 again over USB."), .dismiss_only = true });
 }
 static void reset_retry(void *ctx) { (void)ctx; recovery_reset_resolve(true); }
 static void reset_cancel(void *ctx) { (void)ctx; recovery_reset_resolve(false); }

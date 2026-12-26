@@ -1,5 +1,5 @@
 // The saved Wi-Fi networks (net.h): up to NET_SAVED_MAX, newest first, in the system's settings. Slot 0 is the
-// original pair, `ssid` and `pass` (what figos-board wifi and a product's setup write); slots 1… are `ssid.N` and
+// original pair, `ssid` and `pass` (what hom32-board wifi and a product's setup write); slots 1… are `ssid.N` and
 // `pass.N`. Every pass key is a console secret: `get` never prints it and the log ring redacts its value.
 // Flash writes: call from a task whose stack is in internal RAM (the frame loop, the console), never the network's.
 #include "net.h"

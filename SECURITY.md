@@ -5,7 +5,7 @@
 Use GitHub's private vulnerability reporting on this repository: the **Security** tab, then **Report a
 vulnerability**. Please don't open a public issue or pull request for a security problem.
 
-Include what is affected (the firmware version from Settings › About or `bin/figos-board version`, the board), how to reproduce it, and what an attacker can do with it. You will get an answer in the report's
+Include what is affected (the firmware version from Settings › About or `bin/hom32-board version`, the board), how to reproduce it, and what an attacker can do with it. You will get an answer in the report's
 thread.
 
 ## Scope

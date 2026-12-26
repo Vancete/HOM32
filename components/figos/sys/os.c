@@ -739,7 +739,7 @@ static void frame(float dt, double tn)
     screen_timer(tn, on || button_any(false) || detents);
     if (!locked) fig__brightness_step(tn);
     fig__brightness_sweep(); fig__buttons_sweep(); fig__lang_frame();
-    fig__settings_sweep(); fig__datetime_sweep(); fig__system_sweep();     // (a page that has left gives its memory back)
+    fig__splash_frame(); fig__settings_sweep(); fig__datetime_sweep(); fig__system_sweep();     // (a page that has left gives its memory back)
     dev_requests(tn);
     if (lockReq) { lockReq = false; lock(tn); }
     fig_power_step();
@@ -1111,7 +1111,7 @@ void fig_run(void)
         }
         esp_task_wdt_reset();
         // the gesture tour, once, on the first start
-        { char tv[4]; if (!settings_get("tour.done", tv, sizeof tv)) fig_tour_start(); }
+        { char tv[4]; fig__splash_start(!settings_get("tour.done", tv, sizeof tv)); }
         if (regError[0]) fig_notify(NULL, TR("An app wasn't added"), regError, NULL, NULL);
     }
     ESP_LOGI(TAG, "internal RAM left %u, largest block %u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),

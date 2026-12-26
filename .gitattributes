@@ -1,4 +1,4 @@
-# Line endings: LF in the repository and in every checkout, on Windows too (bin/figos's shebang, the shell scripts and
+# Line endings: LF in the repository and in every checkout, on Windows too (bin/hom32's shebang, the shell scripts and
 # the Makefiles break with CRLF; ESP-IDF, clang and Python read LF everywhere). Windows' own scripts keep CRLF.
 * text=auto eol=lf
 *.ps1 text eol=crlf

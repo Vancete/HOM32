@@ -24,3 +24,8 @@
 void fig_loading(const fig_xf_t *f, float a, float cx, float cy, float size, bool contained);
 /// Its box at rest in screen px, for the screen's .moving_box: always true.
 bool fig_loading_box(float cx, float cy, float size, int box[4]);
+
+/// The same wait as a ring of radius r round something that stays (Wear's indeterminate CircularProgressIndicator): an arc that
+/// runs round its track, growing and shrinking. For a screen given to one wait with a word or a picture in its middle.
+void fig_loading_ring(const fig_xf_t *f, float a, float cx, float cy, float r);
+bool fig_loading_ring_box(float cx, float cy, float r, int box[4]);

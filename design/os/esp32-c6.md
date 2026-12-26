@@ -1,6 +1,6 @@
-# figOS on the Waveshare ESP32-C6-Touch-AMOLED-2.16
+# HOM32 on the Waveshare ESP32-C6-Touch-AMOLED-2.16
 
-Status: runs on the board and in the simulator (`--profile waveshare-c6-amoled-2.16`, what `bin/figos` uses unless told
+Status: runs on the board and in the simulator (`--profile waveshare-c6-amoled-2.16`, what `bin/hom32` uses unless told
 otherwise). It is the home hub's board ([hub.md](hub.md)): figOS's first with no PSRAM, its first with a square glass and its
 first that isn't an ESP32-S3.
 
@@ -44,15 +44,15 @@ What is left to try is a wire from the test point to a free pin, and waiting for
 ## Build, flash, simulate
 
 ```bash
-bin/figos-board flash                                     # tells the C6 from the S3 boards by its chip
+bin/hom32-board flash                                     # tells the C6 from the S3 boards by its chip
 FIGOS_BOARD=waveshare-c6-amoled-2.16 idf.py -B build-waveshare-c6-amoled build      # by hand
-bin/figos sim                                             # a window
-bin/figos sim h1-devices                                  # a scenario
-bin/figos check --quick
+bin/hom32 sim                                             # a window
+bin/hom32 sim h1-devices                                  # a scenario
+bin/hom32 check --quick
 ```
 
 `make test BOARD=waveshare-c6-amoled-2.16` in `tools/host` runs the system's scenarios on it, and this board's
-own (`scenarios-480/`: the hub, the side button, the memory card). `bin/figos-board coredump` decodes a crash with ESP-IDF's RISC-V debugger; `bin/figos doctor --board`
+own (`scenarios-480/`: the hub, the side button, the memory card). `bin/hom32-board coredump` decodes a crash with ESP-IDF's RISC-V debugger; `bin/hom32 doctor --board`
 says when it isn't installed.
 
 `flash` refuses a firmware built for another chip. The firmware has its own sdkconfig (`sdkconfig.defaults.c6-amoled-2.16`),
@@ -140,7 +140,7 @@ buffer by its content.
 ## What this board doesn't have
 
 - A knob and lights. **Translucent layers over live content** work, but cost a whole redraw a frame.
-- The panel shadow of `bin/figos-board stale` and the board's `film`: there is no copy of what was sent. `shot` draws the
+- The panel shadow of `bin/hom32-board stale` and the board's `film`: there is no copy of what was sent. `shot` draws the
   frame's list again.
 
 ## Flash

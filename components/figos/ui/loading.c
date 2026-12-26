@@ -95,3 +95,28 @@ bool fig_loading_box(float cx, float cy, float size, int box[4])
     box[2] = (int)ceilf(cx + h); box[3] = (int)ceilf(cy + h);
     return true;
 }
+
+// ----- the ring: each turn its head runs ahead and its tail follows, while all of it turns -----
+
+#define RING_S 1.5f                   // a head's run and its tail's, s
+#define RING_RUN 236.0f               // how far, degrees
+#define RING_LEAST 26.0f              // the arc at its shortest
+#define RING_TURN_S 3.6f              // the slow turn of the whole ring, s a revolution
+#define RING_GAP 12.0f                // between the arc's ends and the track, px along the ring
+
+static float eased(float u) { u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * (3 - 2 * u); }
+
+void fig_loading_ring(const fig_xf_t *f, float a, float cx, float cy, float r)
+{
+    const fig_theme_t *th = fig_theme();
+    const float w = FIG_STROKE_INDICATOR, deg = FIG_PI / 180;
+    const double now = fig_now();
+    const double k = floor(now / RING_S);
+    const float u = (float)(now - k * RING_S) / RING_S;
+    const float base = (float)fmod(k * RING_RUN, 360) + (float)(360 * fmod(now, RING_TURN_S) / RING_TURN_S) - 90;
+    const float tail = base + RING_RUN * eased((u - 0.4f) / 0.6f), head = base + RING_RUN * eased(u / 0.6f) + RING_LEAST;
+    const float gap = (RING_GAP + w) / r / deg;              // (the caps are round: half a stroke past each end)
+    if (head - tail < 360 - 2 * gap) fig_gfx_arc(FIG_X(f, cx), FIG_Y(f, cy), r * f->k, w * f->k, (head + gap) * deg, (tail + 360 - gap) * deg, th->surfaceContainer, a);
+    fig_gfx_arc(FIG_X(f, cx), FIG_Y(f, cy), r * f->k, w * f->k, tail * deg, head * deg, th->primary, a);
+}
+bool fig_loading_ring_box(float cx, float cy, float r, int box[4]) { return fig_loading_box(cx, cy, 2 * r + FIG_STROKE_INDICATOR, box); }

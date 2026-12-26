@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Pictures from the board, in the same form as the simulator's: PNGs through the round glass, RGB565 expanded the same
-way, so a board shot compares with a golden. Used by bin/figos-board and bin/figos dev. Standard library only, and
+way, so a board shot compares with a golden. Used by bin/hom32-board and bin/hom32 dev. Standard library only, and
 never imports pyserial: everything goes through the serial reader's FIFO and log (tools/board/serial.py).
 
 What a picture is (design/os/device-capture.md; none of these is the light from the glass):
@@ -162,7 +162,7 @@ def collect(d, command, timeout=30.0):
             boards.fifo_write(fifo, ''.join(f'rows {p} {q}\n' for p, q in runs))
         else: time.sleep(0.01)
     else:
-        raise boards.BoardError(f'no picture from the board in {timeout:.0f} s (is it on? bin/figos-board log shows what it printed)')
+        raise boards.BoardError(f'no picture from the board in {timeout:.0f} s (is it on? bin/hom32-board log shows what it printed)')
     if st['z']: rows = rows_from_z(st['z'])
     else: rows = through_glass([st['raw'][y] for y in range(H)])
     return Picture(through_glass(rows) if st['z'] else rows, st['source'], st['at'])

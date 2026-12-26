@@ -44,7 +44,7 @@ typedef struct fig_menu {
     /// A tool blind: the blind holds one live tool instead of rows. It is still a
     /// blind: it comes down out of its button, keeps its handle at its bottom and goes back up (a swipe up from anywhere
     /// in it, a tap below it, back, the top button). Its rows (count, item) are not used; one tool blind is not a
-    /// one-row blind (figos check).
+    /// one-row blind (hom32 check).
     const struct fig_blind_tool *tool;
 } fig_menu_t;
 

@@ -1,5 +1,5 @@
 // Commands over the USB cable, one a line: for setting the device up from a computer and for checking the screen.
-//   shot [panel]               a picture in rows (gfx.c; bin/figos-board shot): a frame drawn for it, or with `panel`
+//   shot [panel]               a picture in rows (gfx.c; bin/hom32-board shot): a frame drawn for it, or with `panel`
 //                              what was sent to the panel, after `panel on`
 //   rows <from> <to>           rows of the last shot again
 //   set <key> <value>          a setting, kept in flash; "reboot" to use it
@@ -131,6 +131,6 @@ static void task(void *arg)
 
 void console_start(void)
 {
-    ESP_LOGI("figos", "figOS " FIG_OS_VERSION " (%s)", fig_os_commit());    // (into the log ring: diagnostics have it)
+    ESP_LOGI("figos", "HOM32 " FIG_OS_VERSION " (%s)", fig_os_commit());    // (into the log ring: diagnostics have it)
     xTaskCreate(task, "console", 6144, NULL, 3, NULL);
 }

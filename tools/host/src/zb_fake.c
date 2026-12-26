@@ -1,5 +1,5 @@
 // The Zigbee stack in the simulator (hub/zb_port.h): a coordinator with no radio, and made-up devices that answer it with the
-// frames real ones send, byte for byte, so hub/zigbee.c is the board's. A scenario (and `bin/figos dev`) plays them:
+// frames real ones send, byte for byte, so hub/zigbee.c is the board's. A scenario (and `bin/hom32 dev`) plays them:
 //   zb add KIND [NAME]               a device in pairing mode: it joins as soon as the network is open
 //   zb say NAME WHAT VALUE           it reports: on level mireds pos target temp humidity motion alarm power battery
 //   zb mute NAME | zb unmute NAME    it stops answering (switched off at the wall, out of reach) | it's back, and says so

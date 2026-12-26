@@ -66,7 +66,7 @@ active). A file can't add a new kind of value, a screen, or a conversation with 
 
 - `zigbee.c`: `VALUES[]` and `slot_from()` are tables already; a file adds rows for one device. New code: Tuya's 0xEF00
   frames (report, set, and the time they ask for), the file's reader, and the page in Settings.
-- On the computer: `bin/figos` checks a file, and the simulator plays a device with it, before it goes near the board.
+- On the computer: `bin/hom32` checks a file, and the simulator plays a device with it, before it goes near the board.
 - The files of other systems can't be read as they are: Zigbee2MQTT's and ZHA's are programs (JavaScript, Python). Their
   tables of data points say what to write in ours.
 

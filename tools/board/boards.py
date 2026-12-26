@@ -171,7 +171,7 @@ def idf_env(path=None, base=None):
     """The environment ESP-IDF's export script makes (PATH with idf.py, the compilers and its Python), as a dict;
     raises BoardError when there's no ESP-IDF or its export fails."""
     script = idf_export_script(path)
-    if not os.path.isfile(script): raise BoardError(f'no ESP-IDF at {os.path.dirname(script)}: bin/figos doctor says how to install it')
+    if not os.path.isfile(script): raise BoardError(f'no ESP-IDF at {os.path.dirname(script)}: bin/hom32 doctor says how to install it')
     base = dict(base if base is not None else os.environ)
     marker = '----figos-env----'
     dump = 'import os,json;print(json.dumps(dict(os.environ)))'      # (no spaces: no quoting on either shell)
@@ -186,7 +186,7 @@ def idf_env(path=None, base=None):
         cmd = ['bash', '-c', f'. "{script}" >/dev/null 2>&1 && echo {marker} && "{sys.executable}" -I -c \'{dump}\'']
     r = subprocess.run(cmd, capture_output=True, env=base)
     out = r.stdout.decode('utf-8', 'replace')
-    if r.returncode or marker not in out: raise BoardError(f'ESP-IDF\'s {os.path.basename(script)} failed: bin/figos doctor says what\'s wrong')
+    if r.returncode or marker not in out: raise BoardError(f'ESP-IDF\'s {os.path.basename(script)} failed: bin/hom32 doctor says what\'s wrong')
     try: return json.loads(out.split(marker, 1)[1].strip().splitlines()[-1])
     except (ValueError, IndexError): raise BoardError(f'ESP-IDF\'s {os.path.basename(script)} gave no environment')
 
@@ -237,7 +237,7 @@ def pick(explicit=None, found=None):
     found = ports() if found is None else found
     if len(found) == 1: return found[0]
     if not found:
-        e = BoardError('no board on USB (is it on, and the cable a data cable?); bin/figos doctor checks the rest')
+        e = BoardError('no board on USB (is it on, and the cable a data cable?); bin/hom32 doctor checks the rest')
         e.code = EXIT_NONE
     else:
         e = BoardError('several boards on USB: ' + ', '.join(found) + '; choose one with --port PORT or FIGOS_PORT=PORT')
@@ -271,7 +271,7 @@ def table_labels(b):
 
 
 def has_figos_table(b):
-    """A table figOS wrote: it has the figstore partition (the web flasher's test too, web/plan.js)."""
+    """A table HOM32 (or figOS) wrote: it has the figstore partition (the web flasher's test too, web/plan.js)."""
     return 'figstore' in table_labels(b)
 
 
@@ -294,7 +294,7 @@ PROFILES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'figos
 
 
 def supported_boards():
-    """{id: profile} for the boards figOS builds for."""
+    """{id: profile} for the boards HOM32 builds for."""
     out = {}
     for f in sorted(glob.glob(os.path.join(PROFILES, '*.json'))):
         j = json.load(open(f, encoding='utf-8'))
@@ -324,7 +324,7 @@ def board_build_dir(project, bid):
 
 
 def project_has_boards(project):
-    """A project whose CMakeLists.txt picks the board from FIGOS_BOARD (figOS itself; a product's firmware may build for one board only)."""
+    """A project whose CMakeLists.txt picks the board from FIGOS_BOARD (HOM32 itself; a product's firmware may build for one board only)."""
     try: return 'FIGOS_BOARD' in open(os.path.join(project, 'CMakeLists.txt'), encoding='utf-8').read()
     except OSError: return False
 
@@ -337,7 +337,7 @@ def flash_refusal(have, need, chip=None, built_for=None):
     if chip and built_for and chip != built_for:
         there = board_for_mb(have, chip)
         return (f'this firmware is for the {built_for.upper().replace("ESP32", "ESP32-")} and this board has an {chip.upper().replace("ESP32", "ESP32-")}'
-                + (f': it is the {board_name(there)} (bin/figos-board flash finds the board itself; --board {there} names it)' if there else ''))
+                + (f': it is the {board_name(there)} (bin/hom32-board flash finds the board itself; --board {there} names it)' if there else ''))
     if have is None or need is None or have == need: return None
     there, built = board_for_mb(have, chip or 'esp32s3'), board_for_mb(need, built_for or 'esp32s3')
     if have > need and not (there and built and there != built): return None
@@ -345,9 +345,9 @@ def flash_refusal(have, need, chip=None, built_for=None):
         why = f'this firmware needs {need} MB of flash and this board has {have:g} MB. Its partitions end past the chip, so it would not boot'
     else:
         why = f'this firmware is for the {board_name(built)} and this board, with {have:g} MB of flash, is the {board_name(there)}'
-    hint = f' (bin/figos-board flash finds the board itself; --board {there} names it)' if there else ''
+    hint = f' (bin/hom32-board flash finds the board itself; --board {there} names it)' if there else ''
     names = ', '.join(f'{j["name"]} ({j["soc"]["flash_mb"]} MB)' for j in supported_boards().values())
-    return f'refused: {why}{hint}. figOS supports {names}: tools/figos/profiles. Nothing was written.'
+    return f'refused: {why}{hint}. HOM32 supports {names}: tools/figos/profiles. Nothing was written.'
 
 
 # ----- the console, through the serial reader -----
@@ -360,20 +360,20 @@ def fifo_write(fifo, text, timeout=3.0):
     t0 = time.time()
     while True:
         if WIN or (os.path.isfile(fifo) and _tcp_port(fifo)):
-            if not os.path.exists(fifo): raise BoardError('no serial reader (bin/figos-board serial starts it)')
+            if not os.path.exists(fifo): raise BoardError('no serial reader (bin/hom32-board serial starts it)')
             port = _tcp_port(fifo)
             try:
                 if not port: raise OSError('no port in the inbox')
                 with socket.create_connection(('127.0.0.1', port), timeout=1.0) as s: s.sendall(_tcp_token(fifo).encode() + b'\n' + data)
                 return
             except OSError:
-                if time.time() - t0 > timeout: raise BoardError('the serial reader is not running (bin/figos-board serial starts it)')
+                if time.time() - t0 > timeout: raise BoardError('the serial reader is not running (bin/hom32-board serial starts it)')
                 time.sleep(0.1)
                 continue
         try: fd = os.open(fifo, os.O_WRONLY | os.O_NONBLOCK)
-        except FileNotFoundError: raise BoardError('no serial reader (bin/figos-board serial starts it)')
+        except FileNotFoundError: raise BoardError('no serial reader (bin/hom32-board serial starts it)')
         except OSError:
-            if time.time() - t0 > timeout: raise BoardError('the serial reader is not running (bin/figos-board serial starts it)')
+            if time.time() - t0 > timeout: raise BoardError('the serial reader is not running (bin/hom32-board serial starts it)')
             time.sleep(0.1)
             continue
         try: os.write(fd, data)
@@ -477,7 +477,7 @@ def exchange(d, line, timeout=6.0, want=None):
             if any(l.startswith(end) for l in lines) and timeout - (time.time() - t0) > 1.5:
                 timeout = time.time() - t0 + 1.5     # it has answered all it will at once: a reply that comes later is short
         time.sleep(0.05)
-    raise BoardError(f'the board did not answer "{line.split(" ", 1)[0]}" in time (is it on? bin/figos-board log shows what it printed)')
+    raise BoardError(f'the board did not answer "{line.split(" ", 1)[0]}" in time (is it on? bin/hom32-board log shows what it printed)')
 
 
 def set_setting(d, key, value, timeout=6.0):
@@ -506,11 +506,12 @@ if __name__ == '__main__':
 
 # ----- one serial reader for the board, whichever tool started it -----
 
+# (in ~/.figos on purpose: figOS's own tools look there too, and one of them may be holding the port)
 OWNER = os.path.expanduser(os.path.join('~', '.figos', 'serial.owner'))
 
 
 def owner_dir(default):
-    """The board folder whose serial reader is running (figos-board's ~/.figos/board, or another tool's FIGOS_BOARD_DIR), else
+    """The board folder whose serial reader is running (hom32-board's ~/.hom32/board, or another tool's FIGOS_BOARD_DIR), else
     default. Two readers on one port read half each, and a tool talking to the idle one waits for answers that never
     come ("did not answer panel in time"): every tool talks to the one that runs."""
     try:

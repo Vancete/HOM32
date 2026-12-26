@@ -1,5 +1,5 @@
 # Name,   Type, SubType,  Offset,    Size
-# figOS on the Waveshare ESP32-C6-Touch-AMOLED-2.16: 16 MiB of flash (design/os/esp32-c6.md). Layout 2's names and
+# HOM32 on the Waveshare ESP32-C6-Touch-AMOLED-2.16: 16 MiB of flash (design/os/esp32-c6.md). Layout 2's names and
 # subtypes (partitions.csv), so the store and the recovery record need no new code, and what this board adds:
 nvs,      data, nvs,      0x9000,    0x6000
 otadata,  data, ota,      0xf000,    0x2000

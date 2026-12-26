@@ -29,7 +29,7 @@
 // elsewhere in the top band (not on a status), that blind too; otherwise the screen's own drag. Quick settings come down
 // over an app's screen only when the app opts in (fig_app_t.quick_settings) and the screen has no blind.
 //
-// Built from state each call (fig_screen_t.top_bar). Errors logged when a bar is built (figos check fails): two blind
+// Built from state each call (fig_screen_t.top_bar). Errors logged when a bar is built (hom32 check fails): two blind
 // buttons, a blind with fewer than two rows, a status with an icon or a target, the top bar never pushes a page.
 //
 //   static const fig_top_bar_t *bar(void)

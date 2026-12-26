@@ -101,7 +101,7 @@ both ends the same point (`bright.day`, a digit a point; `bright.hours` while it
 
 `h8-brightness.scn` plays it.
 
-The lint (`figos check`) fails `fig_screen_keep_on(…, true)`: a keep-on is always a condition. The harness's scenarios
+The lint (`hom32 check`) fails `fig_screen_keep_on(…, true)`: a keep-on is always a condition. The harness's scenarios
 run with the timer off unless they pick a length (`p4-screen-off.scn` picks 15 s).
 
 ## Measuring

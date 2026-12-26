@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""figos-board: figOS on a board over USB: the Waveshare ESP32-S3-Touch-AMOLED-1.75C, the Elecrow CrowPanel 1.28" or the
+"""hom32-board: HOM32 on a board over USB: the Waveshare ESP32-S3-Touch-AMOLED-1.75C, the Elecrow CrowPanel 1.28" or the
 Waveshare ESP32-C6-Touch-AMOLED-2.16.
 
 Every command takes --port PORT (or FIGOS_PORT=PORT): the board's USB port. With one board on USB it's found; with
@@ -8,47 +8,47 @@ FIGOS_BOARD=ID: waveshare-amoled-1.75c, crowpanel-1.28, waveshare-c6-amoled-2.16
 the chip and its flash size (an ESP32-S3 with 32 MB: the 1.75C, with 16 MB: the CrowPanel; an ESP32-C6: the 2.16) and
 builds for that board, each in its own folder (build, build-crowpanel, build-waveshare-c6-amoled).
 
-  figos-board ports                the ports a board is on (macOS /dev/cu.usbmodem*, Linux /dev/ttyACM*, Windows COMn)
-  figos-board flash [PROJECT]      build and flash an ESP-IDF project (figOS by default, or FIGOS_PROJECT / PROJECT:
+  hom32-board ports                the ports a board is on (macOS /dev/cu.usbmodem*, Linux /dev/ttyACM*, Windows COMn)
+  hom32-board flash [PROJECT]      build and flash an ESP-IDF project (HOM32 by default, or FIGOS_PROJECT / PROJECT:
                                    another project's firmware folder); ESP-IDF 5.5.2 in ~/esp/esp-idf; refuses a chip too small
-                                   and another board's firmware; on a board without figOS's partition table (the first
+                                   and another board's firmware; on a board without HOM32's partition table (the first
                                    flash, over its factory firmware) it prints what it overwrites and asks for `yes`
                                    (--yes: don't ask)
-  figos-board serial               start the serial reader (it owns the board's USB serial port while it runs)
-  figos-board wifi                 the board joins a Wi-Fi network (Improv over USB; the password is asked here, not shown)
-  figos-board set KEY [VALUE]      a setting in the board's NVS (no VALUE: asked here, not shown, for a secret)
-  figos-board shot [OUT.png] [--fb]  the screen as a PNG through the glass's mask, like a simulator shot: what was sent
+  hom32-board serial               start the serial reader (it owns the board's USB serial port while it runs)
+  hom32-board wifi                 the board joins a Wi-Fi network (Improv over USB; the password is asked here, not shown)
+  hom32-board set KEY [VALUE]      a setting in the board's NVS (no VALUE: asked here, not shown, for a secret)
+  hom32-board shot [OUT.png] [--fb]  the screen as a PNG through the glass's mask, like a simulator shot: what was sent
                                    to the panel (the firmware's shadow, `panel on`; no frame is drawn for it), --fb: a
                                    whole frame drawn for the shot. Neither is the light from the glass:
                                    design/os/device-capture.md
-  figos-board film OUT N [EVERY] [--do "CONSOLE;CONSOLE"]
+  hom32-board film OUT N [EVERY] [--do "CONSOLE;CONSOLE"]
                                    the next N sends to the panel kept on the board, read back onto a sheet
-  figos-board compare SHOT.png GOLDEN.png [--diff OUT] [--tol 8] [--limit 0.1]
+  hom32-board compare SHOT.png GOLDEN.png [--diff OUT] [--tol 8] [--limit 0.1]
                                    a diff image and a score, as tools/host/test.sh counts them; exits 1 over the limit
-  figos-board stale [OUT]          what the panel was sent against a whole frame drawn now: pixels left behind (on a
+  hom32-board stale [OUT]          what the panel was sent against a whole frame drawn now: pixels left behind (on a
                                    still screen; a moving one differs anyway)
-  figos-board log [N]              the board's last N log lines
-  figos-board version              the firmware's version, commit, ESP-IDF and ELF hash (the console's `version`)
-  figos-board flash-id             the flash chip's JEDEC id and size (esptool; the serial reader stopped around it)
-  figos-board coredump [--raw F]   the last crash's core dump, fetched over the console and decoded with the ELF that
+  hom32-board log [N]              the board's last N log lines
+  hom32-board version              the firmware's version, commit, ESP-IDF and ELF hash (the console's `version`)
+  hom32-board flash-id             the flash chip's JEDEC id and size (esptool; the serial reader stopped around it)
+  hom32-board coredump [--raw F]   the last crash's core dump, fetched over the console and decoded with the ELF that
                                    was flashed (kept in FIGOS_BOARD_DIR/elf/ by flash and migrate)
-  figos-board migrate [PROJECT]    the one-time move to partition layout 2 (design/os/foundation.md): builds, backs up
+  hom32-board migrate [PROJECT]    the one-time move to partition layout 2 (design/os/foundation.md): builds, backs up
                                    NVS (settings, Wi-Fi), otadata and figstore to FIGOS_BOARD_DIR/backups/, flashes the new table and firmware, erases
                                    the new partitions, puts NVS and figstore back where layout 2 has them, verifies
                                    them byte for byte and restarts the board. --dry-run: the plan only.
-  figos-board restore DIR          writes a backup's NVS and figstore back (where the board's table has them)
-  figos-board recover              a silent board: the USB link reset from the Mac (the firmware keeps running); else
+  hom32-board restore DIR          writes a backup's NVS and figstore back (where the board's table has them)
+  hom32-board recover              a silent board: the USB link reset from the Mac (the firmware keeps running); else
                                    into the ROM loader over USB (retried; no button held) and restarted
 
 The board's USB serial is owned by tools/board/serial.py (started here when it isn't running): opening and closing the
 port over and over left the board unreachable until the cable came out. Its files (serial.log, serial.in, serial.pid)
-are in FIGOS_BOARD_DIR (default ~/.figos/board). bin/figos dev --target board drives the board through the same reader.
-On Windows run it as `py bin\\figos-board …` or `bin\\figos-board …` (bin/figos-board.cmd); ESP-IDF's export.ps1 is used.
+are in FIGOS_BOARD_DIR (default ~/.hom32/board). bin/hom32 dev --target board drives the board through the same reader.
+On Windows run it as `py bin\\hom32-board …` or `bin\\hom32-board …` (bin/hom32-board.cmd); ESP-IDF's export.ps1 is used.
 """
 import getpass, glob, importlib.util, os, subprocess, sys, time
 
 FIGOS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-D = os.path.expanduser(os.environ.get('FIGOS_BOARD_DIR') or os.path.join('~', '.figos', 'board'))
+D = os.path.expanduser(os.environ.get('FIGOS_BOARD_DIR') or os.path.join('~', '.hom32', 'board'))
 # (loaded by path: tools/board on sys.path would make an `import serial` find the reader, tools/board/serial.py)
 _spec = importlib.util.spec_from_file_location('figos_boards', f'{FIGOS}/tools/board/boards.py')
 boards = importlib.util.module_from_spec(_spec)
@@ -77,7 +77,7 @@ def reader():
         if not named or on == named: return
         reader_stop()
     try: p = boards.pick()
-    except boards.BoardError as e: sys.exit(f'figos-board: {e}')
+    except boards.BoardError as e: sys.exit(f'hom32-board: {e}')
     boards.spawn_detached([PY, f'{FIGOS}/tools/board/serial.py'], env={**ENV, 'FIGOS_PORT': p})
     time.sleep(1.5)
 
@@ -88,8 +88,8 @@ def set_values(pairs):
     reader()
     for k, v in pairs:
         try: ok = boards.set_setting(D, k, v)
-        except boards.BoardError as e: sys.exit(f'figos-board: {k} not set: {e}')
-        if not ok: sys.exit(f'figos-board: the board refused {k}: it could not store it')
+        except boards.BoardError as e: sys.exit(f'hom32-board: {k} not set: {e}')
+        if not ok: sys.exit(f'hom32-board: the board refused {k}: it could not store it')
 
 
 def current_ssid():
@@ -123,7 +123,7 @@ def wifi():
     if b.speaks_improv() is not None:
         print(f'Joining {ssid}…')
         try: b.provision(ssid, pw)
-        except (RuntimeError, ValueError) as e: sys.exit(f'figos-board: not joined: {e}')
+        except (RuntimeError, ValueError) as e: sys.exit(f'hom32-board: not joined: {e}')
         print(f'Joined {ssid}. The board keeps it with its other saved networks.')
         return
     # an older firmware, without Improv: the settings, then a restart
@@ -149,7 +149,7 @@ def reader_stop():
 def port():
     try: return boards.pick()
     except boards.BoardError as e:
-        e.args = (f'figos-board: {e}',)
+        e.args = (f'hom32-board: {e}',)
         raise
 
 
@@ -238,9 +238,9 @@ def idf(args, cwd=None, quiet=False):
     """An ESP-IDF command (idf.py, esp-coredump, …) in the environment its export script makes (export.sh; Windows:
     export.ps1). quiet: only the lines that say how it went are printed."""
     try: env = {**boards.idf_env(base=ENV), 'FIGOS_BOARD_DIR': D}
-    except boards.BoardError as e: sys.exit(f'figos-board: {e}')
+    except boards.BoardError as e: sys.exit(f'hom32-board: {e}')
     exe = boards.which(args[0], env)
-    if not exe: sys.exit(f'figos-board: ESP-IDF\'s environment has no {args[0]}: bin/figos doctor says what\'s wrong')
+    if not exe: sys.exit(f'hom32-board: ESP-IDF\'s environment has no {args[0]}: bin/hom32 doctor says what\'s wrong')
     py = boards.which('python', env) or PY
     cmd = ([py, exe] if exe.lower().endswith('.py') and boards.WIN else [exe]) + list(args[1:])
     if not quiet: return subprocess.run(cmd, cwd=cwd, env=env)
@@ -539,8 +539,8 @@ def film(rest):
     def during():
         for c in todo: boards.exchange(D, c)
     try: pics = cap.burst(D, n, every, during)
-    except boards.BoardError as e: sys.exit(f'figos-board: {e}')
-    if not pics: sys.exit('figos-board: nothing was sent to the panel')
+    except boards.BoardError as e: sys.exit(f'hom32-board: {e}')
+    if not pics: sys.exit('hom32-board: nothing was sent to the panel')
     cap.sheet(out, [p.rows for p in pics], 6)
     print(out)
     print(f'{len(pics)} frames at {[(p.at - pics[0].at) // 1000 for p in pics]} ms')
@@ -559,9 +559,9 @@ def stale(base):
     reader()
     try:
         sent = cap.shot(D, 'panel')
-        if sent.source != 'panel': sys.exit('figos-board: this firmware has no panel shadow; flash a newer one')
+        if sent.source != 'panel': sys.exit('hom32-board: this firmware has no panel shadow; flash a newer one')
         fresh = cap.shot(D, 'fb')
-    except boards.BoardError as e: sys.exit(f'figos-board: {e}')
+    except boards.BoardError as e: sys.exit(f'hom32-board: {e}')
     r = cap.compare(sent.rows, fresh.rows, 0, 0, base + '.diff.png')
     cap.write_png(base + '.sent.png', sent.rows)
     cap.write_png(base + '.fresh.png', fresh.rows)
@@ -574,7 +574,7 @@ def main():
     a = sys.argv[1:]
     if '--port' in a:
         i = a.index('--port')
-        if i + 1 >= len(a): sys.exit('--port needs a port (figos-board ports lists them)')
+        if i + 1 >= len(a): sys.exit('--port needs a port (hom32-board ports lists them)')
         os.environ['FIGOS_PORT'] = ENV['FIGOS_PORT'] = a[i + 1]
         del a[i:i + 2]
     if '--board' in a:
@@ -597,7 +597,7 @@ def main():
     elif cmd == 'version':
         reader()
         try: print(boards.exchange(D, 'version', want=lambda l: l.startswith(('@OK version', '@ERR unknown version'))).split(' ', 2)[-1])
-        except boards.BoardError as e: sys.exit(f'figos-board: {e}')
+        except boards.BoardError as e: sys.exit(f'hom32-board: {e}')
     elif cmd == 'serial':
         reader(); print(f'serial reader running; log {D}/serial.log')
     elif cmd == 'wifi': wifi()
@@ -634,7 +634,7 @@ def main():
     elif cmd == 'log':
         n = int(rest[0]) if rest else 40
         p = f'{D}/serial.log'
-        if not os.path.exists(p): sys.exit('no board log yet: figos-board serial starts the reader')
+        if not os.path.exists(p): sys.exit('no board log yet: hom32-board serial starts the reader')
         print('\n'.join(boards.log_tail(p, max(1 << 20, n * 400)).splitlines()[-n:]))
     else:
         print(__doc__)

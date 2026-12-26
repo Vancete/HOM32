@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""The migration's plan (bin/figos-board plan()): layout 1 → 2 erases only the new partitions and never nvs or figstore;
+"""The migration's plan (bin/hom32-board plan()): layout 1 → 2 erases only the new partitions and never nvs or figstore;
 a second run (or a board a plain flash already moved) erases nothing. Run: python3 tools/board/test_migrate.py"""
 import importlib.machinery, importlib.util, os, sys
 
 here = os.path.dirname(os.path.abspath(__file__))
-loader = importlib.machinery.SourceFileLoader('figos_board', os.path.join(here, '..', '..', 'bin', 'figos-board'))
+loader = importlib.machinery.SourceFileLoader('figos_board', os.path.join(here, '..', '..', 'bin', 'hom32-board'))
 spec = importlib.util.spec_from_loader('figos_board', loader)
 fb = importlib.util.module_from_spec(spec)
 loader.exec_module(fb)
@@ -108,7 +108,7 @@ def backup(board, bk, stamp):
 
 
 def run(board, bks):
-    """What `figos-board migrate` does on the board: resume from the record, or back up and start."""
+    """What `hom32-board migrate` does on the board: resume from the record, or back up and start."""
     phase, stamp = fb.phase_parse(board.read(fb.PHASE_AT, 32))
     resume = phase == fb.PH_RUNNING
     if resume: man = bks[stamp]

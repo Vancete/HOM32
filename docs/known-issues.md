@@ -34,16 +34,16 @@ published it: open only releases you built yourself. Linux builds the simulator,
 ## Hardware limits
 
 - **ESP32-C6: no PSRAM.** About 150 KB are free with Zigbee and Wi-Fi running. Whole screens that move run at 20 to 35 frames a
-  second; what moves in a box of its own at 52. `bin/figos dev --target board film` and `bin/figos-board stale` don't work on
+  second; what moves in a box of its own at 52. `bin/hom32 dev --target board film` and `bin/hom32-board stale` don't work on
   it: it keeps no copy of the frame.
 - **Movements show diagonal breaks** on the C6's panel, which can't be waited for ([design/os/esp32-c6.md](../design/os/esp32-c6.md)).
 - **One antenna** for Wi-Fi and Zigbee, which take turns.
-- **A screen that never goes off** (Settings › Display) can keep a mark of the clock in time, as any AMOLED. figOS moves the clock by a
+- **A screen that never goes off** (Settings › Display) can keep a mark of the clock in time, as any AMOLED. HOM32 moves the clock by a
   few pixels over the minutes, which softens it and doesn't rule it out. A low level at night (By the hour, on the same page)
   helps more.
 - **No vibration motor**: alarms use sound.
 - **The ESP32-S3 boards have no 802.15.4 radio**, so their hub has no devices.
-- There is no low-battery cutoff: figOS doesn't turn a board off when its battery runs low.
+- There is no low-battery cutoff: HOM32 doesn't turn a board off when its battery runs low.
 
 ## Tests
 

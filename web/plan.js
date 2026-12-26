@@ -1,7 +1,7 @@
 // The web flasher's decisions, with no browser in them (tested by test/plan.test.mjs): is a manifest sound, what is on
 // the board, which installs are open to it, and what each writes.
 
-// figOS's supported boards, told apart by their flash size (tools/figos/profiles; tools/board/boards.py flash_refusal)
+// HOM32's supported boards, told apart by their flash size (tools/figos/profiles; tools/board/boards.py flash_refusal)
 const BOARDS = { 16: "Elecrow CrowPanel 1.28", 32: "Waveshare ESP32-S3-Touch-AMOLED-1.75C" };
 
 const sameLayout = (a, b) => a.length === b.length && a.every((p, i) => p.label === b[i].label && p.offset === b[i].offset && p.size === b[i].size);
@@ -20,8 +20,8 @@ const sectorEnd = (i) => Math.ceil((i.offset + i.padded_size) / SECTOR) * SECTOR
 
 export function manifestProblems(m) {
   const bad = [];
-  if (!m || m.schema !== 1) return ["this is not a figOS release manifest (schema 1)"];
-  if (m.product !== "figOS" || !m.version) bad.push("no product or version");
+  if (!m || m.schema !== 1) return ["this is not a HOM32 release manifest (schema 1)"];
+  if (m.product !== "HOM32" || !m.version) bad.push("no product or version");
   if (m.board?.chip !== "ESP32-S3" || !BOARDS[m.board?.flash_mb]) bad.push("no supported board (its chip and flash size)");
   if (!Array.isArray(m.images) || !m.images.length) return [...bad, "no images"];
   if (!Array.isArray(m.partitions) || !Array.isArray(m.kept_on_update)) return [...bad, "no partition table"];
@@ -88,7 +88,7 @@ export function parseTable(bytes) {
 export function assess(m, { chip, flashMb, table }) {
   if (!/ESP32-S3/i.test(chip ?? "")) return { state: "wrong-chip", refuse: `This is ${chip || "an unknown chip"}, not an ESP32-S3. Nothing was written.` };
   if (flashMb !== null && flashMb < m.board.flash_mb)
-    return { state: "small-flash", refuse: `figOS needs ${m.board.flash_mb} MB of flash; this board has ${flashMb} MB. Nothing was written.` };
+    return { state: "small-flash", refuse: `HOM32 needs ${m.board.flash_mb} MB of flash; this board has ${flashMb} MB. Nothing was written.` };
   // a bigger chip that is another supported board's: the firmware would boot and drive pins that board doesn't have
   const there = BOARDS[flashMb], built = BOARDS[m.board.flash_mb];
   if (flashMb !== null && flashMb > m.board.flash_mb && there && built && there !== built)
@@ -101,10 +101,10 @@ export function assess(m, { chip, flashMb, table }) {
   const unknown = flashMb === null ? off("The board didn't say its flash size, so it can't be told which board it is. Unplug it, plug it in again and connect again.") : null;
   return {
     state,
-    install: unknown ?? (figos ? off("figOS is already on this board. Update it, or erase it first.") : { open: true }),
+    install: unknown ?? (figos ? off("HOM32 is already on this board. Update it, or erase it first.") : { open: true }),
     update: same ? { open: true }
-      : figos ? off("This board has an older partition layout. Move it with bin/figos-board migrate, which keeps its data.")
-      : off("figOS isn't on this board yet."),
+      : figos ? off("This board has an older partition layout. Move it with bin/hom32-board migrate, which keeps its data.")
+      : off("HOM32 isn't on this board yet."),
     factory: unknown ?? { open: true },
   };
 }

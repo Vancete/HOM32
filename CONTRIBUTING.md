@@ -1,4 +1,4 @@
-# Contributing to figOS
+# Contributing to HOM32
 
 This page covers building, testing, the rules a change must pass, and how to send it.
 
@@ -7,9 +7,9 @@ This page covers building, testing, the rules a change must pass, and how to sen
 [docs/getting-started.md](docs/getting-started.md) has the prerequisites for macOS, Linux and Windows. In short:
 
 ```bash
-bin/figos doctor                       # what's missing, with the command to fix each
-bin/figos sim                          # the hub in the simulator, with made-up Zigbee devices
-bin/figos-board flash                  # build and flash a board (ESP-IDF 5.5.2)
+bin/hom32 doctor                       # what's missing, with the command to fix each
+bin/hom32 sim                          # the hub in the simulator, with made-up Zigbee devices
+bin/hom32-board flash                  # build and flash a board (ESP-IDF 5.5.2)
 ```
 
 ## Test before you send
@@ -17,8 +17,8 @@ bin/figos-board flash                  # build and flash a board (ESP-IDF 5.5.2)
 No workflows run in this repository, so run the checks on your own computer before you open a pull request:
 
 ```bash
-bin/figos check --quick                # the lint, and the hub's scenarios on its board's glass (about a minute)
-bin/figos check                        # the same, and the harness's tests for the three boards, side by side
+bin/hom32 check --quick                # the lint, and the hub's scenarios on its board's glass (about a minute)
+bin/hom32 check                        # the same, and the harness's tests for the three boards, side by side
 make -C tools/host BOARD=waveshare-c6-amoled-2.16 asan    # every scenario under AddressSanitizer
 ```
 
@@ -39,7 +39,7 @@ Look at the new images before committing them, and say in the commit which scree
 
 ## The rules
 
-- **The hub's screens** follow the rules in [AGENTS.md](AGENTS.md). `bin/figos check` enforces most of them: colours only from
+- **The hub's screens** follow the rules in [AGENTS.md](AGENTS.md). `bin/hom32 check` enforces most of them: colours only from
   the theme, text only in type roles, nothing that blocks, every bottom button an EdgeButton. They know devices only through
   `fig_things.h`.
 - **What comes over the radio is untrusted.** Check every length in a frame before reading it.
@@ -56,13 +56,13 @@ Look at the new images before committing them, and say in the commit which scree
 - One change per commit. The subject names the area and says what changed, for example
   `Zigbee: a bulb switched off at the wall is asked every five minutes`.
 - Explain in the body why, and what you ran to check it.
-- No workflows run in this repository. The test is the run on your computer (`make test`, `bin/figos check`).
+- No workflows run in this repository. The test is the run on your computer (`make test`, `bin/hom32 check`).
 - There are no published releases yet. `tools/board/make-release.py` builds a release folder from your own build.
 - Don't add a workflow. Ask in an issue first if a change needs one.
 
 ## Licence
 
-figOS is under the Apache License 2.0 (`LICENSE`). By sending a contribution you agree that it is licensed under the
+HOM32 is under the Apache License 2.0 (`LICENSE`). By sending a contribution you agree that it is licensed under the
 same licence, as section 5 of the licence says. No contributor licence agreement or sign-off line is needed.
 Third-party code must have a licence compatible with Apache-2.0, and goes in `NOTICE` with its licence file.
 

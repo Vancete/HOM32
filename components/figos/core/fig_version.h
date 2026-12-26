@@ -1,4 +1,4 @@
-// figOS's firmware version: this line is the one place it's written (README.md, "Versioning"). The root CMakeLists.txt
+// HOM32's firmware version: this line is the one place it's written (README.md, "Versioning"). The root CMakeLists.txt
 // reads it into PROJECT_VER, with the commit after a +. A release tag must match it.
 #pragma once
 

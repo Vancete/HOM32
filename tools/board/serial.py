@@ -8,11 +8,11 @@ board prints is appended to serial.log in FIGOS_BOARD_DIR, and lines sent to ser
 listens on: tools/board/boards.py, Inbox). Stop it (its pid is in serial.pid) before flashing; tools/board/flash.py
 does that.
 
-The files live in FIGOS_BOARD_DIR (default ~/.figos/board): serial.log, serial.in, serial.pid.
+The files live in FIGOS_BOARD_DIR (default ~/.hom32/board): serial.log, serial.in, serial.pid.
 
-  bin/figos-board serial                  start it (or: tools/board/serial.py &); FIGOS_PORT: its port
-  echo "info" > ~/.figos/board/serial.in  (macOS, Linux; anywhere: bin/figos dev --target board …)
-  tail -f ~/.figos/board/serial.log       (Windows: Get-Content -Wait ~/.figos/board/serial.log)
+  bin/hom32-board serial                  start it (or: tools/board/serial.py &); FIGOS_PORT: its port
+  echo "info" > ~/.hom32/board/serial.in  (macOS, Linux; anywhere: bin/hom32 dev --target board …)
+  tail -f ~/.hom32/board/serial.log       (Windows: Get-Content -Wait ~/.hom32/board/serial.log)
 """
 import importlib.util, os, signal, subprocess, sys, time
 # this file is serial.py: without its own folder on the path, `import serial` is pyserial, not this script again (which
@@ -24,7 +24,7 @@ _spec = importlib.util.spec_from_file_location('figos_boards', os.path.join(_her
 boards = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(boards)
 
-D = os.path.expanduser(os.environ.get('FIGOS_BOARD_DIR') or '~/.figos/board')
+D = os.path.expanduser(os.environ.get('FIGOS_BOARD_DIR') or '~/.hom32/board')
 os.makedirs(D, exist_ok=True)
 if os.path.realpath(boards.owner_dir(D)) != os.path.realpath(D): sys.exit(0)   # a reader for another folder runs: it's the one
 os.makedirs(os.path.dirname(boards.OWNER), exist_ok=True)

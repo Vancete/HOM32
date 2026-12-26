@@ -1,10 +1,10 @@
-# The home hub on figOS (components/figos). Its board is the Waveshare ESP32-C6-Touch-AMOLED-2.16 (FIGOS_BOARD=waveshare-c6-amoled-2.16);
+# HOM32, the home hub, on figOS (components/figos). Its board is the Waveshare ESP32-C6-Touch-AMOLED-2.16 (FIGOS_BOARD=waveshare-c6-amoled-2.16);
 # figOS's two ESP32-S3 boards still build, without a radio for the devices.
-# Build: . ~/esp/esp-idf/export.sh && idf.py build (flash: bin/figos-board flash).
+# Build: . ~/esp/esp-idf/export.sh && idf.py build (flash: bin/hom32-board flash).
 cmake_minimum_required(VERSION 3.16)
 # The board (design/os/multi-size.md section 3.1): the Waveshare 1.75C by default; -DFIGOS_BOARD=crowpanel-1.28 (or the
 # environment's FIGOS_BOARD) builds for the Elecrow CrowPanel 1.28" rotary display, in its own build folder with its
-# own sdkconfig (bin/figos-board --board crowpanel-1.28 does both). waveshare-c6-amoled-2.16: the Waveshare
+# own sdkconfig (bin/hom32-board --board crowpanel-1.28 does both). waveshare-c6-amoled-2.16: the Waveshare
 # ESP32-C6-Touch-AMOLED-2.16, another chip altogether (design/os/esp32-c6.md), so its defaults stand alone.
 if(NOT FIGOS_BOARD AND DEFINED ENV{FIGOS_BOARD})
   set(FIGOS_BOARD $ENV{FIGOS_BOARD})
@@ -54,4 +54,4 @@ set(PROJECT_VER "${fig_v}+${fig_commit}")
 if(EXISTS ${CMAKE_CURRENT_LIST_DIR}/.git/logs/HEAD)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/.git/logs/HEAD)
 endif()
-project(figos)
+project(hom32)

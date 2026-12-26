@@ -1,4 +1,4 @@
-"""Improv Wi-Fi over serial (https://www.improv-wifi.com/serial/), the computer's side, for figos-board wifi: the same
+"""Improv Wi-Fi over serial (https://www.improv-wifi.com/serial/), the computer's side, for hom32-board wifi: the same
 packets as web/improv.js, through the serial reader (its inbox takes the bytes, its log has the board's answers).
 The password is only ever in the packet written to the reader's inbox: never printed or logged here.
 
@@ -116,6 +116,6 @@ if __name__ == '__main__':
         assert p[:9] == b'IMPROV\x01\x03\x0f' and p[9:11] == bytes([1, 13]) and p[11:14] == b'\x02ab', p
         assert packets(b'log line\n' + p + b'\nmore') == [(RPC, p[9:-1])]
         assert packets(p[:-1] + bytes([(p[-1] + 1) & 255])) == []
-        r = packet(RESULT, bytes([RPC_INFO, 13, 5]) + b'figOS' + bytes([6]) + b'0.1.0x')
-        assert strings(packets(r)[0][1]) == ['figOS', '0.1.0x']
+        r = packet(RESULT, bytes([RPC_INFO, 13, 5]) + b'HOM32' + bytes([6]) + b'0.1.0x')
+        assert strings(packets(r)[0][1]) == ['HOM32', '0.1.0x']
         print('ok')

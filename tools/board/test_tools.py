@@ -80,7 +80,7 @@ open(os.environ['FAKE_LOG'], 'a').write(' '.join(a) + '\n')
 if 'flash_id' in a or 'write_flash' in a:
     if os.environ.get('FAKE_NO_ANSWER'): print('Failed to connect'); sys.exit(2)
     if 'flash_id' in a: print('Chip is ' + os.environ.get('FAKE_CHIP', 'ESP32-S3 (QFN56) (revision v0.2)') + '\nDetected flash size: ' + os.environ['FAKE_MB'] + 'MB')
-if 'read_flash' in a:                                   # the board's partition table: figOS's, or a factory board's
+if 'read_flash' in a:                                   # the board's partition table: HOM32's, or a factory board's
     import struct
     e = b'\xaa\x50\x01\x40' + struct.pack('<II', 0x1E00000, 0x200000) + b'figstore'.ljust(16, b'\0') + b'\0' * 4
     open(a[-1], 'wb').write(b'\xff' * 0xC00 if os.environ.get('FAKE_FACTORY') else e + b'\xff' * (0xC00 - 32))
@@ -120,9 +120,9 @@ with tempfile.TemporaryDirectory() as t:
     fake_idf(t)
     rc, out, calls = flash(t)
     ok(rc == 0 and 'write_flash' in calls and '-p /dev/fake' in calls and 'Type yes' not in out, f'a good flash exits 0: {out}')
-    # the first flash (no figOS table on the board): told what is overwritten, refused with no terminal to say yes in
+    # the first flash (no HOM32 table on the board): told what is overwritten, refused with no terminal to say yes in
     rc, out, calls = flash(t, FAKE_FACTORY='1')
-    ok(rc == boards.EXIT_UNCONFIRMED and 'write_flash' not in calls and 'no figOS partition table' in out
+    ok(rc == boards.EXIT_UNCONFIRMED and 'write_flash' not in calls and 'no HOM32 partition table' in out
        and 'ESP32-S3 (QFN56)' in out and '32 MB' in out and 'read_flash 0 ALL' in out, f'a first flash asks first: {rc} {out}')
     rc, out, calls = flash(t, FAKE_FACTORY='1', FIGOS_YES='1')
     ok(rc == 0 and 'write_flash' in calls, f'a first flash with --yes: {rc} {out}')
@@ -132,7 +132,7 @@ with tempfile.TemporaryDirectory() as t:
     ok(rc == 0 and 'write_flash' in calls and os.path.isfile(f'{t}/proj/build-rel/flash_args'), f'a relative FIGOS_IDF_BUILD_DIR is the project\'s: {rc} {out}')
     rc, out, calls = flash(t, FAKE_MB='16')
     ok(rc == boards.EXIT_FLASH_SIZE and 'write_flash' not in calls and 'needs 32 MB' in out, f'16 MB refused, nothing written: {rc} {out}')
-    # the board told apart by its chip, for a project that has boards (figOS: FIGOS_BOARD in its CMakeLists.txt)
+    # the board told apart by its chip, for a project that has boards (HOM32: FIGOS_BOARD in its CMakeLists.txt)
     open(f'{t}/proj/CMakeLists.txt', 'w').write('if(NOT FIGOS_BOARD AND DEFINED ENV{FIGOS_BOARD})\n')
     rc, out, calls = flash(t, FAKE_MB='16')
     ok(rc == 0 and 'CrowPanel' in out and os.path.isfile(f'{t}/proj/build-crowpanel/flash_args') and calls.count('flash_id') == 2
@@ -151,7 +151,7 @@ with tempfile.TemporaryDirectory() as t:
     rc, out, calls = flash(t, FIGOS_BOARD='nope')
     ok(rc == 1 and 'no such board' in out and not calls, f'an unknown board: {rc} {out}')
     rc, out, calls = flash(t, FAKE_MB='8')
-    ok(rc == 1 and 'none figOS supports' in out and 'write_flash' not in calls, f'an 8 MB board: none of ours: {rc} {out}')
+    ok(rc == 1 and 'none HOM32 supports' in out and 'write_flash' not in calls, f'an 8 MB board: none of ours: {rc} {out}')
     os.remove(f'{t}/proj/CMakeLists.txt')
     rc, out, calls = flash(t, FAKE_NO_ANSWER='1', FAKE_WAIT='0')
     ok(rc == 1 and 'FAILED' in out, f'no answer exits nonzero: {rc} {out}')
@@ -356,7 +356,7 @@ def capture_loop(d, env):
     cap.sheet(f'{d}/s.png', [p.rows for p in pics], 2)
     ok(cap.read_png(f'{d}/s.png')[0] > 466, 'a sheet')
     # the same verbs from the command line
-    fig = os.path.join(root, 'bin', 'figos')
+    fig = os.path.join(root, 'bin', 'hom32')
     def dev(*w):
         r = subprocess.run([sys.executable, fig, 'dev', '--target', 'board', *w], env=env, capture_output=True, text=True)
         return r.returncode, r.stdout + r.stderr

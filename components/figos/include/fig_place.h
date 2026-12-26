@@ -1,6 +1,6 @@
 // The place where the device is, for apps that need a location (weather, sun and moon times). The board has
 // no GPS, so it's a setting: a city from a short built-in list, or any latitude and longitude set from the console
-// (bin/figos-board set place.lat 37.77, place.lon -122.42, place.name "Home"). A screen reads it and can
+// (bin/hom32-board set place.lat 37.77, place.lon -122.42, place.name "Home"). A screen reads it and can
 // offer the list; a change bumps fig_place_version().
 //
 //   fig_place_t p; fig_place_get(&p);   // p.name, p.lat, p.lon

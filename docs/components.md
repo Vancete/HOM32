@@ -50,7 +50,7 @@ scenarios `p6-pills.scn` and `p8-circular.scn`. Not every component has a place 
 icon or avatar, a label and a secondary label.
 
 **Not for.** A button at the bottom of the screen. That is always the [EdgeButton](#edgebutton). A wide
-`fig_button_draw` whose bottom reaches y 416 fails `figos check`. Don't use it for a fact that can't be tapped either.
+`fig_button_draw` whose bottom reaches y 416 fails `hom32 check`. Don't use it for a fact that can't be tapped either.
 Use `FIG_BTN_PLAIN`, which draws no container (a blind's `FIG_MENU_INFO` row).
 
 **Anatomy.**
@@ -110,7 +110,7 @@ either. Those go in the top bar's blind.
   `FIG_TYPE_LABEL_MEDIUM` on one line, or the icon at `FIG_ICON_SIZE_L` (48), `FIG_SPACE_S` and the label, only when the
   three fit the content window. The window is 189 px for Small and 204 for Medium, about 11 characters.
 - When the pair doesn't fit, the OS drops the icon. A label that doesn't fit alone is cut with an ellipsis and logged as
-  an error, so `figos check` fails. The lint fails a label literal over 11 characters.
+  an error, so `hom32 check` fails. The lint fails a label literal over 11 characters.
 - The touch target is the same outline grown 12 px (`fig_edge_button_hit`).
 
 **States.**
@@ -300,7 +300,7 @@ time-related apps. It takes no rows from the content. design/round-shell/top-bar
 - Open: its blind is down, and the other slots and TimeText fade.
 - Hidden: `.hidden` (0…1) fades the bar, and TimeText comes back with it.
 
-**Errors** (logged when the bar is built, so `figos check` fails): two blind buttons, a status with an icon or a tap, a
+**Errors** (logged when the bar is built, so `hom32 check` fails): two blind buttons, a status with an icon or a tap, a
 slot or a blind's Settings that pushes a page, a blind with fewer than two rows.
 
 ```c
@@ -892,6 +892,10 @@ static void moving(const fig_xf_t *f, float a) { if (waiting) fig_loading(f, a, 
 static bool box(int b[4]) { return waiting && fig_loading_box(FIG_REF_C, 200, FIG_LOADING_M, b); }
 // in the fig_screen_t: .draw_moving = moving, .moving_box = box
 ```
+
+**The ring** is the same wait round something that stays: `fig_loading_ring(f, a, cx, cy, r)`, with `fig_loading_ring_box` as its
+box. An arc runs round its track, growing and shrinking. Use it for a whole screen given to one wait with a word or a picture in
+its middle, as the start does (`sys/splash.c`); everywhere else the shape above.
 
 **In use.** None now: the hub's waits say in words what they wait for, and count.
 

@@ -397,7 +397,7 @@ neutral scheme they are grey.
 The panel takes 16-bit colour, and the frame is dithered to RGB565 on the way out. The vivid schemes, the seed tones
 and the colour fields are sent as the input whose dithered mean is closest to their value, and a value within 3 levels of
 a level the panel shows without dither is sent as that level, so a flat area has no grain (`fig__panel_true`, `theme.c`).
-`figos check` fails a flat grey that carries a tint (AGENTS.md, Rules, 4: the colour checks).
+`hom32 check` fails a flat grey that carries a tint (AGENTS.md, Rules, 4: the colour checks).
 
 ---
 
@@ -510,7 +510,7 @@ The board has no GPU. figOS keeps every token above and changes how some effects
 | --- | --- | --- |
 | Variable fonts at run time | rasterising variable outlines is slow | one static instance per role made at build time; glyphs rasterised once per size, glyph and ¼ px position into a PSRAM cache; whole strings cached as layers (`fig_text.h`) |
 | Blur and scrims | no GPU | solid scrims: the screen behind a blind is dimmed to 35 % |
-| Full-screen translucent fills held across frames | each costs a full frame | not allowed; `figos check` fails a run that holds one (AGENTS.md, Rules, 8: no translucent full-screen fills) |
+| Full-screen translucent fills held across frames | each costs a full frame | not allowed; `hom32 check` fails a run that holds one (AGENTS.md, Rules, 8: no translucent full-screen fills) |
 | Something small that moves every frame | a full frame each time | `.draw_moving` with `.moving_box`: the OS redraws and sends only that box |
 | An unchanged frame | a full send | the OS draws a probe frame that only hashes and skips it when it matches the panel |
 
@@ -553,7 +553,7 @@ design/os/performance.md and AGENTS.md (Rules, 9 and 10: smooth and idle). A scr
 
 ### 7.5 Shape and size tokens
 The tokens below hold the values the figOS toolkit draws with. Each matches a row of §7.4 or a value the toolkit
-already used. The `bin/figos` lint warns when an app writes a number in their place.
+already used. The `bin/hom32` lint warns when an app writes a number in their place.
 
 | Token | px | Wear value (§7.4) or toolkit use | Header |
 | --- | --- | --- | --- |

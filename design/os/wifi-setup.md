@@ -3,7 +3,7 @@
 Two ways, one service under both (`core/net.c`, `core/net_saved.c`):
 
 1. **On the screen.** Settings › Wi-Fi lists the networks in reach. A tap on one opens the keyboard for its password.
-2. **From a computer, over USB.** `bin/figos-board wifi`, or the web flasher: Improv Wi-Fi (improv-wifi.com/serial).
+2. **From a computer, over USB.** `bin/hom32-board wifi`, or the web flasher: Improv Wi-Fi (improv-wifi.com/serial).
 
 There is no set-up from a phone: figOS's hotspot, its web page and its QR codes were taken out of this firmware. A hidden
 network can only be joined from the computer: the screen has no row for one.

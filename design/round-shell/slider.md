@@ -74,7 +74,7 @@ the disc places itself.
 5. **Stops.** `.stops` (each 0…1) and `.n`. While dragged, the fill stays on the finger and the value steps under it,
    with `FIG_SFX_CLICK` at each stop (there is no vibration motor). On release the fill springs to the stop. Stops must
    be at least `FIG_PILL_STOP_MIN` (24 px) apart, because a stop closer than the slop can't be aimed at. Closer stops
-   are logged as an error at run time, so `figos check` fails.
+   are logged as an error at run time, so `hom32 check` fails.
 6. **The value's side.** The value hops between the rest and the fill on `FIG_SPRING_WEAR_EXPRESSIVE_FAST_SPATIAL`, with
    ±14 px of hysteresis. `.center_value` centres it in the fill instead, for a number too big to ride the edge.
 7. **The knob.** One detent is one stop, or 1/20 of the range without stops. A slider with few stops takes one stop a
@@ -98,7 +98,7 @@ slider, because on a round screen it costs the top or the slider.
 | A blind | upward | horizontal | a tool blind's slider |
 
 A full-screen slider is therefore vertical, and a swipe right on its page is still back. Never put a disc or a half on a
-`FIG_SWIPE_CONTENT` screen. The OS logs that as an error at run time, so `figos check` fails. A horizontal pill in a row
+`FIG_SWIPE_CONTENT` screen. The OS logs that as an error at run time, so `hom32 check` fails. A horizontal pill in a row
 keeps its drags with `fig_pill_swipe_claim` as the screen's `.swipe_claim`.
 
 ## 5. Anatomy of a screen with a pill

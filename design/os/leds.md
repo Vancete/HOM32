@@ -181,7 +181,7 @@ How it's built (`sys/rotary.c`, private to the toolkit: apps call nothing new):
 - **The simulator** (`--profile crowpanel-1.28`): the window, every shot's `NAME.leds.png`, the contact sheet and films
   show the five as soft glows just outside the glass at `fig_leds_angle`'s places, from the values sent (added as
   light, as the LEDs give it off). The raw shot `NAME.png` (the goldens) stays the panel alone; `--no-leds` or
-  `leds off` leaves the lights out. `bin/figos dev leds` reads them back as the board's console does;
+  `leds off` leaves the lights out. `bin/hom32 dev leds` reads them back as the board's console does;
   `expect leds lit N|dark` in a scenario.
 - **The host test** (`figos-host sys-test`, in `make test`): a point and an arc swept round the ring keep the total
   light at 1 and their centroid on them; a point on a light lights it alone; halfway each gets 0.730; shapes add as

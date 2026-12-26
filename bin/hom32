@@ -1,39 +1,40 @@
 #!/usr/bin/env python3
-"""figos: run, see, check and drive the hub's firmware on this computer.
+"""hom32: run, see, check and drive HOM32, the home hub's firmware, on this computer. (What is still called figos here, the
+FIGOS_* variables and components/figos, is figOS, the system under it.)
 
-  figos sim [SCENARIO] [--profile ID] [--out DIR] [--headless] [--zoom Z] [--no-video] [--net]
+  hom32 sim [SCENARIO] [--profile ID] [--out DIR] [--headless] [--zoom Z] [--no-video] [--net]
             [--full] [--glass] [--ppi N] [--finger] [--pace]
         No SCENARIO: the interactive simulator (a window at the panel's true pixel size: the mouse is the finger,
-        Up/Down the buttons, P a screenshot, R a recording, Esc quits); --headless: no window, driven by figos dev.
-        Its Zigbee network is played (tools/host/src/zb_fake.c): `figos dev zb add bulb` and the like put devices in it.
+        Up/Down the buttons, P a screenshot, R a recording, Esc quits); --headless: no window, driven by hom32 dev.
+        Its Zigbee network is played (tools/host/src/zb_fake.c): `hom32 dev zb add bulb` and the like put devices in it.
         A SCENARIO (a .scn file, or a name in tools/host/scenarios or scenarios-480): run it headless on the fake clock
         and write the shots, a contact sheet, films, a GIF and an MP4, and the cost model's report; print their paths.
-        --profile: the board (figos profiles lists them); the ESP32-C6's by default, the one with a Zigbee radio.
+        --profile: the board (hom32 profiles lists them); the ESP32-C6's by default, the one with a Zigbee radio.
         Scenario and dev coordinates are the 466 reference space's on every board.
         --full: contact sheet and films at full scale; --glass: shots also through the glass view (uncalibrated);
         --ppi N: the display's real pixels per inch, so the window shows the glass at its true size (or FIGOS_SIM_PPI,
-        or ~/.figos/sim/display.json {"ppi": N}); --finger: the mouse as a fingertip; --pace: the window at the board's
+        or ~/.hom32/sim/display.json {"ppi": N}); --finger: the mouse as a fingertip; --pace: the window at the board's
         cadence; --net: built with esp_http_client over libcurl, so the firmware reaches the network.
-        The simulator's settings (its NVS) live in ~/.figos/sim/hub/nvs.txt (key=value lines).
-  figos dev [--target sim|board] COMMAND...
+        The simulator's settings (its NVS) live in ~/.hom32/sim/hub/nvs.txt (key=value lines).
+  hom32 dev [--target sim|board] COMMAND...
         one command to the running simulator (or the board): tap X Y, touch WORDS, find WORDS, drag X0 Y0 X1 Y1 S,
         swipe up|down|left|right|back, press top|bottom|side, button top|bottom down|up, wait S, open home, home,
         zb …, shot NAME, film NAME N [EVERY], record DIR, record stop, info, log [N], budgets,
         expect screen|text|no-text|dialog|no-dialog|still …; and: gif NAME SECONDS (record, then a GIF).
         The simulator's socket is one per checkout ($TMPDIR/figos-HASH.sock; FIGOS_SIM_SOCKET overrides it).
-  figos check [--quick] [--profile ID]
+  hom32 check [--quick] [--profile ID]
         lint the hub's screens, run its scenarios against the checks and budgets, and (without --quick) the host
         harness's tests (tools/host: make test) for every board, or the one named. Exits non-zero on any failure.
-  figos lint                   the patterns the hub's screens may not use, only
-  figos profiles               the device profiles (tools/figos/profiles), which are supported and which sketches
-  figos web [--release DIR] [--port 8823]
+  hom32 lint                   the patterns the hub's screens may not use, only
+  hom32 profiles               the device profiles (tools/figos/profiles), which are supported and which sketches
+  hom32 web [--release DIR] [--port 8823]
         the web flasher (web/) on this computer only, with a release folder (tools/board/make-release.py) as its latest
-  figos doctor [--board] [--port P] [--probe] [--json]
+  hom32 doctor [--board] [--port P] [--probe] [--json]
         checks the simulator's tools (Python, clang, zlib, SDL2 …) and the board's (ESP-IDF, pinned to 5.5.2, esptool,
         the port), with the exact command for each thing that's wrong. Exits 1 when the simulator isn't ready
         (the simulator needs no ESP-IDF); with --board, also when the board's part isn't. It opens the board's port
         only with --probe.
-  figos mcp                    the same as an MCP server on stdio (tools: sim_start, sim_stop, command, screenshot,
+  hom32 mcp                    the same as an MCP server on stdio (tools: sim_start, sim_stop, command, screenshot,
                                film, run_scenario, check, lint)
 """
 import base64, concurrent.futures, glob, hashlib, importlib.util, json, os, re, shutil, socket, subprocess, sys, tempfile, time
@@ -45,9 +46,9 @@ HOSTDIR = os.path.abspath(os.environ.get('FIGOS_HOST_DIR') or HOST)     # the sc
 BUILD = os.path.abspath(os.environ.get('FIGOS_BUILD_DIR') or os.path.join(HOSTDIR, 'build'))   # its build outputs
 PROFILES = os.path.join(FIGOS, 'tools', 'figos', 'profiles')
 HUB = os.path.join(FIGOS, 'components', 'figos', 'hub')
-SIMHOME = os.path.expanduser(os.path.join('~', '.figos', 'sim'))
+SIMHOME = os.path.expanduser(os.path.join('~', '.hom32', 'sim'))
 # the simulator's control socket: one per checkout (two checkouts' simulators run at once), at a short path
-# (a Unix socket's path must fit in 104 bytes on macOS: a long $HOME made ~/.figos/sim/ctl.sock too long)
+# (a Unix socket's path must fit in 104 bytes on macOS: a long $HOME made ~/.hom32/sim/ctl.sock too long)
 def _sock_path():
     h = hashlib.sha1(f'{FIGOS}\0{BUILD}'.encode()).hexdigest()[:10]
     if os.name == 'nt': return os.path.join(tempfile.gettempdir(), f'figos-{h}.sock')   # (a file holding "tcp PORT": no length limit)
@@ -89,7 +90,7 @@ def tool_env(extra=None, require=True):
         bins = [os.path.join(MSYS2, 'clang64', 'bin'), os.path.join(MSYS2, 'usr', 'bin')]
         if not os.path.isfile(os.path.join(bins[1], 'make.exe')):
             if not require: return env
-            die(f'no MSYS2 at {MSYS2} (MSYS2_ROOT to use another): bin/figos doctor says how to install it')
+            die(f'no MSYS2 at {MSYS2} (MSYS2_ROOT to use another): bin/hom32 doctor says how to install it')
         env['PATH'] = os.pathsep.join(bins + [env.get('PATH', '')])
         env['MSYSTEM'] = 'CLANG64'
         env['CHERE_INVOKING'] = '1'
@@ -168,7 +169,7 @@ def build(net=False, panel=None):
 
 def profile_path(pid):
     p = pid if pid and os.path.isfile(pid) else os.path.join(PROFILES, f'{pid or DEFAULT_PROFILE}.json')
-    if not os.path.isfile(p): die(f'no profile {pid}: figos profiles lists them')
+    if not os.path.isfile(p): die(f'no profile {pid}: hom32 profiles lists them')
     return p
 
 
@@ -209,7 +210,7 @@ def run_scenario(scn, profile=None, out=None, videos=True, quiet=False, full=Fal
     safe = panel.root + os.sep
     if os.path.isdir(out):
         if out.startswith(safe) or os.path.exists(os.path.join(out, '.figos-out')): shutil.rmtree(out)
-        elif os.listdir(out): die(f'{out} exists and is not a figos output folder: pick an empty or new --out')
+        elif os.listdir(out): die(f'{out} exists and is not a hom32 output folder: pick an empty or new --out')
     os.makedirs(out, exist_ok=True)
     open(os.path.join(out, '.figos-out'), 'w').close()
     frames = os.path.join(out, 'frames')
@@ -274,7 +275,7 @@ def sim(args):
     pace = flag(args, '--pace')
     full = flag(args, '--full')
     net = flag(args, '--net')
-    if len(args) > 1: die('usage: figos sim [SCENARIO] [--profile ID] …: there is one firmware, no app to name')
+    if len(args) > 1: die('usage: hom32 sim [SCENARIO] [--profile ID] …: there is one firmware, no app to name')
     if args:
         rc, _, _ = run_scenario(args[0], profile, out, not novideo, full=full, glass=glass)
         sys.exit(rc)
@@ -288,7 +289,7 @@ def sim(args):
     if headless: cmd += ['--sim-opt', 'headless']
     if zoom: cmd += ['--sim-opt', f'zoom={zoom}']
     # the Mac display's real pixels per inch, so the glass shows at its true diameter (one setting: --ppi, FIGOS_SIM_PPI,
-    # or ~/.figos/sim/display.json {"ppi": N}; until it is measured, the profile's sim_display_ppi)
+    # or ~/.hom32/sim/display.json {"ppi": N}; until it is measured, the profile's sim_display_ppi)
     ppi = ppi_arg or os.environ.get('FIGOS_SIM_PPI')
     if not ppi:
         try: ppi = json.load(open(os.path.join(SIMHOME, 'display.json'))).get('ppi')
@@ -298,7 +299,7 @@ def sim(args):
     if finger: cmd += ['--sim-opt', 'finger']
     if glass: cmd += ['--sim-opt', 'glass']
     if pace: cmd += ['--sim-opt', 'pace']
-    print(f'simulator: {panel.make[0].split("=")[1] if panel.make else "466 px"}; shots and recordings go to {out}; drive it with bin/figos dev …')
+    print(f'simulator: {panel.make[0].split("=")[1] if panel.make else "466 px"}; shots and recordings go to {out}; drive it with bin/hom32 dev …')
     exec_program(exe, cmd, {**tool_env(), 'FIGOS_SIM_OUT': out})     # (Windows: SDL2's and libcurl's DLLs on PATH)
 
 
@@ -311,7 +312,7 @@ def sim_send(line, timeout=None):
     try:
         s = boards.ctl_connect(SOCK, timeout)
     except OSError:
-        raise RuntimeError(f'no simulator on {SOCK}: start one with bin/figos sim (or --headless)')
+        raise RuntimeError(f'no simulator on {SOCK}: start one with bin/hom32 sim (or --headless)')
     s.sendall((line + '\n').encode())
     buf = b''
     while not buf.endswith(b'\n.\n'):
@@ -323,8 +324,8 @@ def sim_send(line, timeout=None):
     return buf.decode(errors='replace')[:-3] if buf.endswith(b'\n.\n') else buf.decode(errors='replace')
 
 
-# the board's serial reader (tools/board/serial.py, started by bin/figos-board) keeps its files here
-BOARD_DIR = os.path.expanduser(os.environ.get('FIGOS_BOARD_DIR') or os.path.join('~', '.figos', 'board'))
+# the board's serial reader (tools/board/serial.py, started by bin/hom32-board) keeps its files here
+BOARD_DIR = os.path.expanduser(os.environ.get('FIGOS_BOARD_DIR') or os.path.join('~', '.hom32', 'board'))
 if not os.environ.get('FIGOS_BOARD_DIR'):  # the reader that runs, when another tool started it (tools/board/boards.py owner_dir); an explicit FIGOS_BOARD_DIR wins
     BOARD_DIR = boards.owner_dir(BOARD_DIR)
 BOARD_LOG = os.path.join(BOARD_DIR, 'serial.log')
@@ -334,7 +335,7 @@ BOARD_FIFO = os.path.join(BOARD_DIR, 'serial.in')
 def board_console(line, timeout=6.0):
     """One line to the board's console (through tools/board/serial.py's inbox); its own @OK/@ERR reply, fresh from the
     log (tools/board/boards.py, exchange)."""
-    if not os.path.exists(BOARD_FIFO): raise RuntimeError('no board console (bin/figos-board serial starts the serial reader)')
+    if not os.path.exists(BOARD_FIFO): raise RuntimeError('no board console (bin/hom32-board serial starts the serial reader)')
     try: return boards.exchange(BOARD_DIR, line, timeout)
     except boards.BoardError as e: raise RuntimeError(str(e))
 
@@ -455,13 +456,13 @@ def board_send(words):
     if c == 'shot':                              # shot NAME [fb]
         name = words[1] if len(words) > 1 else 'shot'
         out = board_path(name, '.png')
-        r = subprocess.run([sys.executable, os.path.join(FIGOS, 'bin', 'figos-board'), 'shot', out, *(['--fb'] if words[2:] == ['fb'] else [])],
+        r = subprocess.run([sys.executable, os.path.join(FIGOS, 'bin', 'hom32-board'), 'shot', out, *(['--fb'] if words[2:] == ['fb'] else [])],
                            capture_output=True, text=True, encoding='utf-8', errors='replace')
         if r.returncode: return 'err ' + (r.stderr.strip() or 'the board did not send a shot')
         return f'ok {out}\n{r.stderr.strip()}'
     if c == 'log':
         n = int(words[1]) if len(words) > 1 else 20
-        if not os.path.exists(BOARD_LOG): return 'err no board log (bin/figos-board serial starts the serial reader)'
+        if not os.path.exists(BOARD_LOG): return 'err no board log (bin/hom32-board serial starts the serial reader)'
         lines = boards.log_tail(BOARD_LOG, max(1 << 20, n * 400)).splitlines()[-n:]
         return 'ok ' + str(len(lines)) + '\n' + '\n'.join(lines)
     if c == 'wait':
@@ -500,9 +501,9 @@ def board_send(words):
 
 def dev(args):
     target = arg(args, '--target', 'sim')
-    if not args: die('usage: figos dev [--target sim|board] COMMAND ...')
+    if not args: die('usage: hom32 dev [--target sim|board] COMMAND ...')
     if args[0] == 'gif':
-        if len(args) < 3: die('usage: figos dev gif NAME SECONDS')
+        if len(args) < 3: die('usage: hom32 dev gif NAME SECONDS')
         name, secs = args[1], float(args[2])
         info = json.loads(sim_send('info')[3:])
         out = info.get('out') or os.path.join(BUILD, 'sim', 'live')
@@ -538,7 +539,7 @@ LINT = [
     ('warn', r'\bfig_(rrect|circle)\s*\([^;]*\b0\s*,\s*0\s*,\s*(466|FIG_W)', 'a full-screen fill every frame costs ~8 ms on the board; the budget fails it when translucent'),
     ('warn', r'(?<!heap_caps_)\b(malloc|calloc|realloc)\s*\(', 'buffers: heap_caps_malloc(n, MALLOC_CAP_SPIRAM) (internal RAM is the network\'s)'),
     ('warn', r'\(fig_spring_spec_t\)\s*\{', 'motion from the scheme: FIG_SPRING_WEAR_EXPRESSIVE_* / FIG_SPRING_WEAR_STANDARD_* / FIG_SPRING_WEAR_*_EFFECTS'),
-    ('warn', r'\bprintf\s*\(', 'logs: ESP_LOGI(TAG, …) (figos dev log reads them)'),
+    ('warn', r'\bprintf\s*\(', 'logs: ESP_LOGI(TAG, …) (hom32 dev log reads them)'),
     ('error', r'\bfig_screen_keep_on\s*\([^;]*,\s*(true|1)\s*\)', 'keep the screen on only while a condition holds: call fig_screen_keep_on(&APP, measuring) every frame (the OS turns it off 10 min after the last touch anyway)'),
 ]
 
@@ -746,7 +747,7 @@ def damage_compare(scn, out, profile, panel, say=print):
 def check(args):
     quick = flag(args, '--quick')
     profile = arg(args, '--profile')
-    if args: die('usage: figos check [--quick] [--profile ID]: there is one firmware, no app to name')
+    if args: die('usage: hom32 check [--quick] [--profile ID]: there is one firmware, no app to name')
     os.environ.setdefault('FIGOS_HOST_TIMING', 'warn')         # (the budgets depend on this computer: warnings unless strict)
     fail = 0
     print('== lint: the hub\'s screens')
@@ -822,7 +823,7 @@ MCP_TOOLS = [
      'inputSchema': {'type': 'object', 'properties': {'golden': {'type': 'string'}, 'tol': {'type': 'integer'}, 'limit': {'type': 'number'}, 'target': {'type': 'string', 'enum': ['sim', 'board']}}, 'required': ['golden']}},
     {'name': 'run_scenario', 'description': 'Run a scenario headless (fake clock, deterministic) and return its contact sheet, the budgets and the output paths (shots, films, GIF, MP4, report.json).',
      'inputSchema': {'type': 'object', 'properties': {'scenario': {'type': 'string'}, 'profile': {'type': 'string'}}, 'required': ['scenario']}},
-    {'name': 'check', 'description': 'figos check: lint, the hub\'s scenarios against the budgets, the harness tests on every board (not with quick).',
+    {'name': 'check', 'description': 'hom32 check: lint, the hub\'s scenarios against the budgets, the harness tests on every board (not with quick).',
      'inputSchema': {'type': 'object', 'properties': {'quick': {'type': 'boolean'}}}},
     {'name': 'lint', 'description': 'The patterns the hub\'s screens may not use.', 'inputSchema': {'type': 'object', 'properties': {}}},
 ]
@@ -915,7 +916,7 @@ def mcp(args):
         mid, method = msg.get('id'), msg.get('method')
         if method == 'initialize':
             send({'jsonrpc': '2.0', 'id': mid, 'result': {'protocolVersion': msg.get('params', {}).get('protocolVersion', '2025-06-18'),
-                  'capabilities': {'tools': {}}, 'serverInfo': {'name': 'figos', 'version': '0.1'}}})
+                  'capabilities': {'tools': {}}, 'serverInfo': {'name': 'hom32', 'version': '0.1'}}})
         elif method == 'tools/list':
             send({'jsonrpc': '2.0', 'id': mid, 'result': {'tools': MCP_TOOLS}})
         elif method == 'tools/call':

@@ -326,7 +326,7 @@ static void cmd_knob(const char *a, const char *b)
     printf("@OK knob count %d, %d edges a detent, direction %+d\n", knob_count(), knobCpd, knobDir);
 }
 
-// Console input (the developer kit: bin/figos dev --target board …), the Waveshare board's vocabulary: in tap X Y [S],
+// Console input (the developer kit: bin/hom32 dev --target board …), the Waveshare board's vocabulary: in tap X Y [S],
 // in hold, in drag X0 Y0 X1 Y1 S, in swipe DIR, in down/move/up, in button top|bottom …, and in knob +N|-N|press|…
 // Coordinates are panel pixels (0…239).
 static volatile int64_t inj_t0, inj_us;

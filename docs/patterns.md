@@ -89,7 +89,7 @@ Reference: `hub/rows.c`, `hub/hub.c`.
   something brighter on screen is the action.
 - **The fix for a problem screen is its EdgeButton** ("Try again" when the radio didn't start).
 
-**Don't:** a wide pill or rectangle whose bottom reaches the last 50 px of the screen. `figos check` fails it.
+**Don't:** a wide pill or rectangle whose bottom reaches the last 50 px of the screen. `hom32 check` fails it.
 
 Reference: `hub/pair.c`, `sys/keyboard.c`.
 

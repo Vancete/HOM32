@@ -152,7 +152,7 @@ which is why the top band is 56 px and why a finger already moving fast is judge
 simulator injects the exact start point, so a scenario can pass where a real finger fails: test edge swipes on the
 board, or with `finger on` in a scenario.
 
-Diagnostics: `trace on` (in a scenario, `bin/figos dev`, or `bin/figos dev --target board`) prints every touch sample
+Diagnostics: `trace on` (in a scenario, `bin/hom32 dev`, or `bin/hom32 dev --target board`) prints every touch sample
 as `@T t event on x y owner=… top=… k=… p=…`. The owner is one of press, pending, os:sheet, os:back, os:rise,
 screen:v, screen:h, raw. A `.raw` screen's `.edge_action` is drawn but not tapped, because `.raw` screens read their
 own taps.
@@ -163,7 +163,7 @@ A button at the bottom edge is always an EdgeButton, the bowl concentric with th
 every transform (a push's scale, a sheet's slide, a page's offset, a dialog's shrink) and in every state, and it is
 hit-tested from the same outline grown 12 px. Use the screen's `.edge_action` and `.edge_tap` (the OS draws, presses and
 hit-tests it, Small, `FIG_EDGE_ACTION_H` 112 px), or a list's `fig_list_footer`. A pill as wide as a button in the last
-50 px of a screen at rest is logged as an error at run time, so `figos check` fails on it. A list's ordinary last row
+50 px of a screen at rest is logged as an error at run time, so `hom32 check` fails on it. A list's ordinary last row
 needn't be an EdgeButton. Its action is the footer. The content rules are in AGENTS.md ("Buttons and gestures").
 
 ## 6. The map

@@ -13,7 +13,7 @@
 // One request runs at a time; up to four wait behind it. Answers up to 64 KB (in PSRAM). Without Wi-Fi the callback still
 // comes, with status 0 and .error FIG_ERR_OFFLINE (so an app can show it's offline). In the simulator's scenario runs the
 // answers are the scenario's (`http reply MATCH STATUS FILE|-`, `http fail MATCH`, `http hold`, `http release`;
-// tools/host/README.md); with `figos sim --net` they come from the network.
+// tools/host/README.md); with `hom32 sim --net` they come from the network.
 //
 // To tell a server something, fig_http_request: any method, your headers, a body.
 //

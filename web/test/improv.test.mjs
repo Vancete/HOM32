@@ -49,7 +49,7 @@ const res = (cmd, ...ss) => {
 test("the state, the device's information", async () => {
   assert.equal(await getState(device((_, f) => f(packet(TYPE.STATE, [STATE.PROVISIONED]))), 100), STATE.PROVISIONED);
   assert.equal(await getState(device(() => {}), 50), null);
-  assert.deepEqual(await getInfo(device((_, f) => f(res(RPC.INFO, "figOS", "0.1.0", "ESP32-S3", "figOS-772A"))), 100), ["figOS", "0.1.0", "ESP32-S3", "figOS-772A"]);
+  assert.deepEqual(await getInfo(device((_, f) => f(res(RPC.INFO, "HOM32", "0.1.0", "ESP32-S3", "HOM32-772A"))), 100), ["HOM32", "0.1.0", "ESP32-S3", "HOM32-772A"]);
   assert.deepEqual(strings(Uint8Array.from([1, 0])), []);
 });
 test("scan: one result a network, then an empty one", async () => {

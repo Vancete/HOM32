@@ -1,6 +1,6 @@
 # Device capture: what a picture from the board is
 
-`bin/figos dev --target board` and the MCP tools (`screenshot`, `film`, `sweep`, `compare` with `target: board`) drive the
+`bin/hom32 dev --target board` and the MCP tools (`screenshot`, `film`, `sweep`, `compare` with `target: board`) drive the
 real device with the simulator's verbs. Pictures come over the USB console as PNGs in the simulator's form: RGB565
 expanded the same way, through the same disc (`tools/host/src/png.c`), so a board shot compares with a golden.
 
@@ -40,7 +40,7 @@ Even a working read stops at the panel's memory. Pixels on the glass still need 
 A full frame was 868 KB of base64. Now only each row's span goes, in tokens that cover runs and the dither's 4-row repeat
 (`core/shot_codec.h`). Encoded from 60 golden frames: 6.7 KB to 48 KB, median 27 KB, about 45 KB on the wire with base64
 and headers. A worst-case frame (noise or a long gradient) stays near 600 KB. Time per shot on the board is **not measured
-yet**: `bin/figos-board shot` prints it.
+yet**: `bin/hom32-board shot` prints it.
 
 ## Over Wi-Fi
 

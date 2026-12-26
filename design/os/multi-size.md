@@ -29,7 +29,7 @@ done yet. Section 5 lists what is done and what is not.
    speaker, the mic, the battery, the buttons, the knob or the LEDs.
 7. If your app cannot work without a part, set `.needs = FIG_HW_*` in `fig_app_t` and list the same part in
    `figos.json` `"needs"` (`imu`, `mic`, `leds`, …). On a board without that part the OS leaves the app out of the
-   launcher, tiles, complications and faces, and its `on_start` does not run. `figos check` skips its scenarios there.
+   launcher, tiles, complications and faces, and its `on_start` does not run. `hom32 check` skips its scenarios there.
 8. Do not rely on sound alone. On a board with no speaker `fig_sfx` makes no sound. `FIG_SFX_ALARM` also pulses the LEDs
    on a board that has them (decision D9).
 9. On the CrowPanel the knob's press goes home, as a Wear OS crown does. Your app gets the knob's turns (`.rotary` or
@@ -37,8 +37,8 @@ done yet. Section 5 lists what is done and what is not.
    an action only on the top button's press.
 10. Toolkit lists and controls take the knob with no app code. A control of your own takes it with
     `fig_rotary_offer` from its screen's `.step`, and with `fig_rotary_focus` when it is touched (section 3.5).
-11. Test at both sizes before you ship. `figos check --profile crowpanel-1.28` builds at 240 px and runs every app
-    scenario with the same checks as at 466 px, without goldens. `figos sim APP SCENARIO --profile crowpanel-1.28`
+11. Test at both sizes before you ship. `hom32 check --profile crowpanel-1.28` builds at 240 px and runs every app
+    scenario with the same checks as at 466 px, without goldens. `hom32 sim APP SCENARIO --profile crowpanel-1.28`
     runs one scenario at 240 px. Scenario coordinates stay in the reference space at both sizes.
 
 ---
@@ -106,7 +106,7 @@ The board is chosen at build time with `FIGOS_BOARD` (a CMake variable or an env
 `waveshare-amoled-1.75c`. With `FIGOS_BOARD=crowpanel-1.28` the top-level `CMakeLists.txt` adds
 `sdkconfig.defaults.crowpanel-1.28` to the sdkconfig defaults and defines `FIG_W=240`, `FIG_H=240` and
 `FIG_BOARD_CROWPANEL=1`. `components/figos/CMakeLists.txt` compiles that board's file. Each board builds in its own
-folder: `bin/figos-board flash` reads the chip's flash size, picks the board, builds it in `build` or
+folder: `bin/hom32-board flash` reads the chip's flash size, picks the board, builds it in `build` or
 `build-crowpanel` and refuses to flash another board's firmware. By hand, run
 `FIGOS_BOARD=crowpanel-1.28 idf.py -B build-crowpanel build`.
 
@@ -266,7 +266,7 @@ profile whose caps include `knob`. Scenarios use `knob +N [S]`, `knob -N [S]`, `
 | Top button | the knob's press is the top button, and it goes home (decision D2) | `.on_hold` works through the knob's hold; `.on_top_press` is not called |
 | LEDs | present only on the CrowPanel; `fig_leds_count()` is 0 elsewhere and the `fig_leds_*` calls do nothing (decision D13) | An app that needs them sets `.needs = FIG_HW_LEDS`. Lamp does. |
 
-`figos check --profile ID` reads the profile's `"caps"` and skips the scenarios of an app whose `figos.json` `"needs"`
+`hom32 check --profile ID` reads the profile's `"caps"` and skips the scenarios of an app whose `figos.json` `"needs"`
 the profile lacks. A profile without `"caps"` has the 1.75C's parts.
 
 ### 3.7 The 16 MB partition layout
@@ -280,8 +280,8 @@ asset banks, ending at 16 MiB.
 
 - `tools/host` builds one binary per size. `make` builds 466 px in `build/`. `make SIZE=240` builds 240 px in
   `build-240/` with `-DFIG_W=240 -DFIG_H=240`.
-- `bin/figos` reads the profile's width and builds and runs at that size. `figos sim APP SCENARIO --profile
-  crowpanel-1.28` and `figos check --profile crowpanel-1.28` run at 240 px. With no `--profile` they run the 1.75C at
+- `bin/hom32` reads the profile's width and builds and runs at that size. `hom32 sim APP SCENARIO --profile
+  crowpanel-1.28` and `hom32 check --profile crowpanel-1.28` run at 240 px. With no `--profile` they run the 1.75C at
   466 px.
 - A binary refuses a profile whose size differs from its own and prints the `make SIZE=` to use.
 - The simulator window shows the panel at its own pixels. The mouse and every scenario coordinate stay in the
@@ -307,8 +307,8 @@ target by its label, and size-tagged scenario lines. Until then a few scenarios 
    parts, with `board_caps()` saying which exist.
 3. Add the board to the top-level `CMakeLists.txt` (its `FIGOS_BOARD` name, `FIG_W`/`FIG_H`, its sdkconfig defaults)
    and to `components/figos/CMakeLists.txt` (its source file). Add `sdkconfig.defaults.<id>` and a partition file for
-   its flash size. Add it to `tools/board/boards.py` for `bin/figos-board`.
-4. Run `make test SIZE=<w>` in `tools/host` and `figos check --profile <id>`.
+   its flash size. Add it to `tools/board/boards.py` for `bin/hom32-board`.
+4. Run `make test SIZE=<w>` in `tools/host` and `hom32 check --profile <id>`.
 
 Every screen then runs through the reference transform at `<w> / 466`. Sizes between 240 and 466 px fall in the small
 or large class that the dp layouts of step 2 will cover.

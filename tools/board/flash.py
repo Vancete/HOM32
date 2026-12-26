@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Build and flash an ESP-IDF project (figOS by default; FIGOS_PROJECT or the first argument: another project's firmware
+"""Build and flash an ESP-IDF project (HOM32 by default; FIGOS_PROJECT or the first argument: another project's firmware
 folder), with the serial reader (tools/board/serial.py) stopped while the flasher owns the port and started again
 after. ESP-IDF 5.5.2 in ~/esp/esp-idf (IDF_PATH to override): its export.sh on macOS and Linux, export.ps1 on Windows.
-FIGOS_IDF_BUILD_DIR: the build folder (idf.py -B), e.g. one of its own for a build against another figOS checkout
-(a product built on figOS, building against a local checkout). FIGOS_PORT: the board's port (with several boards on USB it has to be named).
+FIGOS_IDF_BUILD_DIR: the build folder (idf.py -B), e.g. one of its own for a build against another HOM32 checkout
+(a product built on HOM32, building against a local checkout). FIGOS_PORT: the board's port (with several boards on USB it has to be named).
 
-A board with no figOS partition table yet (the first flash: its factory firmware is overwritten) is flashed only after
+A board with no HOM32 partition table yet (the first flash: its factory firmware is overwritten) is flashed only after
 the chip, its flash size, the board it is flashed as and what is overwritten are printed and `yes` is typed;
-FIGOS_YES=1 (figos-board flash --yes) answers for you. A board that already has figOS's table is flashed without asking.
+FIGOS_YES=1 (hom32-board flash --yes) answers for you. A board that already has HOM32's table is flashed without asking.
 
 Exits 0 when the board has the firmware; 1 on a build or flash failure; 2 several boards, 3 no board, 4 a chip too small,
 5 a first flash not confirmed.
 FIGOS_NO_READER=1 (tools/board/test_tools.py): the serial reader is left alone, neither stopped nor started.
 
-  tools/board/flash.py [PROJECT]          (bin/figos-board flash runs it; tools/board/flash.sh is the same)
+  tools/board/flash.py [PROJECT]          (bin/hom32-board flash runs it; tools/board/flash.sh is the same)
 """
 import hashlib, importlib.util, json, os, re, shutil, subprocess, sys, time
 
@@ -23,7 +23,7 @@ boards = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(boards)
 
 PROJECT = os.path.abspath((sys.argv[1] if len(sys.argv) > 1 else None) or os.environ.get('FIGOS_PROJECT') or os.path.join(HERE, '..', '..'))
-D = os.path.expanduser(os.environ.get('FIGOS_BOARD_DIR') or os.path.join('~', '.figos', 'board'))
+D = os.path.expanduser(os.environ.get('FIGOS_BOARD_DIR') or os.path.join('~', '.hom32', 'board'))
 os.makedirs(D, exist_ok=True)
 PY = os.environ.get('FIGOS_PY') or boards.idf_python() or sys.executable
 NO_READER = bool(os.environ.get('FIGOS_NO_READER'))
@@ -80,7 +80,7 @@ def flash_parts(B):
 
 
 def confirm_first_flash(esptool, env, B, fid, board):
-    """Reads the board's partition table (the chip still in its loader after flash_id); with no figOS table, says what
+    """Reads the board's partition table (the chip still in its loader after flash_id); with no HOM32 table, says what
     flashing overwrites and asks for `yes`. Returns when flashing may go on; leaves otherwise."""
     path = os.path.join(D, 'board-table.bin')
     try: os.remove(path)
@@ -93,8 +93,8 @@ def confirm_first_flash(esptool, env, B, fid, board):
     if table is not None and boards.has_figos_table(table): return
     mb = boards.detected_mb(fid)
     bid = board or boards.DEFAULT_BOARD
-    print('\nThis board has no figOS partition table yet' if table is not None else
-          '\nThe board\'s partition table couldn\'t be read, so this may be its first figOS flash', flush=True)
+    print('\nThis board has no HOM32 partition table yet' if table is not None else
+          '\nThe board\'s partition table couldn\'t be read, so this may be its first HOM32 flash', flush=True)
     family = boards.chip_family(boards.detected_chip(fid)) or boards.board_chip(bid)
     chip = boards.detected_chip(fid) or f'{family.upper().replace("ESP32", "ESP32-")} (esptool didn\'t name it)'
     size = f'{mb:g} MB' if mb else 'size not read'
@@ -109,7 +109,7 @@ def confirm_first_flash(esptool, env, B, fid, board):
     if os.environ.get('FIGOS_YES') == '1': print('FIGOS_YES=1: flashing', flush=True); return
     answer = ''
     if sys.stdin and sys.stdin.isatty():
-        try: answer = input('Type yes to flash figOS: ').strip().lower()
+        try: answer = input('Type yes to flash HOM32: ').strip().lower()
         except EOFError: answer = ''
     else:
         print('No terminal to ask in: run again with --yes (FIGOS_YES=1) to flash this board', flush=True)
@@ -126,9 +126,9 @@ def main():
     env = {**env, 'FIGOS_BOARD_DIR': D}
     idf_py = boards.which('idf.py', env)
     py = boards.which('python', env) or PY
-    if not idf_py: leave(1, 'ESP-IDF\'s environment has no idf.py: bin/figos doctor says what\'s wrong')
+    if not idf_py: leave(1, 'ESP-IDF\'s environment has no idf.py: bin/hom32 doctor says what\'s wrong')
     esptool = [py, '-m', 'esptool', '--chip', 'auto']    # (which chip it is decides the board: below)
-    # The board: FIGOS_BOARD (figos-board --board), else the one on USB, told apart by its chip and its flash (an
+    # The board: FIGOS_BOARD (hom32-board --board), else the one on USB, told apart by its chip and its flash (an
     # ESP32-S3 with 32 MB: the 1.75C, with 16 MB: the CrowPanel; an ESP32-C6: the 2.16), read once here and restarted; a
     # project without boards builds its own
     board = os.environ.get('FIGOS_BOARD')
@@ -141,7 +141,7 @@ def main():
         mb, chip = boards.detected_mb(fid), boards.chip_family(boards.detected_chip(fid)) or 'esp32s3'
         board = boards.board_for_mb(mb, chip)
         if board: print(f'the board: {boards.board_name(board)} ({mb:g} MB of flash)', flush=True)
-        elif mb: leave(1, f'an {chip.upper().replace("ESP32", "ESP32-")} with {mb:g} MB of flash is none figOS supports: --board ID names one ({", ".join(boards.supported_boards())})')
+        elif mb: leave(1, f'an {chip.upper().replace("ESP32", "ESP32-")} with {mb:g} MB of flash is none HOM32 supports: --board ID names one ({", ".join(boards.supported_boards())})')
         else: print('  flash: the board couldn\'t be told from its chip: building for the default one', flush=True)
     if board: env['FIGOS_BOARD'] = board
     # FIGOS_IDF_BUILD_DIR: absolute, or relative to the project (idf.py runs there), made absolute once for every use
@@ -211,7 +211,7 @@ def main():
         except OSError: pass
         leave(1, 'FAILED: the board didn\'t answer over USB (unplug it and its battery, plug in again, run this again)')
     print('Done (flashed; the board restarts)', flush=True)
-    # the ELF just flashed, kept by its SHA-256 (what a core dump names): figos-board coredump decodes with it
+    # the ELF just flashed, kept by its SHA-256 (what a core dump names): hom32-board coredump decodes with it
     elfs = sorted(f for f in os.listdir(B) if f.endswith('.elf'))
     if elfs:
         elf = os.path.join(B, elfs[0])

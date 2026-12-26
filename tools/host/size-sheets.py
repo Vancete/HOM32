@@ -7,7 +7,7 @@ glasses are 32.4 mm and 31.4 mm across (the reading in multi-size.md section 1; 
 
 The 466 shots are the goldens (tools/host/golden, apps/*/golden); the 240 shots are the last runs at 240:
     make -C tools/host test SIZE=240                      (system scenarios: build-240/os-test/out)
-    bin/figos check --quick --profile crowpanel-1.28      (apps: build-240/check)
+    bin/hom32 check --quick --profile crowpanel-1.28      (apps: build-240/check)
 then
     tools/host/size-sheets.py [--out DIR]
 

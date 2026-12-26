@@ -76,7 +76,7 @@ Put the SVG in `design/round-shell/icons/NAME.svg` (and `NAME.hd.svg` if you hav
 python3 tools/gen-app-icons.py NAME --svg design/round-shell/icons/NAME.svg --out FOLDER/NAME_icon.c --symbol NAME_ICON
 ```
 
-- It needs resvg (`brew install resvg`; on Windows MSYS2's, see `bin/figos doctor`) and Pillow.
+- It needs resvg (`brew install resvg`; on Windows MSYS2's, see `bin/hom32 doctor`) and Pillow.
 - It finds `NAME.hd.svg` beside `NAME.svg` by itself.
 - It renders each form at 128, 92, 66, 48 and 36 px, crops to the art, and writes const tables in flash. The output
   records the SVG's hash.

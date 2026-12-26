@@ -4,7 +4,7 @@
   tools/static-ram.py host OBJ_DIR [--budget KB]    the host harness's OS objects (tools/host/build/…/os/*.o): .data, .bss
                                                     and common per object; FAIL past the budget (make test runs it)
   tools/static-ram.py elf FIRMWARE.elf [--top N]    a board build (S3 or C6): DIRAM taken by .data, .bss and IRAM code (internal RAM
-                                                    the heap never gets), and the largest objects in it (figos check)
+                                                    the heap never gets), and the largest objects in it (hom32 check)
 
 On the ESP32-S3 every static of the OS's (a buffer at file scope, a `static` array in a function) sits in internal RAM,
 which is the network's (Wi-Fi, TLS) and the panel's DMA bands; the 2026-10-18 icon rounds put 4.6 KB of working buffers

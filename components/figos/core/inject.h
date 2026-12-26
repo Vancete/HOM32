@@ -1,4 +1,4 @@
-// Input played from the console (the developer kit: bin/figos dev --target board …), for a board driver that has a touch
+// Input played from the console (the developer kit: bin/hom32 dev --target board …), for a board driver that has a touch
 // panel and the two buttons: the simulator's words (tools/host). Panel pixels, seconds; real input is untouched.
 //   in tap X Y [S]             a finger for S (0.1)          in hold X Y [S]     the same, 1 s by default
 //   in drag X0 Y0 X1 Y1 S      a finger moving, resting 50 ms at the end, then lifted

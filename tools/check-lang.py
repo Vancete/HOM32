@@ -18,7 +18,7 @@ LIT = r'"(?:[^"\\\n]|\\.)*"'
 EDGE_MAX = 11
 SAID_MAX = 17                                              # a confirmation's words, along the bottom of the glass
 # what is the same in every language: names, units, and what a format alone prints
-SAME = re.compile(r'^(?:Wi-Fi|Zigbee|Thread|microSD|figOS|UTC|AM|PM|AZ|09|az|SSID|dBm|MB|GB|min|am|pm|RH|px|AMOLED|CO\d+|IPS LCD|GC\w+|W|s|h|[^A-Za-z]|%[-+.#0-9]*l*[a-zA-Z%])*$')
+SAME = re.compile(r'^(?:Wi-Fi|Zigbee|Thread|microSD|HOM32|UTC|AM|PM|AZ|09|az|SSID|dBm|MB|GB|min|am|pm|RH|px|AMOLED|CO\d+|IPS LCD|GC\w+|W|s|h|[^A-Za-z]|%[-+.#0-9]*l*[a-zA-Z%])*$')
 
 
 def unescape(lit):

@@ -108,7 +108,7 @@ bool fig_edge_button_hit(float h, float x, float y);
 /// The EdgeButton's content rules (Wear's EdgeButton): an icon alone (64 px), or a short label alone (labelMedium, one
 /// line), or the icon (48 px), FIG_SPACE_S and the label only when the three fit the content window (Compose's: the
 /// bowl's side padding + 20 dp, inset by its corner radius; 189 px for Small). When the pair doesn't fit the OS drops the
-/// icon; a label that doesn't fit alone is cut with an ellipsis and logged as an error (so figos check fails).
+/// icon; a label that doesn't fit alone is cut with an ellipsis and logged as an error (so hom32 check fails).
 #define FIG_EDGE_ICON FIG_ICON_SIZE_L
 #define FIG_EDGE_ICON_ALONE FIG_ICON_SIZE_XL
 typedef struct { int icon; float icon_size, label_w, w, window; bool fits; } fig_edge_content_t;

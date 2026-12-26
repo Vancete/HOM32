@@ -10,7 +10,7 @@ const partitions = [
 ];
 const image = (name, offset, size) => ({ name, path: `${name}.bin`, offset, size, padded_size: size + ((4 - size % 4) % 4), sha256: sha, md5 });
 const manifest = (o = {}) => ({
-  schema: 1, product: "figOS", version: "0.1.0", board: { chip: "ESP32-S3", flash_mb: 32 }, partitions, kept_on_update: ["nvs", "figstore"],
+  schema: 1, product: "HOM32", version: "0.1.0", board: { chip: "ESP32-S3", flash_mb: 32 }, partitions, kept_on_update: ["nvs", "figstore"],
   images: [image("firmware", 0x20000, 1000), image("bootloader", 0, 100), image("partition-table", 0x8000, 3072), image("otadata", 0xf000, 0x2000)], ...o,
 });
 const table = (parts) => {
@@ -92,7 +92,7 @@ test("images never erase each other: every layout of three on a small flash", ()
       for (let b = i.offset; b < end; b++) owner.set(b, k);
     }
     const expected = !clobbered && ims.every((i) => i.offset % SECTOR === 0);
-    const m = { schema: 1, product: "figOS", version: "x", board: { chip: "ESP32-S3", flash_mb: 16 }, partitions: [], kept_on_update: [], images: ims };
+    const m = { schema: 1, product: "HOM32", version: "x", board: { chip: "ESP32-S3", flash_mb: 16 }, partitions: [], kept_on_update: [], images: ims };
     const got = !manifestProblems(m).some((p) => /overlaps|sector/.test(p));
     assert.equal(got, expected, JSON.stringify(ims.map((i) => [i.offset, i.size])));
     n++;
@@ -136,11 +136,11 @@ test("a new board: install, no update", () => {
   const a = assess(manifest(), board());
   assert.ok(a.install.open && a.factory.open && !a.update.open);
 });
-test("figOS on the same layout: update, not install", () => {
+test("HOM32 on the same layout: update, not install", () => {
   const a = assess(manifest(), board({ table: partitions }));
   assert.ok(a.update.open && !a.install.open && a.factory.open);
 });
-test("figOS on another layout: migrate, no update", () => {
+test("HOM32 on another layout: migrate, no update", () => {
   const a = assess(manifest(), board({ table: partitions.slice(1) }));
   assert.equal(a.state, "figos-old-layout");
   assert.ok(!a.update.open && !a.install.open);

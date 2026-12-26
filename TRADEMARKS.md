@@ -1,20 +1,25 @@
 # Trademarks
 
-figOS's code is under the Apache License 2.0 (LICENSE). That licence does not grant permission to use the figOS name
-or the names of others (its section 6). This file says what each name in this repository may be used for.
+HOM32's code, and figOS's under it, is under the Apache License 2.0 (LICENSE). That licence does not grant permission to use the
+figOS name or the names of others (its section 6). This file says what each name in this repository may be used for.
+
+## HOM32
+
+"HOM32" is the name of this project, a modified version of figOS. It says "made from figOS" and nothing more: the figOS project
+did not make it and does not endorse it.
 
 ## The figOS name
 
-"figOS" is the name of this project. You may use it to say what your work is or does: "runs on figOS", "an app for
+"figOS" is the name of the system HOM32 is made from (https://github.com/lcoutodemos/figOS). Its authors say: you may use it to say what your work is or does: "runs on figOS", "an app for
 figOS", "based on figOS", "a fork of figOS". A modified version you distribute needs a name of its own, and it must not
 look as if the figOS project made it or endorses it.
 
 ## Names of others
 
-These are named in figOS only to say what figOS runs on, works with or is modelled on. figOS is not affiliated with,
-endorsed by or sponsored by any of them.
+These are named only to say what HOM32 and figOS run on, work with or are modelled on. Neither is affiliated with, endorsed by
+or sponsored by any of them.
 
-| Name | Owner | Why figOS names it |
+| Name | Owner | Why it is named |
 | --- | --- | --- |
 | Google, Wear OS, Material, Material Design, Material Symbols, Android, Jetpack Compose, Chrome | Google LLC | figOS's look and motion are modelled on Wear OS 6 and Material 3 Expressive; the icons are Material Symbols; the web flasher runs in Chrome |
 | Google Sans, Google Sans Flex | Google LLC | the type figOS draws with (below) |

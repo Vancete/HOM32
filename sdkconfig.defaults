@@ -78,7 +78,7 @@ CONFIG_FREERTOS_PLACE_FUNCTIONS_INTO_FLASH=y
 # CONFIG_ESP_WIFI_IRAM_OPT is not set
 
 # Crash dumps (design/os/foundation.md): ESP-IDF's core dump to the coredump partition on a panic or a watchdog, in ELF
-# with a CRC; `figos-board coredump` fetches it over the console and decodes it with the ELF that was flashed
+# with a CRC; `hom32-board coredump` fetches it over the console and decodes it with the ELF that was flashed
 CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
 CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF=y
 CONFIG_ESP_COREDUMP_CHECKSUM_CRC32=y

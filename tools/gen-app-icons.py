@@ -11,7 +11,7 @@ The SVG (192 × 192, design/round-shell/icons/README.md): <circle id="disc" … 
 - or the colour form (API 1.8), anything else: layers, gradients, translucency, an <image> (a path relative to the
   SVG). Rendered without the disc, clipped one pixel inside it, flattened over the disc's colour and quantised to one
   palette of up to 256 colours (index 0: the disc), stored as 8-bit indices.
-Rendered with resvg (brew install resvg; Windows: MSYS2, bin/figos doctor), the type from figOS's own fonts.
+Rendered with resvg (brew install resvg; Windows: MSYS2, bin/hom32 doctor), the type from figOS's own fonts.
 
 Two forms: NAME.svg is for every panel; NAME.hd.svg beside it, when there is one, is for panels HD_W (400) px wide or
 wider. Both go into the one .c file under #if FIG_W >= HD_W, so each board compiles only its own (the flat form reads on

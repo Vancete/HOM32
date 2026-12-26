@@ -1,0 +1,16 @@
+# The first seconds after a start (sys/splash.c): HOM32 and its ring while Wi-Fi joins, then the clock.
+boot set splash 1
+console wifi sim joining
+wait 0.4
+expect screen splash
+expect text HOM32
+expect text Joining Wi-Fi
+shot joining
+film ring 40 3
+wait 3
+expect screen splash
+console wifi sim up
+wait 1.2
+expect screen face
+expect still
+shot clock

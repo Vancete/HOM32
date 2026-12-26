@@ -32,7 +32,7 @@ At most three slots (one blind button, a status, the clock). An app with nothing
 - **Inside a blind:** rows act in place (choices, switches) or open a second level that comes down within the same
   blind (a submenu replaces the rows, with a "‹ Back" row at the top); it never pushes a page sideways. A setting that
   needs a whole screen is opened from the app's content, not from the top bar.
-- A blind with one row is an error (`figos check`): make that slot a different thing.
+- A blind with one row is an error (`hom32 check`): make that slot a different thing.
 
 ## A tool blind (API 1.14)
 - A capsule's blind may hold **a single tool instead of rows**: Notes' "Quick note", whose blind is the recording (the
@@ -43,7 +43,7 @@ At most three slots (one blind button, a status, the clock). An app with nothing
   closing means is the app's: Notes saves the recording on every way up, and its × deletes it (with Undo).
 - With a tool blind the app's settings are not in the top bar: they are the last row of its main list, set apart,
   pushed from the content (the horizontal axis), as Notes does.
-- `figos check` accepts a declared tool blind with no rows (a one-row blind of rows is still an error), and still
+- `hom32 check` accepts a declared tool blind with no rows (a one-row blind of rows is still an error), and still
   requires its handle.
 
 ## How the reference apps follow it
@@ -56,5 +56,5 @@ At most three slots (one blind button, a status, the clock). An app with nothing
 ## Enforcement
 - The capsule is the only button style at the top, and it always opens its blind; status is plain text. The toolkit has no top-bar "action" kind any more (an old app's action slot is drawn as a blind button whose blind
   is built from its action, and logs a warning).
-- `figos check` fails: a top-bar status slot drawn with a capsule or an icon; a top-bar slot that
+- `hom32 check` fails: a top-bar status slot drawn with a capsule or an icon; a top-bar slot that
   pushes a page; a blind without a handle; a one-row blind (a declared tool blind is not one: above).

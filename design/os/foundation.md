@@ -8,7 +8,7 @@ ESP32-S3-Touch-AMOLED-1.75C, ESP32-S3 (QFN56) rev v0.2, 8 MB PSRAM, ESP-IDF 5.5.
 
 | What | Result | How |
 | --- | --- | --- |
-| Physical flash | **32 MB**: GigaDevice GD25Q256 (JEDEC c8 40 19, 2^25 bytes). So the 32 MB partition table is the one. | `esptool flash_id` (`figos-board flash-id`: the serial reader stopped around it): "Manufacturer: c8, Device: 4019, Detected flash size: 32MB"; the firmware's `flash` (esp_flash_read_id, esp_flash_get_physical_size) agrees. Waveshare's factory image (a 32 MB dump) has a table up to 0x1FF0000 and data above 16 MB that doesn't mirror the lower half. |
+| Physical flash | **32 MB**: GigaDevice GD25Q256 (JEDEC c8 40 19, 2^25 bytes). So the 32 MB partition table is the one. | `esptool flash_id` (`hom32-board flash-id`: the serial reader stopped around it): "Manufacturer: c8, Device: 4019, Detected flash size: 32MB"; the firmware's `flash` (esp_flash_read_id, esp_flash_get_physical_size) agrees. Waveshare's factory image (a 32 MB dump) has a table up to 0x1FF0000 and data above 16 MB that doesn't mirror the lower half. |
 | RTC | **Not fitted on the 1.75C.** Nothing answers at 0x51. The I2C bus has 0x18 (ES8311), 0x34 (AXP2101), 0x40 (ES7210), 0x5A (CST9217 touch), 0x6B (QMI8658), and no I/O expander. So there is no RTC alarm wake, and time without Wi-Fi is the NVS floor marked unset. | The console's `i2c` (a probe of 0x08–0x77) and `rtc`. Waveshare's schematic for the non-C 1.75 (ESP32-S3-Touch-AMOLED-1.75.pdf) has a PCF85063ATL (U4) with a 32.768 kHz crystal on the shared bus, an RTC_INT net and an I/O expander (EXIO0–7; QMI_INT1 on EXIO6); the 1.75C answers for neither part. `rtc int` (a 2 s countdown with its interrupt, every free GPIO read before and after) is there for a board that has one. |
 | Firmware size | A firmware built on figOS with an extra app compiled in: **4,873,799 B (4.65 MiB)**: 3.36 MB of it read-only data (fonts 1.79 MB in libfigos, the app's art 1.15 MB), 1.36 MB code. figOS alone (its reference apps): 3.24 MB. | `idf.py size`, `size-components` |
 | Asset volume, if they leave the image | ~2.9 MB (fonts, the extra app's art, icons, the test clip): fits a 4 MiB bank with 1.1 MiB to grow; the image would drop to ~1.9 MB (under the 2.5 MiB goal). | the same |
@@ -49,7 +49,7 @@ change the table. Firmware slot N pairs with asset bank N; updmeta says which pa
 ## Security policy, decided on paper
 
 - **Development boards stay unfused**: no secure boot, no flash encryption, ROM download mode open, JTAG open. Plain USB
-  flashing and `figos-board` keep working. Verified on this board before the migration: `espefuse summary` (below).
+  flashing and `hom32-board` keep working. Verified on this board before the migration: `espefuse summary` (below).
 - **Shipped devices** (not before figOS 1.0, after the OTA power-cut matrix passes): Secure Boot v2 (RSA-3072; the S3 holds up
   to three key digests, so one slot is the release key and one a spare for rotation; revocation of a compromised
   digest is an eFuse burn), flash encryption in **release mode** with the key generated on the device (never leaves
@@ -64,8 +64,8 @@ change the table. Firmware slot N pairs with asset bank N; updmeta says which pa
 - **Anti-rollback**: ESP-IDF's eFuse secure version is **not** used for ordinary releases (it would make the rollback
   window's previous release unbootable); only a security fix that must never be rolled back bumps it, and its
   manifest says so. Ordinary downgrades are refused by the manifest's minimum version.
-- **Recovery under the policy**: development boards: hold BOOT at reset, then `figos-board flash`/`migrate`. Shipped
-  boards: secure download mode accepts only signed images, so USB recovery is `figos flash --recovery` with a signed
+- **Recovery under the policy**: development boards: hold BOOT at reset, then `hom32-board flash`/`migrate`. Shipped
+  boards: secure download mode accepts only signed images, so USB recovery is `hom32 flash --recovery` with a signed
   release; safe mode (below) needs no tools at all.
 
 ## Storage — decided
@@ -143,7 +143,7 @@ committed data intact), clear, reopen.
   and it isn't read again until another replaces it (the old flag cleared itself after one boot, and on a watchdog
   reset). `make fuzz`: 100,000 images (torn at every 64th byte, hostile offsets near 2^32 in every header field, random
   mutations with and without a recomputed CRC): no read outside the partition, every parse bounded; the dump saved
-  from the board (36 KB) parses whole. `figos-board coredump` asks
+  from the board (36 KB) parses whole. `hom32-board coredump` asks
   the firmware for it over the console (`@CD` base64 lines: the serial reader is never broken), saves it and decodes
   it with `esp-coredump` and the matching ELF: `flash` and `migrate` keep every flashed ELF in
   `FIGOS_BOARD_DIR/elf/<sha256>.elf`. A dedicated 1.9 KB dump stack (internal) because many tasks' stacks are in PSRAM.
@@ -231,7 +231,7 @@ dropping off the bus from the bootloader (still silent) and from `fig_run` (the 
 losing safe mode and the reset reason: USB_UART_CHIP_RESET).
 
 When it's silent: the serial reader resets the USB link itself when a command goes unanswered for 4 s, and
-`figos-board recover` does it by hand (`tools/board/usb-reenumerate.c`, the firmware keeps running); `flash` and the
+`hom32-board recover` does it by hand (`tools/board/usb-reenumerate.c`, the firmware keeps running); `flash` and the
 esptool calls do it between rounds.
 
 **A crash during flash operations, found the same way** (2026-10-31): ESP-IDF's CONFIG_USJ_NO_AUTO_LS_ON_CONNECTION
@@ -239,16 +239,16 @@ releases a lock in PSRAM from the tick interrupt when USB start-of-frames stop, 
 ("Cache disabled but cached memory region accessed"). It hit a reset's erase twice, and the journal came through it
 (safe mode, Try the reset again, finished). It's off: `core/pm.c` keeps light sleep off on USB power from the PMU's VBUS.
 
-No button combination is needed. `figos-board flash` (and every esptool call in `figos-board`) connects with
+No button combination is needed. `hom32-board flash` (and every esptool call in `hom32-board`) connects with
 `--before default_reset`, then the USB-JTAG unit's own `--before usb_reset`, four rounds, waiting up to 20 s for the port
-after each: that reaches a board whose firmware crashes or loops at boot. `figos-board recover` does the same and
+after each: that reaches a board whose firmware crashes or loops at boot. `hom32-board recover` does the same and
 restarts it. A build that failed is never flashed (an older image isn't written). A cut flash leaves "No bootable app
 partitions": flash again. A crash loop ends in safe mode by the 5th boot on its own; holding the bottom button there is
 the power menu (Leave safe mode, Restart, Turn off).
 
 ## The one-time migration
 
-`figos-board migrate [PROJECT]`: builds; stops the serial reader;
+`hom32-board migrate [PROJECT]`: builds; stops the serial reader;
 reads the board's table; backs up nvs, otadata, phy_init and figstore to `FIGOS_BOARD_DIR/backups/<time>/` with a
 manifest of SHA-256s (read back against it); writes the **migration record** (0x1F000, a sector no table has in layout
 1 or 2: "running", with the backup's name) and reads it back; flashes the bootloader, the new table, the firmware
@@ -257,7 +257,7 @@ back if layout 2 had moved them (it doesn't), then reads both back and compares 
 writing the backup again on any difference; marks the record "done"; keeps the ELF; restarts the board and prints its
 first `recovery: boot:` line. `--dry-run` takes the backup and prints the plan. A run that finds the record "running"
 (the one before was cut) resumes with that run's backup (its hashes checked) and erases every new partition
-again, whatever the table says: table equality alone no longer says the migration finished. `figos-board restore DIR`
+again, whatever the table says: table equality alone no longer says the migration finished. `hom32-board restore DIR`
 writes a backup's nvs and figstore back, checking every file's SHA-256 against the manifest and each partition on the
 board (its kind and size) before the first erase. `tools/board/test_migrate.py` (in `make test`): the whole
 migration on a 32 MiB board in memory, cut at each of its 16 flash operations (half written or half erased) then run
@@ -269,7 +269,7 @@ again; the cut right after the new table; restores of a good backup, one with a 
 | Test | Result |
 | --- | --- |
 | Security eFuses before the migration | unfused: SECURE_BOOT_EN false, SPI_BOOT_CRYPT_CNT disabled, DIS_DOWNLOAD_MODE false, DIS_USB_JTAG and DIS_PAD_JTAG false, SECURE_VERSION 0 (`espefuse summary`, read only) |
-| The migration, layout 1 → 2 (`figos-board migrate`) | done; nvs and figstore read back byte for byte equal to the backup; the board booted on layout 2 (`flash` lists the 13 partitions); Wi-Fi joined the saved network with no setup; both paired host apps reconnected on their own (Notes Host at boot, Controller Host when its app opened) |
+| The migration, layout 1 → 2 (`hom32-board migrate`) | done; nvs and figstore read back byte for byte equal to the backup; the board booted on layout 2 (`flash` lists the 13 partitions); Wi-Fi joined the saved network with no setup; both paired host apps reconnected on their own (Notes Host at boot, Controller Host when its app opened) |
 | A queued note across the reflash | queued with Link's sends held (`link hold on`, then `notes add …`: 1 waiting, 200 bytes on flash), migrated, delivered at the first session after boot: the note is in Apple Notes ("Migration test note 2026-10-25 kept across the layout 2 reflash") and Notes on the device shows it saved (rev 1) |
 | The store on the board | `store test`: a two-key commit and read-back, twice (1 sector in use, 2,463 free) |
 | The log ring | `logs 8` prints the ring's last lines; `boot` prints the record |

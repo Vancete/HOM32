@@ -1,7 +1,7 @@
-<h1 align="center">Home hub</h1>
+<h1 align="center">HOM32</h1>
 
 <p align="center">
-A small Zigbee hub with a touch screen, on the Waveshare ESP32-C6-Touch-AMOLED-2.16.<br>
+A small home hub with a touch screen, on the Waveshare ESP32-C6-Touch-AMOLED-2.16.<br>
 No cloud, no account, no phone: the devices, their rooms and their controls are on the glass.
 </p>
 
@@ -16,12 +16,24 @@ No cloud, no account, no phone: the devices, their rooms and their controls are 
 <img src="docs/images/hub.png" width="760" alt="Six screens: the clock, the devices by room, a light's brightness and white, a thermostat, a device being added, and the keyboard for a Wi-Fi password">
 </p>
 
-The hub is a Zigbee coordinator. It makes the network, lets devices in, and shows them by room: lights, plugs, blinds,
+HOM32 is a Zigbee coordinator. It makes the network, lets devices in, and shows them by room: lights, plugs, blinds,
 thermostats, and sensors for temperature, doors, motion, water and smoke. A tap switches a light; holding it opens its page.
 Water or smoke turns the screen on and rings until somebody answers.
 
-It is built on [figOS](https://github.com/lcoutodemos/figOS), an operating system for small touch screens that looks and
-moves like Wear OS. figOS's apps, its launcher and its set-up from a phone are not here: this firmware does one thing.
+## Built on figOS
+
+HOM32 is made from [figOS](https://github.com/lcoutodemos/figOS), an operating system for small touch screens that looks and moves
+like Wear OS, by the figOS authors, under the Apache License 2.0. HOM32 is a modified version of it with a name of its own: the
+figOS project didn't make it and doesn't endorse it.
+
+| From figOS | HOM32's own |
+| --- | --- |
+| the base: the frame loop, navigation, drawing, text, settings, the store, power, recovery, Wi-Fi | the Zigbee hub: devices, rooms, their pages, alarms |
+| components: lists, dialogs, buttons, the pill slider, the circular controls, the top bar, the loader | the port to the ESP32-C6: a renderer without a frame buffer, the board's drivers |
+| the tools: the simulator, the tests, flashing over USB | the clock that fills the glass, the buttons the user sets, brightness by the hour, the two languages |
+
+figOS's apps, its launcher and its set-up from a phone are not here: this firmware does one thing. What came from figOS keeps its
+names in the code: the folder `components/figos`, the prefix `fig_`, the variables `FIGOS_*`.
 
 **It is a first version.** One real device has been paired with it, a Sonoff thermometer; every other kind was only played by the
 simulator. [docs/known-issues.md](docs/known-issues.md) lists what isn't verified and what isn't built.
@@ -49,22 +61,22 @@ Wi-Fi is only for the time. It is joined in Settings › Wi-Fi, by typing the pa
 The simulator is the same firmware compiled for Windows or macOS, with made-up Zigbee devices that send what real ones send.
 
 ```bash
-bin/figos doctor              # checks the tools and prints the command for anything missing
-bin/figos sim                 # the hub in a window: the mouse is the finger, Up/Down the buttons
-bin/figos dev zb add bulb     # from another terminal: a bulb that wants to join
-bin/figos sim h1-devices      # a scripted run, headless: shots, a contact sheet, a GIF, the frame budgets
+bin/hom32 doctor              # checks the tools and prints the command for anything missing
+bin/hom32 sim                 # the hub in a window: the mouse is the finger, Up/Down the buttons
+bin/hom32 dev zb add bulb     # from another terminal: a bulb that wants to join
+bin/hom32 sim h1-devices      # a scripted run, headless: shots, a contact sheet, a GIF, the frame budgets
 ```
 
-On Windows, run the same commands as `bin\figos …`. Linux builds, but it is mostly untested.
+On Windows, run the same commands as `bin\hom32 …`. Linux builds, but it is mostly untested.
 
 ## Put it on the board
 
 With ESP-IDF 5.5.2 and the board on USB:
 
 ```bash
-bin/figos doctor --board      # checks ESP-IDF
-bin/figos-board flash         # builds for the board on USB and flashes it
-bin/figos-board wifi          # joins a Wi-Fi network over the same cable (or do it on the screen)
+bin/hom32 doctor --board      # checks ESP-IDF
+bin/hom32-board flash         # builds for the board on USB and flashes it
+bin/hom32-board wifi          # joins a Wi-Fi network over the same cable (or do it on the screen)
 ```
 
 The first flash replaces the factory firmware. [docs/recovery.md](docs/recovery.md) says how to keep a copy of it.
@@ -90,9 +102,9 @@ The first flash replaces the factory firmware. [docs/recovery.md](docs/recovery.
 ```
 components/figos/   hub/ (the hub: its screens, Zigbee), core/ (boards, drawing, text, audio, settings, Wi-Fi, console),
                     ui/ (the toolkit), sys/ (the system's screens), include/ (the headers: figos.h)
-main/               starts figOS with the hub
-bin/figos           the simulator, the checks, an MCP server, the web flasher
-bin/figos-board     the board over USB: flash, Wi-Fi, settings, screenshots, logs, recovery
+main/               starts it
+bin/hom32           the simulator, the checks, an MCP server, the web flasher
+bin/hom32-board     the board over USB: flash, Wi-Fi, settings, screenshots, logs, recovery
 tools/host/         the simulator and the tests: scenarios, goldens, the made-up Zigbee devices
 tools/figos/        the boards' profiles
 web/                the web flasher (Chrome or Edge; not yet tested against a board)
@@ -104,12 +116,12 @@ firmware keeps the settings, the network and its devices.
 ## Licence and credits
 
 The code is under the Apache License 2.0 (`LICENSE`). The third-party work in it is listed in `NOTICE`, and the names it uses
-in `TRADEMARKS.md`. That file also says that a modified version somebody distributes needs a name of its own, not figOS's.
+in `TRADEMARKS.md`.
 
 This project is not affiliated with, endorsed by or sponsored by Google, Espressif, Waveshare or the Connectivity Standards
 Alliance. Their names are used only to say what this runs on, works with or is modelled on.
 
-- figOS, by the figOS authors, under the Apache License 2.0: the system under the hub.
+- [figOS](https://github.com/lcoutodemos/figOS), by the figOS authors, under the Apache License 2.0: the base HOM32 is made from, and most of its components.
 - ESP-IDF and ESP-Zigbee-SDK (`esp-zigbee-lib`), by Espressif, fetched by the ESP-IDF component manager and not included.
 - Google Sans Flex, by Google, under the SIL Open Font License 1.1 (`components/figos/assets/fonts/OFL.txt`).
 - Mona Sans and Monaspace Neon, by GitHub, under the SIL Open Font License 1.1 (`components/figos/assets/`).

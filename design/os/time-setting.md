@@ -11,7 +11,7 @@ This note is the design; the code is `components/figos/sys/clock.c` (the time's 
 | --- | --- | --- | --- | --- |
 | Not set | 1970 after power-on | | | "Time not set" |
 | Wi-Fi (SNTP) | `esp_sntp`, every hour once Wi-Fi is up; wins over every other source | yes | no | "From the internet over Wi-Fi, checked every hour." |
-| Computer | `clock EPOCH POSIX [IANA]` from `figos-board serial` on USB | yes | no | "From the computer on USB. Wi-Fi replaces it when it connects." |
+| Computer | `clock EPOCH POSIX [IANA]` from `hom32-board serial` on USB | yes | no | "From the computer on USB. Wi-Fi replaces it when it connects." |
 | By hand | Settings › Date & time | yes | no | "Set by hand at 7:12 PM. It can drift; Wi-Fi replaces it when it connects." |
 
 Every known state ends with one sentence about power: "A restart keeps it; a power loss clears it." After a restart
@@ -127,7 +127,7 @@ In a scenario: `console time …`.
 ## Board checks (2026-11-09, the Waveshare 1.75C)
 
 The serial reader sends the computer's time when it connects and at each boot (`clock`, the source "computer"), so a
-board on USB never shows "Time not set" for long; `FIGOS_SEND_CLOCK=0 bin/figos-board serial` starts a reader that
+board on USB never shows "Time not set" for long; `FIGOS_SEND_CLOCK=0 bin/hom32-board serial` starts a reader that
 doesn't, to see the board's own time.
 
 - **A power loss: not done by command.** A reset from the Mac (esptool's RTS, the reset reason "the USB port") is a

@@ -1,4 +1,4 @@
-# The home hub
+# HOM32, the home hub
 
 Status: runs on the board (Waveshare ESP32-C6-Touch-AMOLED-2.16) and in the simulator. On the board it has formed its
 Zigbee network, paired **one real device** (a Sonoff SNZB-02DR2 thermometer, 2026-12-25: ready six seconds after it joined) and
@@ -10,6 +10,7 @@ follows about other kinds was tested with made-up ones in the simulator, which s
 
 | Screen | What | File |
 | --- | --- | --- |
+| The start | HOM32 and a ring that turns, while Wi-Fi joins and brings the time: 2 s at least, 10 at most, and a tap or a button goes past it. Not in safe mode | `sys/splash.c` |
 | The watch face | the time as large as the glass, taking turns with what the user picked: the date, the lights that are on, a temperature, a humidity | `sys/tall.c`, `sys/face.c` |
 | Settings › Clock shows | what takes turns with the time, and how often | `sys/tall.c` |
 | Settings › Buttons | what each button does: pressed, pressed twice, held | `sys/buttons.c` |

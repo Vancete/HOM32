@@ -2,7 +2,7 @@
 
 `tools/host` builds the firmware (figOS in `components/figos` with the hub in it, and `main/`) with clang, against stand-ins
 for the ESP-IDF APIs it calls, and writes PNGs of the panel. Nothing is flashed and nothing in the firmware is changed.
-`bin/figos` runs all of this for you; the commands below are what it runs.
+`bin/hom32` runs all of this for you; the commands below are what it runs.
 
 ```bash
 cd tools/host
@@ -85,7 +85,7 @@ the fake clock.
 
 A failed `expect` fails the run (exit 1): the line and what was there instead are printed (`FAIL tour.scn:155: expect
 screen device: the screen is "home"`), and `expect-fail-L155.png` shows the screen at that moment, titled
-with the reason (it goes on the contact sheet too). In the simulator (`figos dev expect …`) the reply is `err …`. Put one
+with the reason (it goes on the contact sheet too). In the simulator (`hom32 dev expect …`) the reply is `err …`. Put one
 after each tap that should open something: a tap that misses then fails the run instead of shooting other screens.
 
 Run one by hand:
@@ -132,7 +132,7 @@ files to add, `RUN` words for every run (a `--profile`). The Makefile sets them 
 goldens; the other two run every other check.
 
 `make test` runs a fixture main, `src/os_test_main.c` (built in `B/os-test`): the hub, a stopwatch that plays an app of the
-OS's, and screens of the sliders and the circular controls. `bin/figos sim` and `check` run `main/main.c`.
+OS's, and screens of the sliders and the circular controls. `bin/hom32 sim` and `check` run `main/main.c`.
 
 ## The semantics tree and the layout checks (`src/sem.c`, `src/host_sem.h`, `components/figos/ui/sem.h`)
 
@@ -146,7 +146,7 @@ TimeText and the EdgeButton are the OS's over it; dialogs, notifications, the to
 `expect text` and `expect target` read it.
 
 The layout checks run on it each time a screen comes to rest (a drawn frame followed by a skipped one, with no finger,
-button, transition, dialog or notification, the screen on), in every `--check` run (`make test`, `figos check`, `figos
+button, transition, dialog or notification, the screen on), in every `--check` run (`make test`, `hom32 check`, `figos
 sim`). Each problem fails the run once, with `layout-CHECK-N.png`: the screen then, the problem boxed in red and what it
 meets in amber, titled with the problem.
 
@@ -160,7 +160,7 @@ meets in amber, titled with the problem.
 | `outside-box` | drawing more than 2 px past the box the OS gave the callback (a list row, a hero, a tile's main slot): a hero's level drawing spilling across the face editor |
 
 What a check finds that is a design call, not a mistake, goes in an allow list (`--allow FILE`): `tools/host/allow.txt`
-(test.sh and bin/figos pass it). A line `check | screen |
+(test.sh and bin/hom32 pass it). A line `check | screen |
 label  # why`; `check@SIZE` matches only at that panel size. The screen and the label match as substrings, or `*`
 for any. The budgets are stricter: a `smooth`, `no stalls` or `idle` line must name the check and one screen exactly
 (the screen's `.name`), it excuses only that screen's frames, and the run prints how many frames each line excused. A
@@ -185,11 +185,11 @@ Each problem fails the run once, with `colour-CHECK-N.png` (the picture, the are
 SHOT | *` accepts one (the shot's name, or a film's `NAME+FRAME`, stands for the screen). `figos-host colour PANEL.png
 [PANEL.rgb.png] …` runs them on any pictures (another build's shots, a board shot).
 
-**Goldens by colour region** (`compare`, `make test`, `figos check`): besides ±8 a pixel and 0.1 % of them, a picture
+**Goldens by colour region** (`compare`, `make test`, `hom32 check`): besides ±8 a pixel and 0.1 % of them, a picture
 fails when a flat area of 256 px or more moved its mean colour by more than 2.5 levels in a channel: each pixel of a
 cast can be inside ±8 (the dither's amplitude), the area's colour can't. The diff shows the area boxed in blue.
 
-**The glass view** (`--glass`: shots also as `NAME.glass.png`; `figos sim --glass`: the window): each level through the
+**The glass view** (`--glass`: shots also as `NAME.glass.png`; `hom32 sim --glass`: the window): each level through the
 profile's `glass` transform (a transfer per channel, a black level, a 3 × 3 matrix to the display's primaries), encoded
 for an sRGB display. **Uncalibrated**: `"measured": false`, gamma 2.4, black 0, no matrix, until the CO5300 is measured
 (a colorimeter or photographed grey and R/G/B ramps): measured curves go in `curve_r`, `curve_g`, `curve_b` (33 points,
@@ -229,7 +229,7 @@ uint16_t gfx_host_565(const uint8_t *rgb, int x, int y);
 #endif
 ```
 
-## The simulator and the budgets (bin/figos uses these)
+## The simulator and the budgets (bin/hom32 uses these)
 
 ```bash
 build/figos-host run SCN --out DIR --budget --report r.json --contact sheet.png --record frames/ --profile P.json
@@ -238,7 +238,7 @@ build/figos-host sim [BOOT.scn] --out DIR --profile P.json --settings nvs.txt [-
 
 - `sim`: the firmware in real time on the Mac's clock and time zone, in an SDL2 window (when `sdl2-config` is found
   at build time), and/or headless. The window shows the glass at its true diameter when the Mac display's pixels per
-  inch are known (`--sim-opt ppi=N`; `bin/figos sim --ppi N`, `FIGOS_SIM_PPI`, or `~/.figos/sim/display.json`
+  inch are known (`--sim-opt ppi=N`; `bin/hom32 sim --ppi N`, `FIGOS_SIM_PPI`, or `~/.hom32/sim/display.json`
   `{"ppi": N}`; else the profile's `sim_display_ppi`, 254 for a 14-inch MacBook Pro): `glass_mm` (44.5 for the 1.75C, 31.4
   for the CrowPanel) at that density, times `zoom`; without a ppi, one panel pixel is one screen pixel. A click on the
   bezel (outside the glass) isn't a touch. On a board with a knob (caps `"knob"`, the CrowPanel) the scroll wheel turns it
@@ -246,23 +246,23 @@ build/figos-host sim [BOOT.scn] --out DIR --profile P.json --settings nvs.txt [-
   just outside the glass at its own angle round the rim, as on the device (off: faint dots). `--sim-opt finger`: the mouse as a fingertip; `glass`: the glass view;
   `pace`: the board's cadence; a Unix socket takes one command a line (the
   scenario language plus `info`, `log N`, `budgets`, `quit`), each reply ending in a line `.`. Settings live in the
-  `--settings` file. `src/sim.c`. `bin/figos` gives each checkout its own socket at a short path,
+  `--settings` file. `src/sim.c`. `bin/hom32` gives each checkout its own socket at a short path,
   `$TMPDIR/figos-HASH.sock` (`FIGOS_SIM_SOCKET` overrides it), so two checkouts' simulators run at once; the simulator
   stops with the reason when the path is over 103 bytes, another simulator answers on it, or it can't be made.
-  On Windows the socket is TCP on 127.0.0.1 and the socket file, `%TEMP%\figos-HASH.sock` from `bin/figos`, holds
+  On Windows the socket is TCP on 127.0.0.1 and the socket file, `%TEMP%\figos-HASH.sock` from `bin/hom32`, holds
   `tcp PORT PID` (`tools/board/boards.py`, `ctl_connect`, reads the port). A simulator starting there connects to the
   port an existing file names and stops with the reason when another simulator answers on it; otherwise it replaces
   the file whole (written beside it, then moved over it) and stops with the reason when it can't write or move it. At
   quit it removes the file only while the file still names its own port and process. `test_sim_socket.py` (in
   `make test`) checks this on each system.
-- `--contact-scale 1` (`figos sim --full`): the contact sheet and films at full scale (each panel pixel a sheet pixel,
+- `--contact-scale 1` (`hom32 sim --full`): the contact sheet and films at full scale (each panel pixel a sheet pixel,
   so the dither's grain shows); 2, half scale, by default.
-- Windows: the same Makefile in MSYS2's clang64 (`bin/figos` runs it there; by hand, an "MSYS2 CLANG64" shell), a
+- Windows: the same Makefile in MSYS2's clang64 (`bin/hom32` runs it there; by hand, an "MSYS2 CLANG64" shell), a
   static `figos-host.exe`, Winsock for the sockets, `src/win_compat.h` forced in for the few POSIX names MinGW lacks
   and `src/thread_clock.c` for the frame task's CPU time on every system (on Windows QueryThreadCycleTime: MinGW's
   thread clock moves in 15.6 ms ticks); the draw timing and the semantics recorder's time taken out of it read that one
   clock. `make test`
-  takes `PYTHON=` for the Python it runs (bin/figos passes its own).
+  takes `PYTHON=` for the Python it runs (bin/hom32 passes its own).
 - `--budget` / `--report`: the profile's cost model per frame (pixels sent × ns/px, the Mac's thread CPU time for the
   frame × draw_scale) and the budgets (smooth, stalls, full-screen alpha from app code, idle, frame-buffer access, heap
   growth after `open`, errors, stale pixels). **idle**: per screen, the pixels sent a second while it stands still
@@ -271,7 +271,7 @@ build/figos-host sim [BOOT.scn] --out DIR --profile P.json --settings nvs.txt [-
   `idle_px_per_s` (360,000 at 466: a change goes out in two whole frames, one per buffer, so a time in seconds is about
   two frames a second; 96,000 at 240). The report lists each screen's rate (`"idle"`). `FIGOS_HOST_IDLE_LOG=1` prints
   each frame sent at rest. `--allow FILE` (up to 4): a line `check | screen | label  # why` accepts what a check finds
-  as a design call (printed as allowed, with the why); `bin/figos` passes `allow.txt`. A budget line names
+  as a design call (printed as allowed, with the why); `bin/hom32` passes `allow.txt`. A budget line names
   one screen (above) and prints `allowed smooth: screen S, N frames drawn, M of them slow (why)`.
   `FIGOS_HOST_TIMING=warn` prints smooth, stalls and OS motion as warnings instead of failures: draw_scale is a factor
   for the reference Mac (a 14-inch MacBook Pro), so on a machine of another speed (a slower or busy computer) those say little.
@@ -300,7 +300,7 @@ build/figos-host sim [BOOT.scn] --out DIR --profile P.json --settings nvs.txt [-
   frame over `stall_ms` (100). The harness's own work (the semantics tree, a glyph's rasterising) is taken out of the
   Mac's time.
 - `--pace`: the frame loop waits for each frame's modelled refresh edge (the fake clock moves as the board's would); a
-  recording then has one picture per refresh (`fps.txt`: 59.4) so a GIF plays at the board's cadence. `figos sim SCN`
+  recording then has one picture per refresh (`fps.txt`: 59.4) so a GIF plays at the board's cadence. `hom32 sim SCN`
   makes its films, GIF and MP4 from a second, paced run; shots, goldens and budgets come from the unpaced one.
   `--sim-opt pace`: the window at the board's cadence.
 - `--frames FILE`: each frame's `frame t mac_draw_us px moving screen`; `figos-host model FILE --profile P.json` runs
@@ -337,7 +337,7 @@ tools/host/
   stubs/, stubs-net/ ESP-IDF headers
   scenarios/         the system's 18 scenarios (below), on every board
   scenarios-240/     p9-knob, run on the CrowPanel's profile
-  scenarios-480/     the hub's twelve, p15-tour and p15-memory-card: BOARD=waveshare-c6-amoled-2.16
+  scenarios-480/     the hub's own, p15-tour and p15-memory-card: BOARD=waveshare-c6-amoled-2.16
   mistakes/          the mistakes the harness must catch
   golden/            reference PNGs
 ```
@@ -360,6 +360,7 @@ Each file's first lines say what it covers. The hub's own, in `scenarios-480/`:
 | `h9-switch` | a light and a plug switched by a press, two or a hold, from the dark, under an alert, on the light's page; one that doesn't answer, one removed |
 | `h10-language` | Settings › Language: English and Spanish, the hub's own names and rooms with it and the user's never; the pages in Spanish, a power cut, back |
 | `h10-safe-mode` | safe mode in the user's language from its first screen |
+| `h11-start` | the start: HOM32 and its ring while Wi-Fi joins, then the clock (`boot set splash 1`: the other scenarios begin on the clock) |
 | `p15-tour`, `p15-memory-card` | the gesture tour on the square glass, with its third button; Settings › Memory card |
 
 The system's, in `scenarios/`:

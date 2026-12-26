@@ -1,3 +1,7 @@
+HOM32
+A home hub made from figOS (https://github.com/lcoutodemos/figOS), changed: its files under components/figos, tools, web, bin and
+docs are figOS's or derive from them. HOM32 is not made or endorsed by the figOS project.
+
 figOS
 Copyright 2026 The figOS Authors
 

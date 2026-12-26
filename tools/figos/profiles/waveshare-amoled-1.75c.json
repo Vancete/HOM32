@@ -12,7 +12,7 @@
   "display": { "width": 466, "height": 466, "shape": "round", "corner_px": 0, "panel": "CO5300 AMOLED", "bus": "QSPI 80 MHz",
                "color": "RGB565 on the wire, RGB888 frame in PSRAM", "dp_per_px": 0.5,
                "glass_mm": 44.5, "glass_note": "the round glass's diameter, across which the 466 px show (an estimate; to measure on the board)",
-               "sim_display_ppi": 254, "sim_display_note": "the Mac display's pixels per inch the simulator's window assumes until set (bin/figos sim --ppi, FIGOS_SIM_PPI or ~/.figos/sim/display.json): 254 is a 14-inch MacBook Pro's" },
+               "sim_display_ppi": 254, "sim_display_note": "the Mac display's pixels per inch the simulator's window assumes until set (bin/hom32 sim --ppi, FIGOS_SIM_PPI or ~/.hom32/sim/display.json): 254 is a 14-inch MacBook Pro's" },
   "inputs": { "touch": "CST9217 (polled once a frame today)", "buttons": ["top", "bottom"], "rotary": null, "crown": null },
   "sensors": ["QMI8658 IMU", "AXP2101 battery"],
   "imu": { "chip": "QMI8658", "axes": "-y+x+z",
@@ -39,7 +39,7 @@
   "radio": ["Wi-Fi 4", "BLE 5"],
   "glass": {
     "measured": false,
-    "note": "the glass view (figos-host --glass, figos sim --glass): UNCALIBRATED. An AMOLED's typical gamma 2.4 (low levels darker than sRGB's 2.2), black 0, no primaries matrix. To calibrate: photograph or measure grey and R/G/B ramps on the CO5300 (console's colour ramps, or a scenario of ramps), put the transfer per channel in curve_r, curve_g, curve_b (33 points, 0-1 linear light at codes 0, 8, ... 256: they replace gamma) and the panel-to-sRGB primaries in matrix, and set measured true",
+    "note": "the glass view (figos-host --glass, hom32 sim --glass): UNCALIBRATED. An AMOLED's typical gamma 2.4 (low levels darker than sRGB's 2.2), black 0, no primaries matrix. To calibrate: photograph or measure grey and R/G/B ramps on the CO5300 (console's colour ramps, or a scenario of ramps), put the transfer per channel in curve_r, curve_g, curve_b (33 points, 0-1 linear light at codes 0, 8, ... 256: they replace gamma) and the panel-to-sRGB primaries in matrix, and set measured true",
     "gamma": 2.4,
     "black": 0,
     "matrix": [1, 0, 0, 0, 1, 0, 0, 0, 1]

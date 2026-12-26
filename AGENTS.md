@@ -1,10 +1,14 @@
-# AGENTS.md: working on the home hub
+# AGENTS.md: working on HOM32
 
-This file is for a coding agent (Claude Code, Codex or another) and for people changing this firmware. It is a small
+This file is for a coding agent (Claude Code, Codex or another) and for people changing this firmware. HOM32 is a small
 home automation hub: a Zigbee coordinator with a touch screen, on the **Waveshare ESP32-C6-Touch-AMOLED-2.16** (480 × 480
 square AMOLED, three buttons, no PSRAM). It is built on figOS, a small-screen OS in C that looks and moves like Wear OS 6.
 There are no apps to install and no launcher: one firmware, whose screens are in `components/figos/hub`. figOS's two
 ESP32-S3 boards still build; they have no 802.15.4 radio, so their hub has no devices.
+
+**Names.** The product is HOM32: that is what the screen, the commands (`bin/hom32`) and the documents call it. What came from
+figOS keeps its names in the code: `components/figos`, the prefix `fig_`, the variables `FIGOS_*`. Nothing the user sees says
+figOS, except where it is credited (README, NOTICE, TRADEMARKS).
 
 ## Rules at a glance
 
@@ -23,18 +27,18 @@ ESP32-S3 boards still build; they have no 802.15.4 radio, so their hub has no de
 8. Memory is about 200 KB in all. Make a buffer when its page opens, free it once the page has left, handle NULL.
 9. Every word on screen goes through `TR` and has its Spanish ([Words](#words-and-languages-fig_langh)); `tools/check-lang.py` says what's missing.
 10. A change to a screen has a scenario that plays it (`tools/host/scenarios-480/h*.scn`), and you have looked at its sheet.
-11. `bin/figos check` passes before a change is done.
+11. `bin/hom32 check` passes before a change is done.
 
 ## What is where
 
 | Path | What |
 | --- | --- |
 | `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the water and smoke alarm), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
-| `components/figos/sys/` | the system: `os.c` (the frame loop), `nav.c` (screens), `face.c`, `home.c`, `settings_app.c`, `bright.c` (the brightness and its curve), `buttons.c` (what the buttons do), `wifi_ui.c`, `lang_ui.c` (the language), `keyboard.c`, `qs.c` (quick settings), `recovery.c`, `tour.c` … |
+| `components/figos/sys/` | the system: `os.c` (the frame loop), `nav.c` (screens), `face.c`, `home.c`, `settings_app.c`, `bright.c` (the brightness and its curve), `buttons.c` (what the buttons do), `wifi_ui.c`, `lang_ui.c` (the language), `keyboard.c`, `qs.c` (quick settings), `recovery.c`, `splash.c` (HOM32 and a ring while Wi-Fi brings the time), `tour.c` … |
 | `components/figos/ui/` | the toolkit: lists, dialogs, sliders, the circular controls, the top bar, the glass's outline |
 | `components/figos/core/` | the boards, drawing (`gfx_bands.c` on the C6), text, theme, audio, settings, store, Wi-Fi, the things (`things.c`), the radio's scan (`radio.c`), the words' Spanish (`lang_es.c`), the console |
 | `components/figos/include/` | the public headers; `figos.h` brings them all |
-| `main/main.c` | registers the hub and starts figOS |
+| `main/main.c` | registers the hub and starts the system |
 | `tools/host/` | the simulator and the tests ([tools/host/README.md](tools/host/README.md)) |
 | `design/os/hub.md` | how the hub and its Zigbee side work, and why |
 | `design/os/esp32-c6.md` | the board, drawing without a frame buffer, memory, flash |
@@ -44,29 +48,29 @@ ESP32-S3 boards still build; they have no 802.15.4 radio, so their hub has no de
 You do not need the board. The simulator runs the whole firmware on Windows or macOS, with its Zigbee devices played.
 
 ```bash
-bin/figos sim                          # a window: mouse = finger, Up/Down = buttons, Esc quits
-bin/figos sim h1-devices               # a scenario, headless: the contact sheet, films, a GIF, the budgets
-bin/figos sim --headless &             # driven by you:
-bin/figos dev zb add bulb              #   a made-up device that wants to join (below)
-bin/figos dev open home
-bin/figos dev touch Add device         #   a tap on the words
-bin/figos dev shot after               #   → ok /…/after.png (open it to look)
-bin/figos dev quit
-bin/figos check --quick                # lint + the hub's scenarios against the checks and budgets
-bin/figos check                        # the same + the harness's tests for the three boards, side by side
+bin/hom32 sim                          # a window: mouse = finger, Up/Down = buttons, Esc quits
+bin/hom32 sim h1-devices               # a scenario, headless: the contact sheet, films, a GIF, the budgets
+bin/hom32 sim --headless &             # driven by you:
+bin/hom32 dev zb add bulb              #   a made-up device that wants to join (below)
+bin/hom32 dev open home
+bin/hom32 dev touch Add device         #   a tap on the words
+bin/hom32 dev shot after               #   → ok /…/after.png (open it to look)
+bin/hom32 dev quit
+bin/hom32 check --quick                # lint + the hub's scenarios against the checks and budgets
+bin/hom32 check                        # the same + the harness's tests for the three boards, side by side
 ```
 
-On Windows write `bin\figos`. Run them from the repository root; the paths they print are absolute, and the PNGs are there
-to be looked at. Every change goes edit → `bin/figos sim SCENARIO` → look at the sheet → fix → repeat. An MCP server has the
-same verbs: `bin/figos mcp`.
+On Windows write `bin\hom32`. Run them from the repository root; the paths they print are absolute, and the PNGs are there
+to be looked at. Every change goes edit → `bin/hom32 sim SCENARIO` → look at the sheet → fix → repeat. An MCP server has the
+same verbs: `bin/hom32 mcp`.
 
 **With the board plugged in, look at it too.** The same words work on it:
 
 ```bash
-bin/figos dev --target board open home
-bin/figos dev --target board shot home          # what was sent to the panel
-bin/figos dev --target board console zb         # the network and its devices
-bin/figos-board flash                           # build and flash (told apart from other boards by its chip)
+bin/hom32 dev --target board open home
+bin/hom32 dev --target board shot home          # what was sent to the panel
+bin/hom32 dev --target board console zb         # the network and its devices
+bin/hom32-board flash                           # build and flash (told apart from other boards by its chip)
 ```
 
 When a person sees something a shot doesn't, believe them.
@@ -166,7 +170,7 @@ or rectangle clipped by the edge. Use, in this order:
 **Its content**: an icon alone, or a label of one or two words (11 characters at most: the lint fails more), or both when
 they fit. Pick one form and keep it in every state.
 The bowl keeps its shape under every transform (push, sheet, page, dialog) and state. A wide pill whose bottom reaches
-the last 50 px of a screen at rest is logged as an error at run time (so `figos check` fails), and the lint fails a
+the last 50 px of a screen at rest is logged as an error at run time (so `hom32 check` fails), and the lint fails a
 wide `fig_rrect`/`fig_button_draw` written there. A list's ordinary last row needn't be an EdgeButton; its action is.
 
 There is no back button: back is the swipe.
@@ -191,7 +195,7 @@ the right of the face; `fig_notify_with` copies up to 32 bytes for `on_tap`).
 
 ```c
 static const fig_screen_t HOME = {
-    .name = "name",                      // shows in figos dev info and the budgets' report
+    .name = "name",                      // shows in hom32 dev info and the budgets' report
     .app = &NAME_APP,                    // its colours and buttons
     .time = false,                       // TimeText: the hub's devices and the system's screens show it
     .enter = home_enter,                 // pushed (build lists here)
@@ -234,7 +238,7 @@ the OS takes (it is told by `raw(false)` + `fig_nav_raw_cancel()`).
 `.moving_box(int box[4])` (screen px at rest, everything it may touch; false: nothing now). While the screen is on top
 and still and nothing else changed (the OS hashes the frame without the moving part), the OS redraws and sends only that
 box and the last frame's: a slider's edge sends its band alone. Anything else that changes (TimeText's minute, a press, a dialog, a transition) gets a whole frame.
-`figos check` compares every scenario frame by frame with a full re-render.
+`hom32 check` compares every scenario frame by frame with a full re-render.
 **Several moving parts far apart** (a ball at the rim and a score in the middle): `.moving_boxes = boxes` with
 `int boxes(int b[][4], int max)` (up to `FIG_MOVING_MAX`) instead of `.moving_box`; each box (and last frame's) is
 redrawn under its own clip in one frame and sent on its own, near ones merged, at most 3 a frame.
@@ -292,7 +296,7 @@ the hub has none.
 | Pill slider, rim slider, split card | `fig_pill_t`, `fig_rim_slider_t`, `fig_split` (`fig_pill.h`; below) |
 | Carousel, dot dial, twin wheels, mode dial, thermostat, completing ring, slice chart, cross pad | `fig_carousel_t`, `fig_dot_dial_t`, `fig_wheels_t`, `fig_mode_dial_t`, `fig_thermo_t`, `fig_ring_t`, `fig_slices_t`, `fig_pad_t` (`fig_circular.h`; below) |
 | ScrollIndicator, PageIndicator, LevelIndicator | `fig_scroll_indicator`, `fig_page_indicator`, `fig_level_indicator` (lists draw their own) |
-| LoadingIndicator (`fig_loading.h`) | every wait over about 0.5 s whose length isn't known: `fig_loading(f, a, cx, cy, FIG_LOADING_S/M/L, contained)` in `.draw_moving` only (never in `.draw`), `.moving_box` returning `fig_loading_box(cx, cy, size, b)`; words beside it say what it waits for ("Joining Home"), never "Loading"; contained in place of an icon's disc |
+| LoadingIndicator (`fig_loading.h`) | every wait over about 0.5 s whose length isn't known: `fig_loading(f, a, cx, cy, FIG_LOADING_S/M/L, contained)` in `.draw_moving` only (never in `.draw`), `.moving_box` returning `fig_loading_box(cx, cy, size, b)`; words beside it say what it waits for ("Joining Home"), never "Loading"; contained in place of an icon's disc. A screen given to one wait, with a word or a picture in its middle: the ring, `fig_loading_ring(f, a, cx, cy, r)` and `fig_loading_ring_box` (`sys/splash.c`) |
 | AlertDialog | `fig_alert_open(&(fig_alert_t){ .app = &NAME_APP, .icon = FIG_ICON_CLOSE, .title = "…", .text = "…", .on_confirm = yes, .on_dismiss = no })` |
 | ConfirmationDialog | `fig_confirm_show(true, "Done", &NAME_APP)` (replaces an open alert; 4 s or a tap) |
 | Close an app's alert unanswered | `fig_alert_put_away()` (its `.on_swiped` runs) |
@@ -470,7 +474,7 @@ static const char *const K[] = { TRN("Plug"), TRN("Light") };  // in a table: ma
 ```
 
 - A word new or changed: its line in `lang_es.c`, then `tools/check-lang.py --fix` (it puts the table in order and says what is missing,
-  left over or too long; `--new` prints the empty lines to fill). `make test` and `figos check` run it.
+  left over or too long; `--new` prints the empty lines to fill). `make test` and `hom32 check` run it.
 - Whole sentences, never pieces joined: another language puts them in another order. Spanish is about a quarter longer: leave
   the room, and give a buffer twice the English.
 - An EdgeButton's label is 11 letters at most in both, a confirmation's 17.
@@ -544,7 +548,7 @@ static const char *const K[] = { TRN("Plug"), TRN("Light") };  // in a table: ma
     `fig_color_dim(c, k)` takes a role toward black and keeps it opaque;
   - `FIG_PI` (`fig_gfx.h`) for angles, `FIG_REF_C` (233) for the middle of the glass.
 
-  The lint warns on a number in these places (What figos check refuses, above). A number that places something on the
+  The lint warns on a number in these places (What hom32 check refuses, above). A number that places something on the
   glass (a hero's y, a ring's radius) stays a number.
 - **Motion**: `fig_spring_t` with `fig_spring_init(&s, value, SPEC, threshold)`, `fig_spring_to`, `fig_spring_step(&s, dt)` in step;
   read `s.value` in draw. SPEC: `FIG_SPRING_WEAR_EXPRESSIVE_{FAST,DEFAULT,SLOW}_SPATIAL` (position, size: they overshoot a
@@ -564,7 +568,7 @@ touch targets are 96 px or more (`FIG_TARGET_MIN`). `FIG_W`/`FIG_H` are the pane
 
 ## Rules
 
-`figos check` enforces the ones marked ✓ (from its lint of `hub/`, or from running the scenarios).
+`hom32 check` enforces the ones marked ✓ (from its lint of `hub/`, or from running the scenarios).
 
 1. ✓ Colours only from `fig_theme()` or `fig_field()`; text only in `FIG_TYPE_*` roles; nothing that blocks
    (`vTaskDelay`, tasks, semaphores, sleeps); no raw frame, panel or `gfx_text*` calls.
@@ -590,7 +594,7 @@ A design call that a check finds goes in `tools/host/allow.txt`, with its reason
 
 ## Scenarios and commands
 
-One command a line, `#` comments. The same words go to `bin/figos dev` (a running simulator); those marked **B** also to the
+One command a line, `#` comments. The same words go to `bin/hom32 dev` (a running simulator); those marked **B** also to the
 board (`--target board`).
 
 | Command | |
@@ -623,14 +627,14 @@ rest.
 
 ```bash
 . ~/esp/esp-idf/export.sh                    # ESP-IDF 5.5.2
-bin/figos-board flash                        # build and flash for the board on USB; --board ID to choose
-bin/figos-board wifi                         # the network over USB (Improv; the password is asked, not shown)
-bin/figos-board shot out.png                 # what was sent to the panel
-bin/figos-board log 40                       # the last log lines
+bin/hom32-board flash                        # build and flash for the board on USB; --board ID to choose
+bin/hom32-board wifi                         # the network over USB (Improv; the password is asked, not shown)
+bin/hom32-board shot out.png                 # what was sent to the panel
+bin/hom32-board log 40                       # the last log lines
 FIGOS_BOARD=waveshare-c6-amoled-2.16 idf.py -B build-waveshare-c6-amoled build      # by hand
 ```
 
-The console (`bin/figos dev --target board console CMD`): `zb` (the network and its devices), `zb open [S]`, `zb close`,
+The console (`bin/hom32 dev --target board console CMD`): `zb` (the network and its devices), `zb open [S]`, `zb close`,
 `heap`, `info`, `wifi`, `radio`, `gfxprof` (where drawing's time goes), `power`, `store`, `boot`, `logs [N]`, `imu`, `card`,
 `tone`, `time`, `lang en\|es`, `safe`, `reset network|appdata|factory`, `crash …` (tests).
 
@@ -655,7 +659,7 @@ the tz default and SNTP servers, the low-battery level, the audio format, gain a
 mirroring; the codec and touch addresses and the PA pin once `managed_components/` exists). Change one side, change
 the other.
 
-New board bring-up (the console's commands go through `bin/figos dev --target board console CMD`, their output in
+New board bring-up (the console's commands go through `bin/hom32 dev --target board console CMD`, their output in
 `… log N`; record each result in the profile's `"verified"` with the date, and run `make test`):
 
 - **IMU**: `imu` prints the reading in screen axes. Lying face up z reads +1 g; standing on its 6 o'clock edge y reads +1 g;

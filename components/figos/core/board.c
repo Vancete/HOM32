@@ -427,7 +427,7 @@ void board_screen(bool on)
     if (te_ready) { if (on) gpio_intr_enable(TE_GPIO); else gpio_intr_disable(TE_GPIO); }
 }
 
-// Input played from the console (the developer kit's board driver: `bin/figos dev --target board …`; real input is
+// Input played from the console (the developer kit's board driver: `bin/hom32 dev --target board …`; real input is
 // untouched and wins nothing over it). Panel pixels, seconds. The vocabulary is the simulator's (tools/host):
 //   in tap X Y [S]             a finger for S (0.1)          in hold X Y [S]     the same, 1 s by default
 //   in drag X0 Y0 X1 Y1 S      a finger moving, resting 50 ms at the end, then lifted

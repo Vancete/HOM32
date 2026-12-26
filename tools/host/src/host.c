@@ -558,7 +558,7 @@ static void run_line(char *line)
             if (bad_jmp) { snprintf(bad_msg, sizeof bad_msg, "expect %s %s: %s", what, v, got); longjmp(*bad_jmp, 1); }
         }
     }
-    // ----- the device commands (the same words as figos dev on the board): open, home, press, swipe, film, record -----
+    // ----- the device commands (the same words as hom32 dev on the board): open, home, press, swipe, film, record -----
     else if (!strcmp(cmd, "open")) {             // open APP_ID: the app's first screen, from the face, at once
         const fig_app_t *app = NULL;
         for (int i = 0; i < fig_app_count(); i++) if (!strcmp(fig_app_at(i)->id, args)) app = fig_app_at(i);
@@ -865,7 +865,7 @@ static bool profile_load(const char *path)
     }
     if (prof.w != FIG_W || prof.h != FIG_H) {
         fprintf(stderr, "profile %s is %d × %d; this build of figOS draws %d × %d (FIG_W/FIG_H are fixed at build time: "
-                        "make SIZE=%d (or BOARD=ID) builds that size, and bin/figos picks it from the profile; design/os/multi-size.md)\n",
+                        "make SIZE=%d (or BOARD=ID) builds that size, and bin/hom32 picks it from the profile; design/os/multi-size.md)\n",
                 prof.name, prof.w, prof.h, FIG_W, FIG_H, prof.w);
         return false;
     }
@@ -887,7 +887,7 @@ static bool on_glass(int x, int y)
 //
 // A line "check | screen | label  # why": the check's name exactly (or *), the screen's name and the label as
 // substrings (or *). A problem a line matches is printed as allowed, with the why, and doesn't fail the run: for what a
-// check finds that is a design call, not a mistake. An app keeps its own in apps/NAME/allow.txt (bin/figos passes it);
+// check finds that is a design call, not a mistake. An app keeps its own in apps/NAME/allow.txt (bin/hom32 passes it);
 // figOS's own scenarios use tools/host/allow.txt.
 //
 // The budgets (smooth, no stalls, idle) take a line only when it names the check and the screen exactly ("smooth |
@@ -1059,7 +1059,7 @@ static void frame_stats(double drawUs, int px)
         film.img[film.got] = malloc(NPX * 3);
         host_panel_rgb(film.img[film.got]);
         film.h[film.got] = FIG_H;
-        // the board's estimate in runs that price frames (--budget, --report: figos sim, figos check); a plain run (make
+        // the board's estimate in runs that price frames (--budget, --report: hom32 sim, hom32 check); a plain run (make
         // test's goldens) labels the frame alone, since the estimate scales the Mac's measured time and varies run to run
         if (opt.budget || opt.report) snprintf(film.label[film.got], sizeof film.label[0], "+%d · %.0f ms · k%d", film.got * film.every, s->est_ms, s->k);
         else snprintf(film.label[film.got], sizeof film.label[0], "+%d", film.got * film.every);

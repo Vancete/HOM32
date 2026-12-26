@@ -59,7 +59,7 @@ async function open(manifest, read) {
   $("release-facts").hidden = false;
   $("pick-label").hidden = true;
   note($("release-note"), "");
-  face("figOS", `${manifest.version}, ready to install`);
+  face("HOM32", `${manifest.version}, ready to install`);
   on("s-board", true);
   $("connect").disabled = !navigator.serial;
   // a board connected for the last release is judged again for this one
@@ -105,7 +105,7 @@ function letGo() {
 }
 
 const STATES = {
-  other: "No figOS", figos: "figOS, this layout", "figos-old-layout": "figOS, an older layout",
+  other: "No HOM32", figos: "HOM32, this layout", "figos-old-layout": "HOM32, an older layout",
   "wrong-chip": "Not supported", "small-flash": "Not supported", "other-board": "Another board's release",
 };
 
@@ -156,7 +156,7 @@ $("connect").addEventListener("click", async () => {
     if (report.refuse) await letGo();
   } catch (e) {
     $("connect").disabled = false;
-    if (e?.name === "NotFoundError") { face("figOS", "No board chosen"); return; }
+    if (e?.name === "NotFoundError") { face("HOM32", "No board chosen"); return; }
     face("Stopped", "No answer from the board", 0, "bad");
     note($("board-note"), "Unplug the board and its battery, plug it in again, and connect again.", "warn");
   }
@@ -197,7 +197,7 @@ async function install(mode) {
     await loader.after("hard_reset");
     await transport.disconnect();
     board = null;
-    face("Done", `figOS ${m.version} is starting on the board`, 1, "ok");
+    face("Done", `HOM32 ${m.version} is starting on the board`, 1, "ok");
     note($("install-note"), mode === "update" ? "Updated. Your settings and data are on the board." : "Installed. The board shows a tour on its first start.", "good");
     on("s-wifi", true);
     $("connect").disabled = false;
@@ -273,7 +273,7 @@ $("wifi-connect").addEventListener("click", async () => {
   if (board) await letGo();
   note($("wifi-result"), "Connecting…");
   const st = await wifiOpen(port, 8);
-  if (st === null) { note($("wifi-result"), "The board didn't answer Improv: it may run an older figOS. Update it first, or use bin/figos-board wifi.", "warn"); return; }
+  if (st === null) { note($("wifi-result"), "The board didn't answer Improv: it may run an older HOM32. Update it first, or use bin/hom32-board wifi.", "warn"); return; }
   await wifiShow(st);
 });
 
@@ -306,5 +306,5 @@ for (const el of document.querySelectorAll(".mode")) {
 }
 
 if (!navigator.serial) $("browser").hidden = false;
-else on("s-wifi", true);                     // (a board that already runs figOS can take Wi-Fi without an install)
+else on("s-wifi", true);                     // (a board that already runs HOM32 can take Wi-Fi without an install)
 loadFromSite();

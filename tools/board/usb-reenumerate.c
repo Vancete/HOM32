@@ -1,4 +1,4 @@
-// A USB reset of the board from the Mac (figos-board recover, esptool's retries): the serial channel can be dead while
+// A USB reset of the board from the Mac (hom32-board recover, esptool's retries): the serial channel can be dead while
 // the firmware runs and control requests answer; re-enumerating brings it back without touching the chip.
 // clang -framework IOKit -framework CoreFoundation usb-reenumerate.c -o usb-reenumerate
 #include <CoreFoundation/CoreFoundation.h>

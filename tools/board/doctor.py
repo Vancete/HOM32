@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""bin/figos doctor: is this computer ready for figOS, and the exact command for each thing that isn't.
+"""bin/hom32 doctor: is this computer ready for HOM32, and the exact command for each thing that isn't.
 
-  figos doctor [--board] [--port PORT] [--probe] [--json]
+  hom32 doctor [--board] [--port PORT] [--probe] [--json]
 
 Two parts: the simulator (Python, a C compiler, zlib, SDL2 …) and the board (ESP-IDF 5.5.2, esptool, pyserial, the
 port). The simulator needs no ESP-IDF. Without --board it exits 1 only when the simulator isn't ready, and the board's
@@ -16,12 +16,12 @@ _spec = importlib.util.spec_from_file_location('figos_boards', os.path.join(HERE
 boards = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(boards)
 
-IDF_PIN = '5.5.2'            # the ESP-IDF version figOS is built and tested with; dependencies.lock was solved with it
+IDF_PIN = '5.5.2'            # the ESP-IDF version HOM32 is built and tested with; dependencies.lock was solved with it
 OK, FAIL, WARN = 'ok', 'FAIL', 'warn'
 MAC = sys.platform == 'darwin'
 WIN = sys.platform == 'win32'
 MSYS2 = os.environ.get('MSYS2_ROOT') or r'C:\msys64'
-# the simulator's tools on Windows: MSYS2's clang64 packages (bin/figos runs make there)
+# the simulator's tools on Windows: MSYS2's clang64 packages (bin/hom32 runs make there)
 MSYS2_PACKAGES = ('make vim mingw-w64-clang-x86_64-clang mingw-w64-clang-x86_64-SDL2 mingw-w64-clang-x86_64-zlib '
                   'mingw-w64-clang-x86_64-curl mingw-w64-clang-x86_64-ffmpeg mingw-w64-clang-x86_64-resvg')
 
@@ -74,7 +74,7 @@ def check_idf(add):
         add('ESP-IDF', FAIL, f'none at {path} (IDF_PATH to use another folder)', install); return
     if v != IDF_PIN:
         sep = '; ' if WIN else ' && '
-        add('ESP-IDF', FAIL, f'{v} at {path}; figOS is pinned to {IDF_PIN}',
+        add('ESP-IDF', FAIL, f'{v} at {path}; HOM32 is pinned to {IDF_PIN}',
             sep.join([f'git -C {path} fetch --depth 1 origin tag v{IDF_PIN}', f'git -C {path} checkout v{IDF_PIN}',
                       f'git -C {path} submodule update --init --recursive --depth 1', inst]))
         return
@@ -148,7 +148,7 @@ def linux_install(what):
 
 
 def check_msys2(add):
-    """Windows: the simulator and the tests build in MSYS2's clang64 (bin/figos finds it at C:\\msys64, or MSYS2_ROOT)."""
+    """Windows: the simulator and the tests build in MSYS2's clang64 (bin/hom32 finds it at C:\\msys64, or MSYS2_ROOT)."""
     pacman = os.path.join(MSYS2, 'usr', 'bin', 'pacman.exe')
     install = f'{pacman} -S --needed --noconfirm {MSYS2_PACKAGES}'
     if not os.path.isfile(pacman):
@@ -171,12 +171,12 @@ def check_board(add, explicit, probe, listing=None):
     try: port = boards.pick(explicit, found)
     except boards.BoardError as e:
         if e.code == boards.EXIT_SEVERAL:
-            add('Board', FAIL, str(e), f'bin/figos doctor --port {found[0]}')
+            add('Board', FAIL, str(e), f'bin/hom32 doctor --port {found[0]}')
         else:
             add('Board', WARN, 'none on USB: fine for the simulator', fix_none)
         return None
     if not boards.port_exists(port):
-        add('Board', FAIL, f'{port} does not exist', 'bin/figos-board ports'); return None
+        add('Board', FAIL, f'{port} does not exist', 'bin/hom32-board ports'); return None
     if not WIN and not os.access(port, os.R_OK | os.W_OK):
         group = 'dialout'                       # the serial device's group: dialout on Debian and Fedora, uucp on Arch
         try:
@@ -186,12 +186,12 @@ def check_board(add, explicit, probe, listing=None):
         add('Board', FAIL, f'{port}: no permission to use it', f'sudo usermod -aG {group} "$USER"   # then log out and in again'); return None
     add('Board', OK, f'{port} (not opened)' if not probe else port)
     if probe:
-        v = run(sys.executable, os.path.join(FIGOS, 'bin', 'figos-board'), '--port', port, 'version')
-        add('Firmware', OK if v else WARN, v or 'no answer from the console', None if v else 'bin/figos-board log')
+        v = run(sys.executable, os.path.join(FIGOS, 'bin', 'hom32-board'), '--port', port, 'version')
+        add('Firmware', OK if v else WARN, v or 'no answer from the console', None if v else 'bin/hom32-board log')
     return port
 
 
-SECTIONS = (('simulator', 'Simulator', 'the simulator and the tests (bin/figos sim, check)'),
+SECTIONS = (('simulator', 'Simulator', 'the simulator and the tests (bin/hom32 sim, check)'),
             ('board', 'Board', 'building for a board and flashing it (ESP-IDF)'))
 
 
@@ -222,13 +222,13 @@ def main(argv):
     if sim_bad:
         print(f'The simulator is not ready: {things(len(sim_bad))} to fix under Simulator.')
     else:
-        print('The simulator is ready: bin/figos sim')
+        print('The simulator is ready: bin/hom32 sim')
     idf_bad = [r for r in board_bad if r['name'] != 'Board']
     if not board_bad:
-        print('The board tools are ready: bin/figos-board flash')
+        print('The board tools are ready: bin/hom32-board flash')
     elif idf_bad and not board:
         print(f'ESP-IDF {IDF_PIN} is needed only to build for a board: the fixes are under Board '
-              f'(bin/figos doctor --board exits 1 until they are done).')
+              f'(bin/hom32 doctor --board exits 1 until they are done).')
     else:
         print(f'The board tools are not ready: {things(len(board_bad))} to fix under Board.')
     return 1 if bad else 0

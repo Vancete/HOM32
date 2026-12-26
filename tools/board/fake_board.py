@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A board with no board, for the capture tools: it plays the serial reader (FIGOS_BOARD_DIR's serial.in, serial.log,
-serial.pid) and the firmware's console, so bin/figos-board and `bin/figos dev --target board` run unchanged.
+serial.pid) and the firmware's console, so bin/hom32-board and `bin/hom32 dev --target board` run unchanged.
 
   tools/board/fake_board.py [--sim] [--damage N]
 
@@ -20,7 +20,7 @@ D = os.environ['FIGOS_BOARD_DIR']                     # (required: this must nev
 damage = int(sys.argv[sys.argv.index('--damage') + 1]) if '--damage' in sys.argv else 0
 use_sim = '--sim' in sys.argv
 legacy = '--legacy' in sys.argv        # firmware before the shadow: @R rows of RGB888, no `panel`
-SOCK = os.path.expanduser(os.path.join('~', '.figos', 'sim', 'ctl.sock'))
+SOCK = os.path.expanduser(os.path.join('~', '.hom32', 'sim', 'ctl.sock'))
 
 
 def sim(line):

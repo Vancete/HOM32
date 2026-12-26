@@ -3,18 +3,18 @@
 A static page: esptool-js over Web Serial writes a release to the board from Chrome or Edge on a computer. Nothing here is deployed; it runs from your own machine.
 
 ```bash
-bin/figos web --release dist/figos-0.1.0-waveshare-c6-amoled-2.16     # http://localhost:8823, serving that release folder
+bin/hom32 web --release dist/figos-0.1.0-waveshare-c6-amoled-2.16     # http://localhost:8823, serving that release folder
 ```
 
 The page reads `releases/latest/manifest.json` from its own site, or `?manifest=PATH` (same site only), or a release folder you open from disk. Every image is checked against its SHA-256 before the board is touched, and read back by MD5 after writing.
 
 | Choice | When | What it writes |
 | --- | --- | --- |
-| First install | no figOS on the board | erases the whole flash, then the partition images |
-| Update | figOS with the same partition table | the partition images only; `nvs`, `storage`, `figstore` and every other partition stay |
+| First install | no HOM32 on the board | erases the whole flash, then the partition images |
+| Update | HOM32 with the same partition table | the partition images only; `nvs`, `storage`, `figstore` and every other partition stay |
 | Factory erase | any board, after typing `erase` | erases the whole flash, then the partition images |
 
-An update needs the board's partition table to equal the release's. A board on an older layout is told to use `bin/figos-board migrate`, which keeps its data. A wrong chip or a flash smaller than the release needs is refused before anything is written. The page never writes the merged image: it would cover `nvs` at 0x9000.
+An update needs the board's partition table to equal the release's. A board on an older layout is told to use `bin/hom32-board migrate`, which keeps its data. A wrong chip or a flash smaller than the release needs is refused before anything is written. The page never writes the merged image: it would cover `nvs` at 0x9000.
 
 Tested browsers: none against a board yet. Web Serial exists in Chrome and Edge on macOS, Linux and Windows. It doesn't exist in Safari, Firefox or on phones.
 
@@ -34,7 +34,7 @@ esptool.py --chip esp32c6 -p PORT erase_flash                    # first install
 
 After an install the page waits for the board to start, asks it over the same cable which networks it sees (Improv
 Wi-Fi, `improv.js`; the firmware's side is `components/figos/core/improv.c`), and sends the one picked with its
-password. The board says whether it joined; it saves the network only then. For a board that already runs figOS,
+password. The board says whether it joined; it saves the network only then. For a board that already runs HOM32,
 "Connect for Wi-Fi" does the same without installing. Releases say `"improv": true` in the manifest. Without a
 computer, the password is typed on the board's own screen (Settings › Wi-Fi).
 

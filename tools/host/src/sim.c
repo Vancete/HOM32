@@ -1,6 +1,6 @@
 // The simulator: the whole firmware (the OS, its apps, main.c) running in real time on the Mac, shown in a window at
 // the panel's true pixel size and/or driven over a control socket, with the same command words as a scenario and as
-// figos dev on the board (tap, drag, swipe, press, button, wait, shot, film, record, open, home, info, log).
+// hom32 dev on the board (tap, drag, swipe, press, button, wait, shot, film, record, open, home, info, log).
 //
 //   window:  the mouse is the finger; Up or T holds the top button, Down or B the bottom one; W A S D tilt the
 //            accelerometer, Space shakes it; the scroll wheel goes to the apps' extensions (host_ext.h), or on a board
@@ -8,7 +8,7 @@
 //            screenshot, R starts and stops a recording (frames for a GIF); Esc quits. The bezel turns red for a moment after a frame the
 //            profile's cost model says would miss its budget on the device. A board with LEDs (caps "leds") shows them
 //            round the glass, each at its place (fig_leds_angle), as glows (leds_view.c).
-//   socket:  a Unix socket (bin/figos passes one per checkout: $TMPDIR/figos-HASH.sock; without socket=, $TMPDIR/figos-sim.sock):
+//   socket:  a Unix socket (bin/hom32 passes one per checkout: $TMPDIR/figos-HASH.sock; without socket=, $TMPDIR/figos-sim.sock):
 //            one command a line; each reply is lines ending with ".". A path that doesn't fit (104 bytes on macOS) or a socket
 //            that can't be made stops the simulator with the reason.
 //            On Windows (no Unix sockets from Python there) a TCP socket on 127.0.0.1 instead, its port written into
@@ -63,7 +63,7 @@ void host_sim_opt(const char *kv)
     else if (!strncmp(kv, "socket=", 7)) snprintf(so.sock, sizeof so.sock, "%s", kv + 7);
     else if (!strncmp(kv, "zoom=", 5)) so.zoom = (float)atof(kv + 5);
     else if (!strcmp(kv, "glass")) so.glass = true;
-    else if (!strncmp(kv, "ppi=", 4)) so.ppi = (float)atof(kv + 4);    // the Mac display's real pixels per inch (one setting: bin/figos)
+    else if (!strncmp(kv, "ppi=", 4)) so.ppi = (float)atof(kv + 4);    // the Mac display's real pixels per inch (one setting: bin/hom32)
     else if (!strcmp(kv, "finger")) host_in.finger = true;                // the mouse as a fingertip (board_host.c)     // the window through the glass view (colour.c; uncalibrated)
     else if (!strcmp(kv, "pace")) { extern void host_pace_on(void); host_pace_on(); }   // frames at the board's cadence (the cost model's)
     else fprintf(stderr, "sim: unknown option %s\n", kv);
@@ -131,13 +131,13 @@ static void window_open(void)
 #endif
     if (SDL_Init(SDL_INIT_VIDEO) != 0) { fprintf(stderr, "sim: no window (%s): running headless\n", SDL_GetError()); so.headless = true; return; }
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
-    win = SDL_CreateWindow("figOS", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, FIG_W, FIG_H, SDL_WINDOW_ALLOW_HIGHDPI);
+    win = SDL_CreateWindow("HOM32", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, FIG_W, FIG_H, SDL_WINDOW_ALLOW_HIGHDPI);
     ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_ACCELERATED);
     int ow, oh;
     SDL_GetRendererOutputSize(ren, &ow, &oh);
     float dpr = (float)ow / FIG_W;                       // device pixels per point (2 on a Retina display)
     // the glass at its true diameter: the profile's glass_mm at the display's real pixels per inch (ppi=, from
-    // FIGOS_SIM_PPI or bin/figos's setting; without one, one panel pixel = one screen pixel), times zoom
+    // FIGOS_SIM_PPI or bin/hom32's setting; without one, one panel pixel = one screen pixel), times zoom
     extern double host_glass_mm(void);
     float devpx = so.ppi > 0 && host_glass_mm() > 0 ? (float)(host_glass_mm() / 25.4 * so.ppi) : FIG_W;
     int pts = (int)lroundf(devpx / dpr * so.zoom);
@@ -263,7 +263,7 @@ static void window_pump(void)
     if (host_now() - titleT > 0.5) {
         titleT = host_now();
         char t[160];
-        snprintf(t, sizeof t, "figOS · %s · %.1f ms est%s%s", screen, est, est > budget ? " · SLOW" : "", recording ? " · REC" : "");
+        snprintf(t, sizeof t, "HOM32 · %s · %.1f ms est%s%s", screen, est, est > budget ? " · SLOW" : "", recording ? " · REC" : "");
         SDL_SetWindowTitle(win, t);
     }
 }
@@ -295,7 +295,7 @@ static void socket_open(void)
         struct sockaddr_in pa = { .sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK), .sin_port = htons((u_short)oldPort) };
         bool live = probe != INVALID_SOCKET && connect(probe, (struct sockaddr *)&pa, sizeof pa) == 0;
         if (probe != INVALID_SOCKET) closesocket(probe);
-        if (live) { fprintf(stderr, "sim: another simulator answers on %s (port %d): stop it first (bin/figos dev quit)\n", so.sock, oldPort); exit(2); }
+        if (live) { fprintf(stderr, "sim: another simulator answers on %s (port %d): stop it first (bin/hom32 dev quit)\n", so.sock, oldPort); exit(2); }
     }
     lsock = (int)socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
     struct sockaddr_in a = { .sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };   // port 0: the system picks
@@ -328,7 +328,7 @@ static void socket_open(void)
     // a socket another simulator still answers on is that one's: stop rather than take it
     int probe = socket(AF_UNIX, SOCK_STREAM, 0);
     if (probe >= 0 && connect(probe, (struct sockaddr *)&a, sizeof a) == 0) {
-        fprintf(stderr, "sim: another simulator answers on %s: stop it first (bin/figos dev quit)\n", so.sock);
+        fprintf(stderr, "sim: another simulator answers on %s: stop it first (bin/hom32 dev quit)\n", so.sock);
         exit(2);
     }
     if (probe >= 0) close(probe);

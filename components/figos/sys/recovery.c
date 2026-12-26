@@ -160,7 +160,7 @@ bool recovery_policy_apps_healthy(fig_sysrec_t *r)
 // figOS that keeps settings of its own there (a server's address, an account) keeps them with recovery_product_key.
 static const char *const SYSTEM_KEYS[] = { "ssid", "pass", "ssid.1", "pass.1", "ssid.2", "pass.2", "ssid.3", "pass.3", "name", "bright", "bright.day", "bright.hours", "vol",
     "face.show", "face.every", "fc.col", "scr.off", "pm", "pm.ps", "pm.listen", "tz", "tz.id", "clock.24", "clock.last", "lang", "place.lat", "place.lon",
-    "place.name", "imu.axes", "seed", "pclk", "pio", "te", "fps", "dbg.grid", "tour.done", "leds", "knob.accel", "knob.cpd", "knob.dir",
+    "place.name", "imu.axes", "seed", "pclk", "pio", "te", "fps", "dbg.grid", "tour.done", "splash", "leds", "knob.accel", "knob.cpd", "knob.dir",
     "lcd.mx", "tp.mx", "tp.my", NULL };
 // This weak definition keeps none; a product's own definition replaces it.
 __attribute__((weak)) bool recovery_product_key(const char *key)
@@ -353,7 +353,7 @@ void recovery_early(void)
         else R = (fig_sysrec_t){ .version = SYSREC_VERSION };
     } else {
         R = (fig_sysrec_t){ .version = SYSREC_VERSION };
-        ESP_LOGW(TAG, "no sysrec partition (the old layout): no streak, quarantine or resets (figos-board migrate)");
+        ESP_LOGW(TAG, "no sysrec partition (the old layout): no streak, quarantine or resets (hom32-board migrate)");
     }
     bool rtcOk = rtc.magic == RTC_MAGIC && rtc.fw == fw_id();
     if (!rtcOk) rtc = (rtcrec_t){ .magic = RTC_MAGIC, .fw = fw_id() };
@@ -622,7 +622,7 @@ bool fig_reset_start(fig_reset_t kind)
     R.streak = 0; R.blame_n = 0; R.blame[0] = 0;       // (only a fault during the reset counts against it from here)
     if (!save()) {
         R.reset_kind = FIG_RESET_NONE;
-        ESP_LOGE(TAG, "no system record: the reset can't be journaled, so it isn't started (figos-board migrate)");
+        ESP_LOGE(TAG, "no system record: the reset can't be journaled, so it isn't started (hom32-board migrate)");
         return false;
     }
     ESP_LOGW(TAG, "reset %d: restarting to run it", kind);

@@ -44,7 +44,7 @@ fstore_t *fig__store(void)
     tried = true;
     if (fig_safe_mode() || fig_resetting()) return NULL;
     part_t p;
-    if (!part_open("storage", &p)) { ESP_LOGW(TAG, "no storage partition (the old layout): apps' data can't be kept (figos-board migrate)"); return NULL; }
+    if (!part_open("storage", &p)) { ESP_LOGW(TAG, "no storage partition (the old layout): apps' data can't be kept (hom32-board migrate)"); return NULL; }
     int64_t t0 = esp_timer_get_time();
     S = fstore_open(&p);
     if (!S) { ESP_LOGE(TAG, "the store couldn't be opened"); return NULL; }

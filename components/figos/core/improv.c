@@ -109,7 +109,7 @@ static void rpc(const uint8_t *d, int n)
 #else
         const char *chip = "ESP32-S3";
 #endif
-        const char *s[4] = { "figOS", FIG_OS_VERSION, chip, fig__device_name() };
+        const char *s[4] = { "HOM32", FIG_OS_VERSION, chip, fig__device_name() };
         result(RPC_INFO, s, 4);
         return;
     }

@@ -101,7 +101,7 @@ static void touch_held(void);         // (below) the same for one held still til
 // state the frame being drawn reads, and on the board the frame loop runs on one core while the console's and the
 // HTTPS client's tasks run on the other. A call from any other task (an app's console command, a task of its own) is
 // a bug: on the board it is logged (ESP_LOGE) and done at the start of the next frame, on the frame loop; on the host
-// (tools/host) the run stops with the call and the task named, so `figos check` and `make test` fail on it.
+// (tools/host) the run stops with the call and the task named, so `hom32 check` and `make test` fail on it.
 static TaskHandle_t loopTask;
 void fig__loop_task_set(void) { loopTask = xTaskGetCurrentTaskHandle(); }
 #ifdef HOST

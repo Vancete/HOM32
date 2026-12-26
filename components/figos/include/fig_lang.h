@@ -8,7 +8,7 @@
 //     TRC("light", "On")                                        // one English word, two Spanish ones: which is meant
 //     static const char *const K[] = { TRN("Plug"), … };  TR(K[i])      // a table: marked there, put in words when drawn
 //
-// tools/check-lang.py (part of make test and of figos check) fails a word with no Spanish, one drawn without TR, and a
+// tools/check-lang.py (part of make test and of hom32 check) fails a word with no Spanish, one drawn without TR, and a
 // translation that prints other values than its English.
 #pragma once
 #include <stdint.h>
