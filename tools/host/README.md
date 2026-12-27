@@ -270,7 +270,7 @@ build/figos-host sim [BOOT.scn] --out DIR --profile P.json --settings nvs.txt [-
   frame × draw_scale) and the budgets (smooth, stalls, full-screen alpha from app code, idle, frame-buffer access, heap
   growth after `open`, errors, stale pixels). **idle**: per screen, the pixels sent a second while it stands still
   (from 2 s after the last touch, button, tilt, transition, dialog or notification; a frame that redrew only the
-  screen's `.draw_moving` part doesn't count), over the time at rest plus a second; at most the profile's
+  screen's `.draw_moving` part doesn't count, nor one with the yellow edge of a notice), over the time at rest plus a second; at most the profile's
   `idle_px_per_s` (360,000 at 466: a change goes out in two whole frames, one per buffer, so a time in seconds is about
   two frames a second; 96,000 at 240). The report lists each screen's rate (`"idle"`). `FIGOS_HOST_IDLE_LOG=1` prints
   each frame sent at rest. `--allow FILE` (up to 4): a line `check | screen | label  # why` accepts what a check finds

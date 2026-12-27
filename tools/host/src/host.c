@@ -1024,7 +1024,8 @@ static void frame_stats(double drawUs, int px)
     if (getenv("FIGOS_HOST_FRAME_LOG")) fprintf(stderr, "F %d t %.3f us %.0f gl %d px %d est %.1f k %d shown %.1f scr %s what %s\n", frame, s->t, drawUs, s->glyphs, px, s->est_ms, s->k, s->shown_ms, s->screen, s->what);
     if (opt.frames) fprintf(opt.frames, "%d %.3f %.1f %d %d %s\n", frame, s->t, drawUs, px, s->moving, s->screen);
     {   // at rest (the idle budget): a second since the last input, transition or dialog; a frame that redrew only the
-        // screen's declared moving part (.draw_moving: a ball, a slider's edge) is motion, not rest
+        // screen's declared moving part (.draw_moving: a ball, a slider's edge) is motion, not rest; nor is the glass's
+        // edge while it swells over a notice that waits (sys/notify.c)
         static double busyAt;
         static int retainedWas;
         extern int fig__retained_frames;
@@ -1040,7 +1041,8 @@ static void frame_stats(double drawUs, int px)
         bool turned = host_in.knob_turns != turnsWas;
         turnsWas = host_in.knob_turns;
         if (s->moving || fig_notify_showing() || host_in.down || host_in.top || host_in.bottom || host_in.knob_down || turned || tilt || fig_locked()) busyAt = s->t;
-        s->rest = s->t - busyAt >= 2.0 && rd == 0;      // (a reveal or a settling spring may take a second or more)
+        extern float fig__edge_now(void);
+        s->rest = s->t - busyAt >= 2.0 && rd == 0 && fig__edge_now() <= 0;      // (a reveal or a settling spring may take a second or more)
         // FIGOS_HOST_IDLE_LOG=1: each frame sent while the screen is at rest (what the idle budget counts)
         if (s->rest && px && getenv("FIGOS_HOST_IDLE_LOG")) fprintf(stderr, "idle: frame %d t %.3f sent %d px, screen %s\n", frame, s->t, px, s->screen);
     }
