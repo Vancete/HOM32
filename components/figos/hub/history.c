@@ -295,6 +295,13 @@ double hist_frame(void)
 // ----- the user's choices -----
 
 int hist_days(void) { return H ? H->days : 0; }
+bool hist_settled(void)
+{
+    if (!H || !H->days) return true;
+    if (H->slot != (uint32_t)(time(NULL) / HIST_SLOT_S)) return false;
+    for (int i = 0; i < H->n; i++) if (H->s[i].dueDay || H->s[i].dueHour) return false;
+    return true;
+}
 uint32_t hist_version(void) { return H ? H->ver : 0; }
 bool hist_full(void) { return H && (H->full || H->over); }
 int hist_used(void) { return fig_store_used(&KEPT); }

@@ -5,6 +5,8 @@
 //   http offline on|off            every request gets status 0 (Wi-Fi down), and fig_http_online() says so
 //   http hold / http release       answers wait / come (each 0.3 s of the fake clock after its request, by default)
 //   http clear                     no rules (an unmatched request: status 0, logged)
+// `expect sent WORDS`: one of the last requests had those words in its body. With FIGOS_HTTP_SENT=FILE every request goes there, a
+// line each: its method and URL, a tab, its body.
 // The report after a run lists the requests. With make NET=real, core/http.c (esp_http_client over libcurl) is
 // compiled instead of this file.
 #include <stdio.h>
@@ -28,6 +30,27 @@ static bool hold, offline;
 static struct { int id; bool cancelled; char url[FIG_HTTP_URL_MAX]; fig_http_cb cb; void *ctx; double at; } jobs[JOBS];
 static int nextId = 1, requests;
 static char log_[1024];
+#define SENT 12
+static char *sent[SENT];                 // the last bodies, the newest at (nsent - 1) % SENT
+static int nsent;
+
+bool host_http_sent(const char *words)
+{
+    for (int i = 0; i < SENT; i++) if (sent[i] && strstr(sent[i], words)) return true;
+    return false;
+}
+static void keep(const fig_http_request_t *q)
+{
+    char *const b = calloc(1, (size_t)q->len + 1);
+    if (q->len) memcpy(b, q->body, (size_t)q->len);
+    free(sent[nsent % SENT]);
+    sent[nsent++ % SENT] = b;
+    const char *const to = getenv("FIGOS_HTTP_SENT");
+    FILE *const f = to ? fopen(to, "ab") : NULL;
+    if (!f) return;
+    fprintf(f, "%s %s\t%s\n", q->method ? q->method : "GET", q->url, b);
+    fclose(f);
+}
 
 static char *read_file(const char *name, int *len)
 {
@@ -110,6 +133,7 @@ int fig_http_request(const fig_http_request_t *q, fig_http_cb cb, void *ctx)
         jobs[i].cb = cb; jobs[i].ctx = ctx;
         jobs[i].at = host_now() + 0.3;
         requests++;
+        keep(q);
         size_t l = strlen(log_);
         const char *m = strchr(q->url, '?');
         if (l < sizeof log_ - 80) snprintf(log_ + l, sizeof log_ - l, "%s%s %.*s (%d bytes)", l ? ", " : "", q->method ? q->method : "GET",

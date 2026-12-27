@@ -46,7 +46,7 @@ typedef void (*fig_http_cb)(const fig_http_result_t *r, void *ctx);
 
 #define FIG_HTTP_URL_MAX 384
 #define FIG_HTTP_HEADERS_MAX 8
-#define FIG_HTTP_HEADER_MAX 256          // a header's name and value, bytes together
+#define FIG_HTTP_HEADER_MAX 1536         // a header's name and value, bytes together (a signed token is about 900)
 #define FIG_HTTP_BODY_MAX (16 * 1024)    // what a request sends
 
 typedef struct { const char *name, *value; } fig_http_header_t;

@@ -16,6 +16,8 @@ thread.
 - **The rest of the firmware** (`components/figos/`, `main/`): anything that lets another device on the network, a computer on
   USB, or a web page run code, read data or change settings it shouldn't. That includes Improv Wi-Fi, the serial console, the
   HTTPS client, the store and the recovery system.
+- **HOM32.link** (`components/figos/hub/link.c`, `link/`): reading, changing or deleting what is in somebody else's panel, or a hub writing outside
+  its own document. Its limits are in [design/os/link.md](design/os/link.md#how-the-hub-signs-in).
 - **The web flasher** (`web/`).
 
 ## Not in scope

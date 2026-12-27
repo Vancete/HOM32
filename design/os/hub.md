@@ -1,8 +1,8 @@
 # HOM32, the home hub
 
 Status: runs on the board (Waveshare ESP32-C6-Touch-AMOLED-2.16) and in the simulator. On the board it has formed its
-Zigbee network, paired **one real device** (a Sonoff SNZB-02DR2 thermometer, 2026-12-25: ready six seconds after it joined) and
-found both again after a restart. A device's value of now isn't kept on flash: after a restart the hub asks for it, one on a battery every 30 s for ten minutes at most
+Zigbee network, paired **five real devices** (a Sonoff SNZB-02DR2 thermometer on 2026-12-25, ready six seconds after it joined, three more and a `TS011F` plug since) and
+found them again after a restart. A device's value of now isn't kept on flash: after a restart the hub asks for it, one on a battery every 30 s for ten minutes at most
 (the thermometer answered within 20 s), and until a device answers it says "Nothing heard yet". What
 follows about other kinds was tested with made-up ones in the simulator, which send the bytes that real ones send.
 
@@ -110,7 +110,8 @@ Temperatures, humidities and watts are kept on flash (`hub/history.c`), 7 days o
 - **Remotes and wall buttons** as such: they join; what they press does nothing yet.
 - **Automations, scenes, groups.** Every light off is a command to each.
 - **Updating a device's firmware**, Green Power, Touchlink, install codes.
-- **Anything over Wi-Fi** but the time and the weather ([weather.md](weather.md)): no web page, no Home Assistant, no voice assistant.
+- **Anything over Wi-Fi** but the time, the weather ([weather.md](weather.md)) and showing the devices on the web ([link.md](link.md)): no Home Assistant, no voice
+  assistant, nothing commanded from afar.
 - At most 40 things, and 32 devices with the hub itself as their parent; more join through a plug or a bulb with mains
   power, which routes.
 

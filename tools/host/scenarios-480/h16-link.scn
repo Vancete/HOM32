@@ -1,0 +1,186 @@
+# HOM32.link (hub/link.h): a panel's code typed, no Wi-Fi, a wrong code, linked; what goes to it and when; a power cut; the panel
+# not answering; unlinked here, and removed there. The Firebase project's answers are in link/.
+# (--profile waveshare-c6-amoled-2.16; 22:57:54 on Saturday 26 December 2026, UTC)
+seed 7
+set tour.done 1
+radio noise 13 -48
+console clock 1798325874 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
+wait 1.25
+zb quick on
+zb add climate probe
+zb add plug kettle
+open home
+wait 1
+tap 233 420
+wait 17
+swipe back
+wait 1
+zb say probe temp 21.6
+zb say probe humidity 50
+console history sim 60
+wait 1
+# ----- nothing is asked before there is a code -----
+home
+wait 1
+push settings
+wait 1
+find HOM32.link
+expect text See the home on the web
+shot settings-none
+touch HOM32.link
+wait 1
+expect screen link
+expect text hom32-bcb54.web.app
+shot not-linked
+touch Link
+wait 1
+expect screen keyboard
+shot keys-empty
+type K7P
+wait 0.3
+touch Link
+wait 0.5
+expect text It has 8 characters
+type 2QX4
+wait 0.3
+type Z
+wait 0.3
+expect text K7P2QX 4Z
+shot keys-typed
+# no Wi-Fi
+http offline on
+touch Link
+wait 1.5
+expect screen link
+expect text No Wi-Fi
+expect text Type the code again
+shot offline
+http offline off
+# ----- a wrong code -----
+http reply accounts:signUp 200 link/signup.json
+http reply documents:commit 403 link/refused.json
+http reply documents/boards 404 link/missing.json
+touch Link
+wait 1
+type K7P2QX4Z
+wait 0.3
+http hold
+touch Link
+wait 1.2
+expect text Linking the hub
+shot asking
+film asking-ring 6 4
+http release
+wait 2.5
+expect text Wrong code, or out of time
+expect text Take a new code
+shot wrong
+# ----- the right one -----
+http reply documents:commit 200 link/commit.json
+touch Link
+wait 1
+type K7P2QX4M
+wait 0.3
+touch Link
+wait 1.2
+expect text Hub linked
+shot linked-note
+wait 5
+expect sent "pass":{"stringValue":"4M"}
+expect sent \"k\":\"climate\"
+expect sent \"t\":21.6
+expect sent /days/zb:
+expect sent /months/zb:
+expect text Linked to K7P2QX
+expect text Last sent at
+shot linked
+swipe right
+wait 1
+expect text Linked to K7P2QX
+shot settings-linked
+# ----- a value: a minute after the last at the soonest -----
+zb say probe temp 23.1
+wait 75
+expect sent \"t\":23.1
+# ----- the panel doesn't answer, and does again -----
+http reply documents:commit 503 -
+zb say probe temp 24.2
+wait 80
+expect text The web doesn
+touch HOM32.link
+wait 1
+expect text It is asked again by itself
+shot no-answer
+http reply documents:commit 200 link/commit.json
+wait 70
+expect sent \"t\":24.2
+expect no-text The web doesn
+# ----- the screen off: a new token when the last one is over (its ten minutes; a real one lasts an hour), and the ten minutes
+# that end at 23:10, of every value, once the history has written them -----
+http reply v1/token 200 link/token.json
+swipe right
+wait 1
+button bottom double
+wait 580
+expect sent refresh_token=RENEW-one_1
+expect sent zb:00158d0001010203.t"},"last":{"integerValue":"2997210"
+expect sent zb:00158d0001010203.h"},"last":{"integerValue":"2997210"
+expect sent zb:00158d0001020406.w"},"last":{"integerValue":"2997210"
+press top
+wait 1
+push settings
+wait 1
+touch HOM32.link
+wait 1
+# ----- a power cut: it is still linked, with the newest key -----
+zb restart
+wait 60
+expect text Linked to K7P2QX
+expect sent refresh_token=RENEW-one_2
+# ----- unlinked here -----
+touch Unlink
+wait 1
+expect dialog
+shot unlink-ask
+tap 330 330
+wait 1.5
+expect sent "gone":{"booleanValue":true}
+wait 4
+expect text hom32-bcb54.web.app
+expect no-text Linked to
+# ----- linked again, and removed on the web -----
+touch Link
+wait 1
+type K7P2QX9A
+wait 0.3
+touch Link
+wait 8
+expect text Linked to K7P2QX
+http reply documents:commit 403 link/refused.json
+zb say probe temp 19
+wait 90
+expect text It was removed on the web
+expect no-text Linked to
+shot removed
+# in Spanish
+console lang es
+wait 1
+shot es-removed
+touch Enlazar
+wait 1
+shot es-keys
+http reply documents:commit 200 link/commit.json
+type K7P2QX9B
+wait 0.3
+touch Enlazar
+wait 8
+expect text Enlazado con K7P2QX
+shot es-linked
+touch Desenlazar
+wait 1
+shot es-unlink
+swipe right
+wait 1
+console link
+console heap
+wait 1

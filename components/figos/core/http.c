@@ -36,6 +36,7 @@ typedef struct {
     esp_http_client_method_t method;
     char *hdr;                           // the headers, "name\0value\0" nh times (PSRAM)
     int nh;
+    bool big;                            // one of them is long: it has to fit the client's buffer whole
     char *send;                          // the body it sends (PSRAM)
     int send_len;
     char ctype[64];
@@ -85,7 +86,7 @@ static void run(job_t *j)
     j->status = 0;
     if (!net_up()) { j->error = FIG_ERR_OFFLINE; ESP_LOGW(TAG, "#%d: no Wi-Fi", j->id); return; }
     esp_http_client_config_t cfg = { .url = j->url, .timeout_ms = j->timeout_ms, .crt_bundle_attach = esp_crt_bundle_attach,
-                                     .event_handler = on_event, .user_data = j, .buffer_size = 2048, .buffer_size_tx = 1024,
+                                     .event_handler = on_event, .user_data = j, .buffer_size = 2048, .buffer_size_tx = j->big ? 2048 : 1024,
                                      .method = j->method };
     esp_http_client_handle_t c = esp_http_client_init(&cfg);
     if (!c) { j->error = FIG_ERR_NO_MEM; return; }
@@ -202,6 +203,7 @@ int fig_http_request(const fig_http_request_t *r, fig_http_cb cb, void *ctx)
     size_t at = 0;
     for (int i = 0; i < r->nheaders; i++) {
         size_t a = strlen(r->headers[i].name) + 1, b = strlen(r->headers[i].value) + 1;
+        j->big |= a + b > 512;
         memcpy(hdr + at, r->headers[i].name, a); memcpy(hdr + at + a, r->headers[i].value, b);
         at += a + b;
     }

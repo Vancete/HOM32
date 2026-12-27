@@ -529,6 +529,10 @@ static void run_line(char *line)
             if (!host_zb(l2, got, sizeof got)) bad(line);
             ok = !got[0];
         }
+        else if (!strcmp(what, "sent")) {        // expect sent WORDS: one of the last requests had them in its body (http_host.c)
+            extern bool host_http_sent(const char *words);
+            ok = host_http_sent(v); snprintf(got, sizeof got, "no request had it");
+        }
         else if (!strcmp(what, "leds")) {        // expect leds lit N | leds dark: how many of the board's LEDs are lit now
             int lit = host_leds_lit(), want = 0;
             if (!strncmp(v, "dark", 4)) want = 0;

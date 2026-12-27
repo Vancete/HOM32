@@ -192,3 +192,5 @@ int esp_http_client_read(esp_http_client_handle_t c, char *buf, int len)
     c->rd += k;
     return (int)k;
 }
+
+bool host_http_sent(const char *words) { (void)words; return false; }     // (http_host.c's, for scenarios)

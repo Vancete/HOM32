@@ -35,6 +35,8 @@ int hist_used(void);
 
 /// Whether anything of it is kept (an index in memory: cheap).
 bool hist_any(const char *id, int what);
+/// Whether the ten minutes that are over are written, of every value (one goes a frame: with the screen off, that takes a while).
+bool hist_settled(void);
 /// A kept number as the value it stands for.
 float hist_value(int what, int16_t v);
 /// The last 24 hours, v[HIST_DAY - 1] the newest; *last: its slot (the time divided by HIST_SLOT_S). False: nothing kept.

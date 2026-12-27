@@ -1289,8 +1289,11 @@ void zb__restart(void)
     drv__forget();
     extern void hist__forget(void);
     hist__forget();
+    extern void link__forget(void), link_init(void);
+    link__forget();
     zb_init();
     hist_init();
+    link_init();
 }
 #endif
 void zb_init(void)

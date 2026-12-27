@@ -7,12 +7,13 @@ is not built yet.
 
 On the Waveshare ESP32-C6-Touch-AMOLED-2.16, the hub's board:
 
-- **Every kind of Zigbee device but one.** A Sonoff SNZB-02DR2 thermometer was paired on 2026-12-25: known in six seconds, it
-  reported with Wi-Fi up, and it was there again after a restart. Lights, plugs, blinds, thermostats, and the door, motion, water
+- **Every kind of Zigbee device but two.** A Sonoff SNZB-02DR2 thermometer was paired on 2026-12-25: known in six seconds, it
+  reported with Wi-Fi up, and it was there again after a restart. By 2026-12-27 there were four of them and a plug (Tuya's `TS011F`). Lights, blinds, thermostats, and the door, motion, water
   and smoke sensors were only tested in the simulator, with made-up ones.
 - **How long a device stays**: days on the network, far from the hub, and through a plug that repeats. (The thermometer stayed the
   first eleven and a half hours, with Wi-Fi up, and no memory was lost.)
 - **Zigbee and Wi-Fi at the same time under load.** With both up and one thermometer nothing was lost that showed.
+- **HOM32.link for months**: linked to the real page on 2026-12-27; how it does over weeks, or with many devices, nobody has seen.
 - Writing to a memory card (reading one works), a battery (charging, its percent, how long it lasts), the motion sensor's x and y, the corner's radius on the
   glass itself. The board's profile (`tools/figos/profiles/`) says what was checked.
 
@@ -28,7 +29,8 @@ published it: open only releases you built yourself. Linux builds the simulator,
   ([drivers.md](drivers.md)). No real one has been tried yet.
 - **Remotes and wall buttons** join, and what they press does nothing.
 - **Automations, scenes and groups.**
-- **Thread and Matter**, and anything over Wi-Fi but the time and the weather: a web page, Home Assistant, a voice assistant.
+- **Thread and Matter**, and anything over Wi-Fi but the time, the weather and HOM32.link: Home Assistant, a voice assistant.
+- **Anything commanded from the web**: HOM32.link shows, and only shows. It needs Google's servers; the hub doesn't.
 - **Updates over the air**, of the hub or of its devices. Firmware goes over the USB cable.
 - [design/os/hub.md](../design/os/hub.md) says what each would take.
 

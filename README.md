@@ -2,7 +2,7 @@
 
 <p align="center">
 A small home hub with a touch screen, on the Waveshare ESP32-C6-Touch-AMOLED-2.16.<br>
-No cloud, no account, no phone: the devices, their rooms and their controls are on the glass.
+It needs no cloud, no account and no phone: the devices, their rooms and their controls are on the glass.
 </p>
 
 <p align="center">
@@ -35,7 +35,7 @@ figOS project didn't make it and doesn't endorse it.
 figOS's apps, its launcher and its set-up from a phone are not here: this firmware does one thing. What came from figOS keeps its
 names in the code: the folder `components/figos`, the prefix `fig_`, the variables `FIGOS_*`.
 
-**It is a first version.** One real device has been paired with it, a Sonoff thermometer; every other kind was only played by the
+**It is a first version.** Two kinds of real device have been paired with it, a Sonoff thermometer and a smart plug; every other kind was only played by the
 simulator. [docs/known-issues.md](docs/known-issues.md) lists what isn't verified and what isn't built.
 
 ## Using it
@@ -51,6 +51,7 @@ simulator. [docs/known-issues.md](docs/known-issues.md) lists what isn't verifie
 | Swipe right or down from the clock | the notifications, quick settings |
 | Settings › Clock shows | what takes turns with the time: the date, a thermometer's temperature or humidity, the lights that are on, the weather |
 | Settings › Weather | a city, looked for by its name: its weather now and the next five days |
+| Settings › HOM32.link | the devices and their history on a web page too, if you want it: the page gives a code, and it is typed there |
 | Swipe right | back |
 | Middle button | the clock, and from the clock the devices |
 | Settings › Buttons | what each button does, pressed, pressed twice or held: a light or a plug on and off too |
@@ -96,6 +97,7 @@ The first flash replaces the factory firmware. [docs/recovery.md](docs/recovery.
 - [Drivers](docs/drivers.md): a text file for a device that strays from the standard, Tuya's among them.
 - [How the hub works](design/os/hub.md): its screens, its Zigbee side, what comes next.
 - [The weather](design/os/weather.md): where it comes from, what is sent for it.
+- [HOM32.link](design/os/link.md): the home on a web page: how a hub is linked, what is sent, who can read it.
 - A review, nothing built: [Thread](design/os/thread.md).
 - [The board](design/os/esp32-c6.md): drawing without a frame buffer, memory, flash.
 - [Recovery](docs/recovery.md): safe mode, crashes, resets, reflashing.

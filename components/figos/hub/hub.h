@@ -6,6 +6,7 @@
 //   pair.c     Add a device; the Zigbee network's page and the radio's channels
 //   drivers_ui.c  the drivers: those installed and those on the memory card
 //   history_ui.c  a device's values over time, and Settings › History
+//   link_ui.c  HOM32.link: the home on a web page (link.h)
 //   rows.c     the rows those pages are made of
 // and what's under them: zigbee.c (the devices as Zigbee knows them, a driver of fig_things.h) over zb_port.h (the stack),
 // and history.c (what the devices measured, kept on flash).

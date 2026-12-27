@@ -78,6 +78,7 @@ the fake clock.
 | `expect brightness PCT` | what the panel was last told, 0 to 100 |
 | `expect setting KEY VALUE` | a system setting (`bright`, `vol`, …), or an app's (`home/hist`), has that value now |
 | `expect target WORDS` | a touch target labelled with WORDS is on the screen (a button's label, a list row is `row N`) |
+| `expect sent WORDS` | one of the last twelve HTTPS requests had WORDS in its body (`src/http_host.c`) |
 | `expect leds lit N`, `expect leds dark` | exactly N of the board's LEDs (`host_leds`, what `sys/leds.c` sent this frame) are lit (a channel over 2) / none is; the failure lists each LED's RGB |
 | `knob +N\|-N [S]`, `knob press\|hold [S]\|down\|up` | a board with a knob (caps `"knob"`): N detents (spread over S s, 0.03 s each) / its press (the top button), 80 ms, held 0.8 s (or S), by hand |
 | `leds on\|off` | a board with LEDs (caps `"leds"`): each `shot NAME` also writes `NAME.leds.png`, the panel (black outside the glass) in a margin where each LED glows just outside the glass at its own angle round the rim (`fig_leds_angle`), and the contact sheet's cells and `film` strips show them too (`src/leds_view.c`); `NAME.png` stays as it is. On by default; `--no-leds` on the command line turns it off from the start (`--leds` is still accepted and changes nothing) |
@@ -201,6 +202,7 @@ The HTTPS client (`core/http.h`) is played by the scenario: `http reply MATCH ST
 contains MATCH gets STATUS and FILE's contents, relative to the scenario's folder, 0.3 s of the fake clock later; `-`:
 an empty body; the latest rule for a MATCH wins), `http fail MATCH` (status 0), `http offline on|off` (every request
 gets status 0, and `fig_http_online()` says false), `http hold` / `http release` (answers wait / come), `http clear`.
+With `FIGOS_HTTP_SENT=FILE` each request is added to that file, a line each: its method and URL, a tab, its body.
 An unmatched request gets status 0 and a warning. The run's report lists the requests. With `NET=real` the real client
 (`core/http.c`, esp_http_client over libcurl) is compiled instead. cJSON (`third_party/cJSON`, MIT) is always linked.
 
@@ -364,6 +366,7 @@ Each file's first lines say what it covers. The hub's own, in `scenarios-480/`:
 | `h12-drivers` | drivers from the card and over the console: tenths of a watt, Tuya's data points (a valve, a dimmer, a curtain), a maker's own attribute; wrong files, a power cut, one removed, the page in Spanish |
 | `h13-history` | what the devices measured: ten minutes with the screen off and their mean, the chart of 24 hours, 7 and 30 days read with a finger, a gap, watts; how long and of which devices, a power cut, one removed, the clock put back, Erase |
 | `h15-weather` | the weather: no city, a city by its name (none found, no Wi-Fi), its page, its turn on the clock, midnight in the city, no answer, three hours old, answers that make no sense, taken away; Open-Meteo's answers are in `scenarios-480/weather/` |
+| `h16-link` | HOM32.link: a code typed, too short, no Wi-Fi, a wrong one, linked; the devices and the history on their way, no answer, a new token, a power cut, unlinked here, removed on the web; Firebase's answers are in `scenarios-480/link/` |
 | `h14-colour` | the one colour of every screen: as it was kept, another picked, the hub's screens and the system's in it, the page in Spanish |
 | `p15-tour`, `p15-memory-card` | the gesture tour on the square glass, with its third button; Settings › Memory card |
 

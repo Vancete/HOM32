@@ -13,6 +13,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "history.h"
+#include "link.h"
 #include "weather.h"
 #include "zigbee.h"
 #include "tall.h"
@@ -248,7 +249,7 @@ bool fig__hub_keep_on(void) { return ringing() || (fig_nav_has(&FIG_SCREEN_PAIR)
 void fig__hub_frame(void)
 {
     static uint32_t seen;
-    const double when = fmin(zb_frame(), hist_frame());
+    const double when = fmin(fmin(zb_frame(), hist_frame()), link_frame());
     if (when < 1e29) fig_wake_at(&HUB_APP, when);              // (with the screen off too)
     wx_frame();
     if (seen != fig_things_version()) {
@@ -261,11 +262,11 @@ void fig__hub_frame(void)
         if (t >= ringEnd) ringEnd = 0;
         else if (t >= ringNext) { fig_sfx_gain(FIG_SFX_ALARM, 2.0f); ringNext = t + 3; }
     }
-    hub_pair_frame(); hub_control_frame(); hub_device_frame(); hub_drivers_frame(); hub_history_frame(); hub_weather_frame(); fig__tall_frame();
+    hub_pair_frame(); hub_control_frame(); hub_device_frame(); hub_drivers_frame(); hub_history_frame(); hub_weather_frame(); hub_link_frame(); fig__tall_frame();
     hub_rows_sweep(&M, &FIG_SCREEN_HUB);
 }
 static void on_frame(float dt) { (void)dt; }                   // (its time comes with fig_wake_at; the work is fig__hub_frame's)
-static void on_start(void) { hold.row = -1; zb_init(); hist_init(); wx_init(); }
+static void on_start(void) { hold.row = -1; zb_init(); hist_init(); wx_init(); link_init(); }
 
 extern const fig_app_icon_t HUB_ICON;          // hub_icon.c (tools/gen-app-icons.py, design/round-shell/icons/home.svg)
 const fig_app_t HUB_APP = { .icon_image = &HUB_ICON,

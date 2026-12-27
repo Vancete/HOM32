@@ -33,12 +33,13 @@ figOS, except where it is credited (README, NOTICE, TRADEMARKS).
 
 | Path | What |
 | --- | --- |
-| `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the water and smoke alarm), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `drivers.c` with `drivers_read.c` and `drivers_ui.c` (drivers: `.hom` text files that say how a device strays), `history.c` and `history_ui.c` (what the devices measured, and its charts), `weather.c` and `weather_ui.c` (a city's weather, and the search for the city), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
+| `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the water and smoke alarm), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `drivers.c` with `drivers_read.c` and `drivers_ui.c` (drivers: `.hom` text files that say how a device strays), `history.c` and `history_ui.c` (what the devices measured, and its charts), `weather.c` and `weather_ui.c` (a city's weather, and the search for the city), `link.c` and `link_ui.c` (HOM32.link: the home on a web page), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
 | `components/figos/sys/` | the system: `os.c` (the frame loop), `nav.c` (screens), `face.c`, `home.c`, `settings_app.c`, `bright.c` (the brightness and its curve), `buttons.c` (what the buttons do), `wifi_ui.c`, `lang_ui.c` (the language), `colour_ui.c` (the one colour of the screens), `keyboard.c`, `qs.c` (quick settings), `recovery.c`, `splash.c` (HOM32 and a ring while Wi-Fi brings the time), `tour.c` … |
 | `components/figos/ui/` | the toolkit: lists, dialogs, sliders, the circular controls, the top bar, the glass's outline |
 | `components/figos/core/` | the boards, drawing (`gfx_bands.c` on the C6), text, theme, audio, settings, store, Wi-Fi, the things (`things.c`), the radio's scan (`radio.c`), the words' Spanish (`lang_es.c`), the console |
 | `components/figos/include/` | the public headers; `figos.h` brings them all |
 | `main/main.c` | registers the hub and starts the system |
+| `link/` | HOM32.link's web page, and who may read and write what in its database ([link/README.md](link/README.md)) |
 | `tools/host/` | the simulator and the tests ([tools/host/README.md](tools/host/README.md)) |
 | `design/os/hub.md` | how the hub and its Zigbee side work, and why |
 | `design/os/esp32-c6.md` | the board, drawing without a frame buffer, memory, flash |
@@ -116,7 +117,7 @@ typed never does.
 `history.c` keeps each temperature, humidity and watts of the list (`fig_things.h`, no Zigbee) on flash: a mean every ten minutes for
 24 hours, each hour's lowest and highest for 7 or 30 days ([design/os/hub.md](design/os/hub.md#what-the-devices-measured)). **Another value
 to keep** is a row of `WHAT[]` there and of `WHATS[]` in `history_ui.c`, with its words in `what_name()` and `hist_words()`. The hub's app has
-one wake time (`fig_wake_at` keeps the last one asked for), so `fig__hub_frame` asks for the earlier of `zb_frame()`'s and `hist_frame()`'s: a
+one wake time (`fig_wake_at` keeps the last one asked for), so `fig__hub_frame` asks for the earliest of `zb_frame()`'s, `hist_frame()`'s and `link_frame()`'s: a
 new thing that needs the loop with the screen off returns its time there too.
 
 ### The weather (`hub/weather.h`)
@@ -126,6 +127,14 @@ screen is on, never before the user has picked a city. `wx_now()` is the last an
 (three hours), `wx_version()` moves with both. What comes back is untrusted like the radio's: each number has its bounds, each text goes
 through `plain()`, which leaves what the fonts have. "Weather data by Open-Meteo.com" stays on its page: the licence asks for it.
 Its answers in a scenario are files (`http reply v1/forecast 200 weather/night.json`); `console weather age HOURS` makes the last one older.
+
+### The home on the web (`hub/link.h`, `link/`)
+
+`link.c` sends the devices and what they measured to a page anyone can sign in to with Google ([design/os/link.md](design/os/link.md)). Nothing goes
+before the user has typed the page's code. **Another value of a device** is a line in `add_things()` and in `sums()` (what is worth sending at
+once), and in `thingsOf()` of `link/public/series.js`; another kept over time, a row of `WHAT[]` in both. The rules in
+`link/firestore.rules` are the only thing between one person's home and another's: after a change to them or to what is written, `link/test/rules.mjs`.
+The tokens are never printed.
 
 `fig_radio.h` is the scan alone: `fig_radio_scan()`, `fig_radio_last()`, `fig_radio_best()`. Once the network is up the
 radio is the stack's, and a scan answers `FIG_ERR_BUSY`.
@@ -145,7 +154,7 @@ A block of the system's pages does the same with `fig__page_sweep` (`sys/fig_dev
   top bar's button is the room, its blind the rooms. "Settings" is a row of the list, "Add device" its EdgeButton.
 - **The Zigbee network's page** is a row in Settings. Wi-Fi is there too: a list of networks and the password typed on
   `sys/keyboard.c`. There is no set-up from a phone.
-- A text the user types: `fig_keyboard_open` (`sys/keyboard.h`), on the glass, also for a device's name.
+- A text the user types: `fig_keyboard_open` (`sys/keyboard.h`), on the glass, also for a device's name; `.code` for a code of capitals and figures.
 
 ## Buttons and gestures
 
@@ -636,7 +645,7 @@ board (`--target board`).
 | `zb asks NAME time`, `expect device NAME clock 0` | a Tuya device asks what time it is; what it was told is right |
 | `expect device NAME WHAT V` | what the made-up device was last told |
 | `radio net CHANNEL KIND PAN RSSI [NAME\|-] [join]`, `radio noise CHANNEL DBM` | what a scan finds |
-| `expect screen NAME`, `text WORDS`, `no-text WORDS`, `target WORDS`, `dialog`, `no-dialog`, `still`, `setting KEY VALUE` (`home/KEY`: the hub's), `brightness PCT` | what must be true now. One after each tap that opens something: a missed tap then fails the run |
+| `expect screen NAME`, `text WORDS`, `no-text WORDS`, `target WORDS`, `dialog`, `no-dialog`, `still`, `sent WORDS` (in the body of a request), `setting KEY VALUE` (`home/KEY`: the hub's), `brightness PCT` | what must be true now. One after each tap that opens something: a missed tap then fails the run |
 | `set KEY VALUE`, `set home/KEY VALUE`, `console CMD ARGS` | a setting, the hub's, a console command |
 | `boot set KEY VALUE` | a setting as it was kept before the start (the others of `boot`: how the last run ended) |
 | `console history sim HOURS` | measurements made up for the devices there are, up to now |
@@ -660,7 +669,7 @@ bin/hom32-board log 40                       # the last log lines
 FIGOS_BOARD=waveshare-c6-amoled-2.16 idf.py -B build-waveshare-c6-amoled build      # by hand
 ```
 
-The console (`bin/hom32 dev --target board console CMD`): `zb` (the network and its devices), `zb open [S]`, `zb close`, `driver` (those installed), `driver watch` (what every device says), `history` (what is kept), `weather`,
+The console (`bin/hom32 dev --target board console CMD`): `zb` (the network and its devices), `zb open [S]`, `zb close`, `driver` (those installed), `driver watch` (what every device says), `history` (what is kept), `weather`, `link`,
 `heap`, `info`, `wifi`, `radio`, `gfxprof` (where drawing's time goes), `power`, `store`, `boot`, `logs [N]`, `imu`, `card`,
 `tone`, `time`, `lang en\|es`, `safe`, `reset network|appdata|factory`, `crash …` (tests).
 
