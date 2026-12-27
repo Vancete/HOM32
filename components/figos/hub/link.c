@@ -635,7 +635,11 @@ void link_end(void)
     L->mode = LEAVING; L->next = 0;
     why = NULL; sentAt = 0; ver++;
 }
-void link_page_gone(void) { if (L && L->mode == IDLE) { quit(); why = NULL; } }
+void link_page_gone(void)
+{
+    if (L && L->mode == IDLE) quit();
+    if (!L) because(NULL);
+}
 void link_init(void)
 {
     char k[12] = "";

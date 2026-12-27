@@ -27,7 +27,7 @@ uint32_t link_version(void);
 bool link_start(const char *code);
 /// No more is sent, and the panel is told so. What it has stays there.
 void link_end(void);
-/// Its page has left: a code that didn't work is forgotten, and who asked with it.
+/// Its page has left: a code that didn't work is forgotten, who asked with it, and why there is no link (it has been read).
 void link_page_gone(void);
 
 void link_init(void);

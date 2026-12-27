@@ -166,6 +166,13 @@ shot removed
 console lang es
 wait 1
 shot es-removed
+# read once, it isn't said again
+swipe right
+wait 1
+touch HOM32.link
+wait 1
+expect no-text Se quit
+expect text hom32-bcb54.web.app
 touch Enlazar
 wait 1
 shot es-keys
