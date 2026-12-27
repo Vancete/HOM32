@@ -4,6 +4,7 @@
 // Add device (pair.c). For the watch faces' slots: how many lights are on, a temperature.
 //
 // Water or smoke rings, whatever shows: the screen comes on, a dialog says where, and a sound repeats until it's answered.
+// A battery that runs low, or a device on one that has gone quiet, is told of once, in silence, with the glass's yellow edge.
 #include "hub.h"
 
 #include <math.h>
@@ -12,6 +13,7 @@
 
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "fig_notify.h"
 #include "history.h"
 #include "link.h"
 #include "weather.h"
@@ -208,8 +210,10 @@ static void open(void) { if (fig_nav_has(&FIG_SCREEN_HUB)) fig_nav_jump(NULL); f
 static char rung[RUNG][24];                  // those that have been told of and still say so
 static double ringNext, ringEnd;
 static bool ringing(void) { return ringEnd > 0; }
+bool fig__hub_ringing(void) { return ringing(); }
 static void quiet(void *ctx) { (void)ctx; ringEnd = 0; }
-static void note_tap(void *data) { open(); hub_device(data); }
+static void answered(void *note) { quiet(NULL); fig__note_looked_at((uint32_t)(uintptr_t)note); }
+static void note_tap(void *data) { open(); fig_nav_settle(); hub_device(data); }      // (over the list: back goes there)
 static void alarm_for(const fig_thing_t *t)
 {
     char text[80];
@@ -217,10 +221,9 @@ static void alarm_for(const fig_thing_t *t)
     if (t->room[0]) snprintf(text, sizeof text, "%s, %s", t->name, t->room); else snprintf(text, sizeof text, "%s", t->name);
     ESP_LOGW("hub", "%s: %s", title, text);
     extern void fig__wake(void);
-    extern void fig__note_keep(const fig_app_t *, const char *, const char *, void (*)(void *), const void *, int);
     fig__wake();
-    fig__note_keep(&HUB_APP, title, text, note_tap, t->id, 24);
-    fig_alert_open(&(fig_alert_t){ .app = &HUB_APP, .icon = fig_thing_icon(t), .title = title, .text = text, .on_confirm = quiet, .on_dismiss = quiet, .on_swiped = quiet });
+    const uint32_t note = fig__note_important(&HUB_APP, title, text, note_tap, t->id, 24, false);
+    fig_alert_open(&(fig_alert_t){ .app = &HUB_APP, .icon = fig_thing_icon(t), .title = title, .text = text, .on_confirm = answered, .on_dismiss = answered, .on_swiped = quiet, .ctx = (void *)(uintptr_t)note });
     ringNext = 0;
     ringEnd = fig_now() + RING_FOR;
 }
@@ -242,6 +245,49 @@ static void watch(void)
     }
 }
 
+// ===== batteries =====
+
+#define CELL_LOW 15                          // %: told of from here down (the web page marks it there too) …
+#define CELL_WELL 20                         // … and no longer so from here up
+enum { LOW, GONE };
+static struct { uint32_t who, note; } told[16];    // what has been told and is still so: the thing and which of the two; its notification
+static uint32_t who_is(const char *id, int what)
+{
+    uint32_t h = 2166136261u;
+    for (; *id; id++) h = (h ^ (uint8_t)*id) * 16777619u;
+    return (h | 3) - (what == LOW ? 0 : 1);        // (never 0)
+}
+static void tell(const fig_thing_t *t, int what, bool so, bool over)
+{
+    const uint32_t who = who_is(t->id, what);
+    int at = -1;
+    for (int k = 0; k < 16; k++) { if (told[k].who == who) { at = k; so = false; break; } if (!told[k].who && at < 0) at = k; }
+    if (at < 0) return;
+    if (told[at].who == who) { if (over) { fig__note_over(told[at].note); told[at].who = 0; } return; }
+    if (!so) return;
+    char name[56], text[120];
+    if (t->room[0]) snprintf(name, sizeof name, "%s, %s", t->name, t->room); else snprintf(name, sizeof name, "%s", t->name);
+    if (what == LOW) snprintf(text, sizeof text, "%s: %d %%", name, (int)lroundf(t->battery));
+    else snprintf(text, sizeof text, TR("%s: flat battery?"), name);
+    ESP_LOGW("hub", "%s: %s", what == LOW ? "low battery" : "not answering", text);
+    told[at].who = who;
+    told[at].note = fig__note_important(&HUB_APP, what == LOW ? TR("Low battery") : TR("Not answering"), text, note_tap, t->id, 24, true);
+}
+static void watch_cells(void)
+{
+    for (int k = 0; k < 16; k++) {                 // one that has left the home
+        bool there = !told[k].who;
+        for (int i = 0; i < fig_things_count() && !there; i++) there = told[k].who == who_is(fig_things_at(i)->id, LOW) || told[k].who == who_is(fig_things_at(i)->id, GONE);
+        if (!there) { fig__note_over(told[k].note); told[k].who = 0; }
+    }
+    for (int i = 0; i < fig_things_count(); i++) {
+        const fig_thing_t *t = fig_things_at(i);
+        if (!(t->has & FIG_THING_BATTERY)) continue;
+        tell(t, GONE, !t->reachable, t->reachable);
+        tell(t, LOW, t->reachable && t->battery <= CELL_LOW, t->battery >= CELL_WELL);
+    }
+}
+
 // ===== the app =====
 
 bool fig__hub_keep_on(void) { return ringing() || (fig_nav_has(&FIG_SCREEN_PAIR) && zb_net()->open_until > 0); }
@@ -255,7 +301,7 @@ void fig__hub_frame(void)
     if (seen != fig_things_version()) {
         seen = fig_things_version();
         fig_comp_changed("home.on"); fig_comp_changed("home.warm");
-        watch();
+        watch(); watch_cells();
     }
     if (ringing()) {
         const double t = fig_now();

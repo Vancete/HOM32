@@ -219,7 +219,9 @@ A screen that must stay on says so every frame with the condition (`fig_screen_k
 it off anyway 10 minutes after the last touch. The lint fails a constant `true`.
 
 Also: `fig_now()` (seconds since boot), `fig_notify(app, title, text, on_tap, ctx)` (a card for 4 s, kept in the list to
-the right of the face; `fig_notify_with` copies up to 32 bytes for `on_tap`).
+the right of the face; `fig_notify_with` copies up to 32 bytes for `on_tap`). One the user has to act on, such as a low battery, is
+`fig__note_important` (`sys/fig_notify.h`): silent, with the glass's edge swelling in yellow until it has been looked at. Another of those is a line in
+`watch_cells()` of `hub/hub.c`, or beside it, and in `h17-notices.scn`; the console's `notify home !TITLE|TEXT` makes one.
 
 ## Screens and navigation (`fig_nav.h`)
 
@@ -645,7 +647,7 @@ board (`--target board`).
 | `zb asks NAME time`, `expect device NAME clock 0` | a Tuya device asks what time it is; what it was told is right |
 | `expect device NAME WHAT V` | what the made-up device was last told |
 | `radio net CHANNEL KIND PAN RSSI [NAME\|-] [join]`, `radio noise CHANNEL DBM` | what a scan finds |
-| `expect screen NAME`, `text WORDS`, `no-text WORDS`, `target WORDS`, `dialog`, `no-dialog`, `still`, `sent WORDS` (in the body of a request), `setting KEY VALUE` (`home/KEY`: the hub's), `brightness PCT` | what must be true now. One after each tap that opens something: a missed tap then fails the run |
+| `expect screen NAME`, `text WORDS`, `no-text WORDS`, `target WORDS`, `dialog`, `no-dialog`, `still`, `sent WORDS` (in the body of a request), `setting KEY VALUE` (`home/KEY`: the hub's), `brightness PCT`, `edge`, `no-edge` (the yellow edge, now) | what must be true now. One after each tap that opens something: a missed tap then fails the run |
 | `set KEY VALUE`, `set home/KEY VALUE`, `console CMD ARGS` | a setting, the hub's, a console command |
 | `boot set KEY VALUE` | a setting as it was kept before the start (the others of `boot`: how the last run ended) |
 | `console history sim HOURS` | measurements made up for the devices there are, up to now |

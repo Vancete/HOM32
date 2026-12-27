@@ -28,6 +28,12 @@ A swipe up on the face or the left or the right button opens Home; what each but
 `sys/buttons.c`), and one of them can switch a light or a plug, also with the screen off. Water or smoke
 turns the screen on, says where, and rings until it is answered.
 
+What can wait but has to be done is told once, in silence, and leaves the screen off if it was: a battery at 15 % or less (told again only after it has been
+at 20 % or more), and a device on a battery that is heard no more (25 hours, or it left). The glass's edge swells in yellow over whatever shows, then on the clock every
+7 s, until the notifications have been seen ([docs/components.md](../../docs/components.md#notification)). A new battery, or the device back, takes it out
+of the list. One with power that is off at the wall isn't told of: that is somebody's switch. The hub remembers what it told until it restarts; then what is still so is
+told again.
+
 Rows are built when the list of things changes, and a page's memory is made when it opens and freed once it has left.
 
 ## From a radio frame to a row

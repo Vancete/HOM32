@@ -42,6 +42,9 @@ float fig_rim_angle(float x, float y);
 float fig_rim_depth(float x, float y);
 /// A band along the edge with round ends, w wide about the path (a progress ring, an indicator): fig_gfx_arc there.
 void fig_rim_arc(const fig_xf_t *f, float r, float w, float a0, float a1, fig_color_t c, float a);
+/// The whole edge, w px in from the glass all the way round, its inner side concentric with the glass's corners. In pieces, so
+/// that one that swells redraws the edge and not what is inside it.
+void fig_rim_border(float w, fig_color_t c, float a);
 /// The glass filled, grown by over px, through f.
 void fig_glass_fill(const fig_xf_t *f, float over, fig_color_t c, float a);
 

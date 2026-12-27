@@ -49,6 +49,7 @@ simulator. [docs/known-issues.md](docs/known-issues.md) lists what isn't verifie
 | The button at the top of the devices | the rooms |
 | Add device | lets devices in for three minutes, while the page shows |
 | Swipe right or down from the clock | the notifications, quick settings |
+| A yellow edge that swells round the clock | something needs you, such as a device's battery at 15 % or less: swipe right to see what, and it stops |
 | Settings › Clock shows | what takes turns with the time: the date, a thermometer's temperature or humidity, the lights that are on, the weather |
 | Settings › Weather | a city, looked for by its name: its weather now and the next five days |
 | Settings › HOM32.link | the devices and their history on a web page too, if you want it: the page gives a code, and it is typed there |

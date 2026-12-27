@@ -76,6 +76,7 @@ the fake clock.
 | `expect text WORDS`, `expect no-text WORDS` | text containing WORDS is (is not) on the screen in the last frame drawn: any text the toolkit drew (`fig_text`, a layer, curved text such as TimeText or the top bar's labels) |
 | `expect dialog`, `expect no-dialog`, `expect still` | a dialog is up / none is / no screen transition is running |
 | `expect brightness PCT` | what the panel was last told, 0 to 100 |
+| `expect edge`, `expect no-edge` | the glass's yellow edge (something has to be looked at) shows at this moment, or not |
 | `expect setting KEY VALUE` | a system setting (`bright`, `vol`, …), or an app's (`home/hist`), has that value now |
 | `expect target WORDS` | a touch target labelled with WORDS is on the screen (a button's label, a list row is `row N`) |
 | `expect sent WORDS` | one of the last twelve HTTPS requests had WORDS in its body (`src/http_host.c`) |
@@ -367,6 +368,7 @@ Each file's first lines say what it covers. The hub's own, in `scenarios-480/`:
 | `h13-history` | what the devices measured: ten minutes with the screen off and their mean, the chart of 24 hours, 7 and 30 days read with a finger, a gap, watts; how long and of which devices, a power cut, one removed, the clock put back, Erase |
 | `h15-weather` | the weather: no city, a city by its name (none found, no Wi-Fi), its page, its turn on the clock, midnight in the city, no answer, three hours old, answers that make no sense, taken away; Open-Meteo's answers are in `scenarios-480/weather/` |
 | `h16-link` | HOM32.link: a code typed, too short, no Wi-Fi, a wrong one, linked; the devices and the history on their way, no answer, a new token, a power cut, unlinked here, removed on the web; Firebase's answers are in `scenarios-480/link/` |
+| `h17-notices` | what has to be looked at: a battery at 12 %, a new one, a device that left, a leak answered and not; the yellow edge over the clock, over a page and after the screen was off, until the notifications have been seen |
 | `h14-colour` | the one colour of every screen: as it was kept, another picked, the hub's screens and the system's in it, the page in Spanish |
 | `p15-tour`, `p15-memory-card` | the gesture tour on the square glass, with its third button; Settings › Memory card |
 

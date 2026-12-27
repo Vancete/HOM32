@@ -2,6 +2,7 @@
 // tap opens it (the app's on_tap), a swipe up puts it away. One at a time; a new one replaces the one showing.
 // Every notification is also kept, newest first, for the notifications list left of the watch face (home.c): the last
 // FIG_NOTES_MAX; opening one (from the card or the list) removes it, as Wear's auto-cancel does.
+// One that has to be looked at (fig__note_important) also has the glass's edge: a yellow border that swells and goes again.
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -12,8 +13,10 @@
 #include "esp_heap_caps.h"
 #include "fig_notify.h"
 #include "figos.h"
+#include "fig_home.h"
 #include "fig_list_detail.h"
 #include "widgets.h"
+#include "../hub/hub.h"
 
 #define C 233.0f
 
@@ -23,7 +26,7 @@ typedef struct {
     fig_note_t n;
     void (*tap)(void *);
     void *ctx;
-    bool hasData;
+    bool hasData, waits;             // waits: important, and not looked at yet
     uint8_t data[32];
 } rec_t;
 
@@ -52,7 +55,7 @@ const fig_note_t *fig_note_at(int i) { return i >= 0 && i < nrecs ? &recs[i].n :
 int fig_note_find(uint32_t id) { for (int i = 0; i < nrecs; i++) if (recs[i].n.id == id) return i; return -1; }
 uint32_t fig_notes_version(void) { return version; }
 int fig_notes_unread(void) { return unread; }
-void fig_notes_seen(void) { unread = 0; }
+void fig_notes_seen(void) { unread = 0; for (int i = 0; i < nrecs; i++) recs[i].waits = false; }
 
 void fig_note_dismiss(int i)
 {
@@ -107,20 +110,23 @@ static struct {
     float x0, y0, dy;
 } N;
 
-void fig_notify_with(const fig_app_t *app, const char *title, const char *text, void (*on_tap)(void *data), const void *data, int n)
+static void card(const fig_app_t *app, const char *title, const char *text)
 {
-    keep(app, title, text, on_tap, NULL, data, n);
     N.app = app; N.id = nextId - 1;
     snprintf(N.title, sizeof N.title, "%s", title ? title : "");
     snprintf(N.text, sizeof N.text, "%s", text ? text : "");
     if (!N.on) fig_spring_init(&N.y, 0, FIG_SPRING_WEAR_EXPRESSIVE_DEFAULT_SPATIAL, 0.001f);
     fig_spring_to(&N.y, 1);
     N.on = true; N.t = 0; N.dy = 0;
-    fig_sfx(FIG_SFX_NOTIFY);
     { extern void fig__leds_notify(const fig_app_t *app); fig__leds_notify(app); }
 }
 
-void fig__note_keep(const fig_app_t *app, const char *title, const char *text, void (*on_tap)(void *data), const void *data, int n) { keep(app, title, text, on_tap, NULL, data, n); }
+void fig_notify_with(const fig_app_t *app, const char *title, const char *text, void (*on_tap)(void *data), const void *data, int n)
+{
+    keep(app, title, text, on_tap, NULL, data, n);
+    card(app, title, text);
+    fig_sfx(FIG_SFX_NOTIFY);
+}
 
 void fig_notify(const fig_app_t *app, const char *title, const char *text, void (*on_tap)(void *ctx), void *ctx)
 {
@@ -130,8 +136,67 @@ void fig_notify(const fig_app_t *app, const char *title, const char *text, void 
 
 static void hide(void) { fig_spring_to(&N.y, 0); }
 
+// ----- the edge, while an important one waits -----
+
+#define EDGE_W 12.0f                 // px, at its thickest
+#define SWELL 1.3f                   // s it takes to get there, and to go
+#define HOLD 0.4f
+#define REST 4.0f                    // … and until it comes again
+static struct {
+    float at, k;                     // s since this swell began; 1, or on its way to 0: nobody has to look any more
+    double here;                     // fig_now() until which it shows over whatever does: its first swell
+} E;
+
+extern const fig_screen_t FIG_SCREEN_FACE;
+static bool waiting(void) { for (int i = 0; i < nrecs; i++) if (recs[i].waits) return true; return false; }
+static bool on_the_clock(void)
+{
+    return fig_nav_top() == &FIG_SCREEN_FACE && !fig_nav_moving() && fig__home_page() == FIG_PAGE_FACE && !fig_dialog_any() && !fig_menu_up();
+}
+static void edge_step(float dt)
+{
+    const bool on = !fig_locked() && !fig_tour_on() && waiting() && (fig_now() < E.here || fig__hub_ringing() || on_the_clock());
+    if (!on) {
+        E.k = fig_locked() ? 0 : fmaxf(0, E.k - dt / 0.25f);
+        if (E.k <= 0 || E.at >= 2 * SWELL + HOLD) E.at = E.k = 0;
+        return;
+    }
+    E.k = fminf(1, E.k + dt / 0.25f);
+    E.at += dt;
+    if (E.at >= 2 * SWELL + HOLD + REST) E.at = 0;
+}
+float fig__edge_now(void)
+{
+    const float p = E.at < SWELL ? E.at / SWELL : E.at < SWELL + HOLD ? 1 : fmaxf(0, 1 - (E.at - SWELL - HOLD) / SWELL);
+    return EDGE_W * E.k * p * p * (3 - 2 * p);
+}
+void fig__edge_draw(void)
+{
+    const float w = fig__edge_now();
+    if (w > 0.05f) fig_rim_border(w, fig_theme_for_seed(fig_system_seed())->warning, 1);
+}
+
+uint32_t fig__note_important(const fig_app_t *app, const char *title, const char *text, void (*on_tap)(void *data), const void *data, int n, bool with_card)
+{
+    const uint32_t id = nextId;
+    keep(app, title, text, on_tap, NULL, data, n);
+    if (nextId == id) return 0;
+    recs[0].waits = true;
+    if (with_card && !fig_locked()) card(app, title, text);
+    E.at = 0;
+    E.here = fig_now() + 2 * SWELL + HOLD;
+    return id;
+}
+void fig__note_looked_at(uint32_t id) { const int i = fig_note_find(id); if (i >= 0) recs[i].waits = false; }
+void fig__note_over(uint32_t id)
+{
+    if (N.on && N.id == id) hide();
+    fig_note_dismiss(fig_note_find(id));
+}
+
 void fig_notify_step(float dt)
 {
+    edge_step(dt);
     if (!N.on) return;
     N.t += dt;
     if (N.t > 4 && !N.down) hide();

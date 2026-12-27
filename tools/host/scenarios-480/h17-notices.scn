@@ -1,0 +1,165 @@
+# What has to be looked at: a battery that runs low, a device on one that has gone quiet, a leak nobody answered. The glass's
+# edge swells in yellow, over whatever shows and then on the clock, until the notifications have been seen. In silence, and
+# the screen stays off if it was. (--profile waveshare-c6-amoled-2.16)
+seed 7
+set tour.done 1
+radio noise 13 -48
+console clock 1798325874 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
+zb quick on
+zb add climate attic
+zb add leak sink
+zb add bulb desk
+open home
+wait 1
+touch Add device
+wait 14
+swipe back
+wait 1
+home
+wait 2
+expect no-edge
+# 40 %, then 12 %: told, over the clock
+zb say attic battery 40
+wait 1.5
+expect no-edge
+zb say attic battery 12
+wait 0.5
+film swell 12 9
+expect edge
+expect text Low battery
+shot told
+wait 6
+shot thickest
+# it comes again until it's looked at, but not over the devices nor a page
+wait 7
+expect edge
+open home
+wait 1.5
+expect no-edge
+wait 4
+expect no-edge
+press top
+wait 2
+expect screen face
+expect edge
+# (as it goes on falling nothing more is said; the list has one)
+zb say attic battery 9
+wait 1
+swipe right
+wait 1.2
+expect no-edge
+expect text 12 %
+expect no-text 9 %
+shot list
+swipe left
+wait 2
+expect no-edge
+shot looked-at
+# a tap opens the device
+swipe right
+wait 1
+touch Low battery
+wait 1
+expect screen device
+swipe back
+wait 1
+home
+wait 1
+# a new battery, and low again: told again; a new one: it goes from the list by itself
+zb say attic battery 100
+wait 1
+zb say attic battery 15
+wait 1.5
+expect edge
+zb say attic battery 100
+wait 1
+expect no-edge
+swipe right
+wait 1
+expect no-text Low battery
+swipe left
+wait 1
+# over a page, when it comes; its card put away
+open home
+wait 1
+zb say attic battery 3
+wait 1.3
+expect edge
+shot over-the-devices
+drag 233 110 233 20 0.2
+wait 5
+expect no-edge
+# with the screen off: it stays off, and shows once it's on
+swipe back
+wait 1
+zb say attic battery 100
+wait 1
+button bottom double
+wait 1.5
+zb say attic battery 5
+wait 3
+expect no-edge
+shot off
+press top
+wait 1.5
+expect screen face
+expect edge
+shot on-again
+swipe right
+wait 1
+touch Clear all
+wait 1
+expect no-edge
+# a leak: the edge with its dialog, for as long as it rings; answered, it's over
+home
+wait 1
+zb say sink alarm 1
+wait 1.5
+expect dialog
+expect edge
+shot leak
+wait 6.5
+expect edge
+tap 305 357
+wait 2
+expect no-dialog
+expect no-edge
+zb say sink alarm 0
+wait 1
+# … and left unanswered: the clock says there's something to see
+zb say sink alarm 1
+wait 1.5
+drag 60 233 400 233 0.2
+wait 2
+expect no-dialog
+expect screen face
+wait 4
+expect edge
+shot leak-not-answered
+swipe right
+wait 1
+expect text Water leak
+swipe left
+wait 2
+expect no-edge
+zb say sink alarm 0
+# one that is heard no more (here it leaves; by itself, after 25 hours): in Spanish, and back again it goes from the list
+zb say attic battery 100
+wait 1
+console lang es
+wait 1
+zb leave attic
+wait 1.5
+expect edge
+expect text No responde
+shot not-answering-es
+swipe right
+wait 1
+expect text sin batería
+shot list-es
+swipe left
+wait 1
+zb say attic battery 10
+wait 1
+console lang en
+wait 1

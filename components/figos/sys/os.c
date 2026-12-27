@@ -610,7 +610,8 @@ static void dev_requests(double tn)
     if (r == 4) {
         char *bar = strchr(devNote, '|');
         if (bar) *bar = 0;
-        fig_notify(devApp, devNote, bar ? bar + 1 : "", NULL, NULL);
+        if (devNote[0] == '!') fig__note_important(devApp, devNote + 1, bar ? bar + 1 : "", NULL, NULL, 0, true);
+        else fig_notify(devApp, devNote, bar ? bar + 1 : "", NULL, NULL);
         return;
     }
     fig_dialogs_close_now();
@@ -644,6 +645,7 @@ static void draw_all(void)
         fig__set_theme(NULL);
     }
     if (fig_notify_showing()) fig_notify_draw();
+    fig__edge_draw();                            // the glass's edge, while something important waits (notify.c)
     if (fig_tour_on()) fig_tour_draw();
     nav_prof_add("over", tc);                    // (the slow-frame log: menus, dialogs, TimeText, the card)
 }

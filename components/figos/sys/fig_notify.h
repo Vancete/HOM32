@@ -7,9 +7,18 @@
 struct fig_app;
 
 void fig_notify_step(float dt);
-/// Into the notifications' list with no card and no sound: for what a dialog of its own says now.
-void fig__note_keep(const fig_app_t *app, const char *title, const char *text, void (*on_tap)(void *data), const void *data, int n);
 void fig_notify_draw(void);
+
+// One that has to be looked at: kept in the list with no sound (it may come at night), and a yellow edge swells round the
+// glass until it has been: once over whatever shows, then on the clock, every few seconds.
+/// Its id, 0 if there was no room. card: it slides down too (false: a dialog of its own says it now).
+uint32_t fig__note_important(const struct fig_app *app, const char *title, const char *text, void (*on_tap)(void *data), const void *data, int n, bool card);
+/// It was looked at (its dialog was answered) / it is no longer so: out of the list.
+void fig__note_looked_at(uint32_t id);
+void fig__note_over(uint32_t id);
+/// How thick the edge is now, px (0: there is none), and drawn over everything.
+float fig__edge_now(void);
+void fig__edge_draw(void);
 /// The touch: true when the card took it.
 bool fig_notify_touch(bool on, float x, float y);
 bool fig_notify_showing(void);

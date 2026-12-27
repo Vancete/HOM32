@@ -104,6 +104,7 @@ Pick by what the user needs to do with the message.
 | pick one of three or more answers | AlertDialog with its own buttons | the power menu |
 | see that the action they just took worked or failed | `fig_confirm_show(true/false, …)` | "Removed", "Not removed", "Connected" |
 | learn of an event while not looking at it | `fig_notify` | |
+| do something about it, today or tomorrow | `fig__note_important`: silent, and the glass's edge in yellow until it's looked at | "Low battery" |
 | see a lasting state at a glance | the row itself | "Not answering" |
 
 - **An AlertDialog closes itself** after `.on_confirm` or `.on_dismiss` returns, unless the callback opened another

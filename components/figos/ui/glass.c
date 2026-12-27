@@ -107,6 +107,18 @@ void fig_rim_arc(const fig_xf_t *f, float r, float w, float a0, float a1, fig_co
     } else fig_gfx_polyline(xy, n, w * f->k, c, a);
 }
 
+void fig_rim_border(float w, fig_color_t c, float a)
+{
+    if (a <= 0.004f || !(w > 0)) return;
+    const float o = 2, t = w + o, r = FIG_GLASS_CORNER + o - t / 2;             // (from 2 px past the glass: its edge is the panel's)
+    fig_gfx_fill_rrect(C - SIDE, -o, 2 * SIDE, t, 0, c, a);
+    fig_gfx_fill_rrect(C - SIDE, 2 * C - w, 2 * SIDE, t, 0, c, a);
+    fig_gfx_fill_rrect(-o, C - SIDE, t, 2 * SIDE, 0, c, a);
+    fig_gfx_fill_rrect(2 * C - w, C - SIDE, t, 2 * SIDE, 0, c, a);
+    for (int q = 0; q < 4; q++)                                                  // the corners, from the lower right one
+        fig_gfx_arc(C + (q == 0 || q == 3 ? SIDE : -SIDE), C + (q < 2 ? SIDE : -SIDE), r, t, q * H, (q + 1) * H, c, a);
+}
+
 void fig_glass_fill(const fig_xf_t *f, float over, fig_color_t c, float a)
 {
     if (a <= 0.004f) return;
@@ -127,6 +139,10 @@ float fig_rim_depth(float x, float y) { return C - hypotf(x - C, y - C); }
 void fig_rim_arc(const fig_xf_t *f, float r, float w, float a0, float a1, fig_color_t c, float a)
 {
     fig_gfx_arc(FIG_X(f, C), FIG_Y(f, C), r * f->k, w * f->k, a0, a1, c, a);
+}
+void fig_rim_border(float w, fig_color_t c, float a)
+{
+    if (a > 0.004f && w > 0) fig_gfx_arc(C, C, C + 1 - w / 2, w + 2, 0, 2 * FIG_PI, c, a);
 }
 void fig_glass_fill(const fig_xf_t *f, float over, fig_color_t c, float a)
 {

@@ -490,7 +490,12 @@ fig_notify_with(&HUB_APP, "Washing machine", "Done", open_main, NULL, 0);   // c
 // opened from the list, fig_nav_depth() == 1: push your screen in on_tap
 ```
 
-**In use.** The system's (`sys/notify.c`).
+**One that has to be looked at** (`fig__note_important`, `sys/fig_notify.h`: the hub's own). The same card, in silence, and the glass's
+edge: a border in `warning` that swells from nothing to 12 px and goes again (3 s), its inner side concentric with the glass's corners
+(`fig_rim_border`). Once over whatever shows; then on the clock alone, every 7 s, until the notifications have been seen, the device's page was opened from it, or it is
+no longer so (`fig__note_over`). It doesn't turn the screen on. Not for what can wait: an edge that is often there is no longer seen.
+
+**In use.** The system's (`sys/notify.c`); a low battery, a device on a battery that is heard no more, water and smoke (`hub/hub.c`).
 
 ---
 

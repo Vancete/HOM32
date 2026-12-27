@@ -509,6 +509,11 @@ static void run_line(char *line)
         else if (!strcmp(what, "app")) { const char *id = fg ? fg->id : "system"; ok = !strcmp(id, v); snprintf(got, sizeof got, "the app in front is %s", id); }
         else if (!strcmp(what, "dialog")) { ok = fig_dialog_any(); snprintf(got, sizeof got, "no dialog is up"); }
         else if (!strcmp(what, "no-dialog")) { ok = !fig_dialog_any(); snprintf(got, sizeof got, "a dialog is up"); }
+        else if (!strcmp(what, "edge") || !strcmp(what, "no-edge")) {   // the glass's yellow edge (sys/notify.c): there now, or not
+            extern float fig__edge_now(void);
+            const float w = fig__edge_now();
+            ok = (w > 0) == (what[0] == 'e'); snprintf(got, sizeof got, "the edge is %.1f px", w);
+        }
         else if (!strcmp(what, "still")) { ok = !fig_nav_moving(); snprintf(got, sizeof got, "a transition is running"); }
         else if (!strcmp(what, "setting")) {      // expect setting KEY VALUE: a system setting's value now, or APP/KEY: that app's
             char key[40] = "", want[100] = "", have[100] = "(not set)";
@@ -577,7 +582,7 @@ static void run_line(char *line)
     }
     else if (!strcmp(cmd, "home")) { fig_dialogs_close_now(); fig_nav_jump(NULL); fig__home_reset(); }
     else if (!strcmp(cmd, "tour")) { fig_dialogs_close_now(); fig_nav_jump(NULL); fig__home_reset(); fig_tour_start(); }
-    else if (!strcmp(cmd, "notify")) {           // notify APP_ID TITLE|TEXT: a notification from that app (no tap action: its on_open)
+    else if (!strcmp(cmd, "notify")) {           // notify APP_ID TITLE|TEXT: a notification from that app (no tap action: its on_open); !TITLE: one to be looked at
         char id[32] = "", rest[200] = "";
         if (sscanf(args, "%31s %199[^\n]", id, rest) < 1) bad(line);
         const fig_app_t *app = NULL;
@@ -585,7 +590,9 @@ static void run_line(char *line)
         if (!app) bad(line);
         char *bar = strchr(rest, '|');
         if (bar) *bar++ = 0;
-        fig_notify(app, rest, bar ? bar : "", NULL, NULL);
+        extern uint32_t fig__note_important(const fig_app_t *, const char *, const char *, void (*)(void *), const void *, int, bool);
+        if (rest[0] == '!') fig__note_important(app, rest + 1, bar ? bar : "", NULL, NULL, 0, true);
+        else fig_notify(app, rest, bar ? bar : "", NULL, NULL);
     }
     else if (!strcmp(cmd, "press")) {            // press top|bottom: a short click (top: the app's, else home; bottom: lock)
         if (sscanf(args, "%63s", a) != 1 || (strcmp(a, "top") && strcmp(a, "bottom") && strcmp(a, "side"))) bad(line);
