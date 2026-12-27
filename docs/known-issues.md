@@ -13,7 +13,8 @@ On the Waveshare ESP32-C6-Touch-AMOLED-2.16, the hub's board:
 - **How long a device stays**: days on the network, far from the hub, and through a plug that repeats. (The thermometer stayed the
   first eleven and a half hours, with Wi-Fi up, and no memory was lost.)
 - **Zigbee and Wi-Fi at the same time under load.** With both up and one thermometer nothing was lost that showed.
-- **HOM32.link for months**: linked to the real page on 2026-12-27; how it does over weeks, or with many devices, nobody has seen.
+- **HOM32.link for months**: linked to the real page on 2026-12-27; how it does over weeks, or with many devices, nobody has seen. All its hubs
+  share one free plan, enough for about six like the first one: over it, what they send waits until the next day ([its cost](../design/os/link.md#its-cost)).
 - Writing to a memory card (reading one works), a battery (charging, its percent, how long it lasts), the motion sensor's x and y, the corner's radius on the
   glass itself. The board's profile (`tools/figos/profiles/`) says what was checked.
 

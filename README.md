@@ -76,6 +76,11 @@ been tested with simulated devices alone. If you try another one, tell us how it
 in the hub's Settings › HOM32.link, and that's all. It can be installed as an app, hold more than one hub, and be shared with other Google accounts. It only shows:
 nothing in your home can be switched from it.
 
+Anyone with a HOM32 can use it, for free. It is a small service that the project's author runs on Google's free plan, which all the hubs share: on
+a busy day it may stop until the next one, and then the hub sends what was missing. What you send is kept there, where its author, who
+administers it, could see it. "Remove this hub", on the page, deletes it. To depend on nobody, run the page in
+[a Firebase project of your own](design/os/link.md#its-cost).
+
 ## What leaves your home
 
 Nothing needs the internet to work. With Wi-Fi on, this is all the hub asks for or sends:
@@ -84,7 +89,7 @@ Nothing needs the internet to work. With Wi-Fi on, this is all the hub asks for 
 | --- | --- | --- |
 | The time | whenever there is Wi-Fi | public time servers |
 | Your city's position, for the weather | once you pick a city | [Open-Meteo](https://open-meteo.com/) |
-| Your devices' names, rooms, values and history | once you link the hub to HOM32.link | Google's servers in Madrid, for you and those you share it with |
+| Your devices' names, rooms, values and history | once you link the hub to HOM32.link | [HOM32.link](#your-home-on-the-web-if-you-want-it), on Google's servers in Madrid |
 
 ## What it doesn't do yet
 

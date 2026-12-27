@@ -47,7 +47,7 @@ million, and only its owner and those a hub is shared with see it: don't publish
   it stays, so its chart of a year fills up as time goes by.
 - After a failure it waits 1, 5, 15 and then 30 minutes. Its page in Settings says when something last arrived, or why not.
 
-**Who gets it.** Google, whose Firestore keeps it, in Madrid (`europe-southwest1`), the panel's owner, and the accounts the owner shares the hub with. Not the Wi-Fi's password, the Zigbee network's
+**Who gets it.** Google, whose Firestore keeps it, in Madrid (`europe-southwest1`), the panel's owner, and the accounts the owner shares the hub with. Whoever administers the Firebase project can see it too. Not the Wi-Fi's password, the Zigbee network's
 key, or the city of the weather. Until a hub is linked nothing is sent or asked.
 
 ## What is in Firestore
@@ -67,8 +67,11 @@ a change here is a change there.
 
 Firebase's free plan (Spark) gives a day 20,000 writes and 50,000 reads, and 1 GB. A hub with five devices makes about 3,000 writes: some six such hubs. Over
 that, Firestore refuses until the next day; the hub says "The web doesn't answer" and sends what is missing afterwards. Nothing is ever charged on that
-plan. A page open reads a document each time one changes, about a thousand a day; for whoever it is
+plan. hom32.link is open to anyone with a HOM32, and they all share those numbers. A page open reads a document each time one changes, about a thousand a day; for whoever it is
 shared with, the rules read one more each time they ask.
+
+**A project of your own** has its own numbers, and nobody else administers it: the page is `hom32-link`, whose README says how to create one. In the firmware it takes
+`API_KEY` and `DOCS` in `hub/link.c` and `LINK_SITE` in `hub/link.h`.
 
 On the board, measured on 27 December 2026 with five devices: a request takes 1.0 to 2.0 s; linking and sending seven days of nine values,
 five requests. At rest it takes 2 KB, and while it asks, 62 KB were still free at the lowest.
