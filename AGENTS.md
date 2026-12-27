@@ -39,7 +39,6 @@ figOS, except where it is credited (README, NOTICE, TRADEMARKS).
 | `components/figos/core/` | the boards, drawing (`gfx_bands.c` on the C6), text, theme, audio, settings, store, Wi-Fi, the things (`things.c`), the radio's scan (`radio.c`), the words' Spanish (`lang_es.c`), the console |
 | `components/figos/include/` | the public headers; `figos.h` brings them all |
 | `main/main.c` | registers the hub and starts the system |
-| `link/` | HOM32.link's web page, and who may read and write what in its database ([link/README.md](link/README.md)) |
 | `tools/host/` | the simulator and the tests ([tools/host/README.md](tools/host/README.md)) |
 | `design/os/hub.md` | how the hub and its Zigbee side work, and why |
 | `design/os/esp32-c6.md` | the board, drawing without a frame buffer, memory, flash |
@@ -128,12 +127,12 @@ screen is on, never before the user has picked a city. `wx_now()` is the last an
 through `plain()`, which leaves what the fonts have. "Weather data by Open-Meteo.com" stays on its page: the licence asks for it.
 Its answers in a scenario are files (`http reply v1/forecast 200 weather/night.json`); `console weather age HOURS` makes the last one older.
 
-### The home on the web (`hub/link.h`, `link/`)
+### The home on the web (`hub/link.h`)
 
 `link.c` sends the devices and what they measured to a page anyone can sign in to with Google ([design/os/link.md](design/os/link.md)). Nothing goes
-before the user has typed the page's code. **Another value of a device** is a line in `add_things()` and in `sums()` (what is worth sending at
-once), and in `thingsOf()` of `link/public/series.js`; another kept over time, a row of `WHAT[]` in both. The rules in
-`link/firestore.rules` are the only thing between one person's home and another's, and say what those a hub is shared with (`shares/`) may see: after a change to them or to what is written, `link/test/rules.mjs`.
+before the user has typed the page's code. The page is another project, `hom32-link` (beside this folder on its owner's computer), with the database's rules and its own tests.
+**Another value of a device** is a line in `add_things()` and in `sums()` (what is worth sending at once) here, and in `thingsOf()` of its `public/series.js`; another kept over
+time, a row of `WHAT[]` in both. What the rules let a hub write is theirs to say: a new field goes in `firestore.rules` there, published first.
 The tokens are never printed.
 
 `fig_radio.h` is the scan alone: `fig_radio_scan()`, `fig_radio_last()`, `fig_radio_best()`. Once the network is up the

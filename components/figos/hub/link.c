@@ -1,6 +1,6 @@
 // See link.h. The hub is a user of the Firebase project, one of its own with no name (Identity Toolkit's sign-up); the panel's
 // password lets it into that panel once, and from then on it writes under boards/<itself> and nowhere else: the project's
-// rules see to that (link/firestore.rules), so a hub taken apart gives away its own values and no more.
+// rules see to that (firestore.rules, in the page's project: design/os/link.md), so a hub taken apart gives away its own values and no more.
 //
 // One question at a time, each a TLS session of its own (two seconds, 45 KB while it lasts). What goes:
 //   the devices   when something changed: 3 s after a door, a light, a leak; a measure, once a minute; and every ten minutes
@@ -140,7 +140,7 @@ static void add_64(buf_t *b, const void *data, int n)
     b->p[b->n] = 0;
 }
 
-// ----- the devices, as the page reads them (link/public/series.js) -----
+// ----- the devices, as the page reads them (its series.js) -----
 
 static const char *const KIND[] = { "plug", "light", "blinds", "thermostat", "climate", "door", "motion", "leak", "smoke", "other" };
 static uint32_t mix(uint32_t h, uint32_t v) { for (int i = 0; i < 4; i++) { h = (h ^ (v & 0xFF)) * 16777619u; v >>= 8; } return h; }

@@ -17,6 +17,3 @@ test/shapes/out/
 __pycache__/
 *.pyc
 .DS_Store
-
-# Firebase's command line: what it last published
-link/.firebase/

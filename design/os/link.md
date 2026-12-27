@@ -6,10 +6,7 @@ the page shows. Nothing is commanded from it: a light is switched on the glass, 
 | Where | What |
 | --- | --- |
 | `components/figos/hub/link.c`, `link_ui.c` | the hub's side: links, sends; its page in Settings |
-| `link/public/` | the page: plain modules, no build |
-| `link/firestore.rules` | who may read and write what. There is no server of ours: these rules are all there is |
-| `link/firebase.json` | the hosting, its headers, and which files are published |
-| [link/README.md](../../link/README.md) | how to run it, test it and publish it |
+| `hom32-link`, a project of its own | the page, the rules that say who may read and write what (there is no server of ours: they are all there is), their tests and how they are published |
 
 ## Linking a hub
 
@@ -21,22 +18,8 @@ the page shows. Nothing is commanded from it: a light is switched on the glass, 
    the page.
 
 A panel has as many hubs as are linked to it: "Add another hub", on a hub's page, or "Link a hub" in the account's menu. Unlinking on the hub leaves on the page what it had sent, and says so; "Remove this hub" on the
-page deletes it all, and the hub finds out the next time it sends and says "It was removed on the web".
-
-## Letting someone else see it
-
-On a hub's page, Share: the address of somebody's Google account. When they sign in with it, the hub is in their panel after their own, with its
-history. They see and change nothing: not the name, nor whom it is shared with, nor the other hubs of the panel. Whoever shares it takes an address out, or whoever
-has it stops seeing it, and it is gone from an open page at once. Nobody is told by mail: there is no server to send one.
-
-- Each address is a document, `shares/{hub}_{address}`, which only the panel's owner can make; the rules look for the one of who asks. The address
-  is the one Google says is theirs and checked, not one they type.
-- Google doesn't tell `Ana.Perez@gmail.com` from `anaperez@gmail.com`, so it is kept in small letters and, if it is of Gmail, without dots or what
-  follows a `+`. `mailKey()` of `series.js` and `address()` of the rules do the same: change both.
-- The hub doesn't know with whom it is shared, and can't read it.
-- Whoever it is shared with can read the panel's identifier, which is in the hub's document (and the password it came in with, used up): share it with
-  people you know, for the reason below.
-- Anybody can share a hub of theirs with any address, so one may turn up that wasn't asked for. Its page says whose it is, and has "Stop seeing it".
+page deletes it all, and the hub finds out the next time it sends and says "It was removed on the web". The owner can let other Google accounts see a hub: the hub
+doesn't know with whom, and can't read it.
 
 ## How the hub signs in
 
@@ -75,10 +58,10 @@ panels/{id}                         owner, pass, until, used (the hub that used 
 boards/{hub}                        panel, pass, name, title (the person's name for it), fw, since, seen, things, gone (unlinked)
 boards/{hub}/days/{series}          panel, s, last (the newest slot: seconds / 600), v (144 numbers)
 boards/{hub}/months/{series.YYYYMM} panel, s, m, d { d01 … d31 } (24 × lowest, highest)
-shares/{hub}_{address}              board, panel, who (the address, as above), email (as it was typed), by (the owner's address), since
 ```
 
-A series is a thing's id and `t`, `h` or `w`: `zb:a4c1…ffff.t`. `link/public/series.js` reads them and nothing else does.
+A series is a thing's id and `t`, `h` or `w`: `zb:a4c1…ffff.t`. `link.c` writes them and the page's `series.js` reads them:
+a change here is a change there.
 
 ## Its cost
 
@@ -94,7 +77,8 @@ five requests. At rest it takes 2 KB, and while it asks, 62 KB were still free a
 
 - **Don't turn on "delete anonymous users after 30 days"** in the project (Identity Platform offers it): the hubs are anonymous users.
 - What a device sent stays in Firestore after it is removed from the hub, and the page no longer shows it. "Remove this hub" deletes it with the rest.
-- `h16-link.scn` plays the hub's side, with Firebase's answers in `scenarios-480/link/`; `link/test/` tests the rules and the page.
+- `h16-link.scn` plays the hub's side, with Firebase's answers in `scenarios-480/link/`; the page's project tests the rules, and with
+  `test/firmware.mjs` that it can read what the firmware sends.
 
 ## Why Firebase, and this way
 
