@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 #define LINK_NAME "HOM32.link"
-#define LINK_SITE "hom32-bcb54.web.app"
+#define LINK_SITE "hom32.link"
 #define LINK_ID 6                        // a panel's name, and its password: the code is the two together
 #define LINK_PASS 2
 

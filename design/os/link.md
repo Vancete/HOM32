@@ -1,6 +1,6 @@
 # HOM32.link
 
-The home's devices and what they measured, on a web page: <https://hom32-bcb54.web.app>, which can be installed as an app. The hub sends,
+The home's devices and what they measured, on a web page: <https://hom32.link> (the same as <https://hom32-bcb54.web.app>), which can be installed as an app. The hub sends,
 the page shows. Nothing is commanded from it: a light is switched on the glass, not from the web.
 
 | Where | What |

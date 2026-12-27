@@ -30,7 +30,7 @@ shot settings-none
 touch HOM32.link
 wait 1
 expect screen link
-expect text hom32-bcb54.web.app
+expect text hom32.link
 shot not-linked
 touch Link
 wait 1
@@ -146,7 +146,7 @@ tap 330 330
 wait 1.5
 expect sent "gone":{"booleanValue":true}
 wait 4
-expect text hom32-bcb54.web.app
+expect text hom32.link
 expect no-text Linked to
 # ----- linked again, and removed on the web -----
 touch Link
@@ -172,7 +172,7 @@ wait 1
 touch HOM32.link
 wait 1
 expect no-text Se quit
-expect text hom32-bcb54.web.app
+expect text hom32.link
 touch Enlazar
 wait 1
 shot es-keys
