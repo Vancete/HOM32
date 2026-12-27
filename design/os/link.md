@@ -20,8 +20,23 @@ the page shows. Nothing is commanded from it: a light is switched on the glass, 
 3. On the hub, Settings › HOM32.link › Link: the eight characters, on a keyboard with only capitals and figures. Five seconds later the devices are on
    the page.
 
-A panel has as many hubs as are linked to it. Unlinking on the hub leaves on the page what it had sent, and says so; "Remove this hub" on the
+A panel has as many hubs as are linked to it: "Add another hub", on a hub's page, or "Link a hub" in the account's menu. Unlinking on the hub leaves on the page what it had sent, and says so; "Remove this hub" on the
 page deletes it all, and the hub finds out the next time it sends and says "It was removed on the web".
+
+## Letting someone else see it
+
+On a hub's page, Share: the address of somebody's Google account. When they sign in with it, the hub is in their panel after their own, with its
+history. They see and change nothing: not the name, nor whom it is shared with, nor the other hubs of the panel. Whoever shares it takes an address out, or whoever
+has it stops seeing it, and it is gone from an open page at once. Nobody is told by mail: there is no server to send one.
+
+- Each address is a document, `shares/{hub}_{address}`, which only the panel's owner can make; the rules look for the one of who asks. The address
+  is the one Google says is theirs and checked, not one they type.
+- Google doesn't tell `Ana.Perez@gmail.com` from `anaperez@gmail.com`, so it is kept in small letters and, if it is of Gmail, without dots or what
+  follows a `+`. `mailKey()` of `series.js` and `address()` of the rules do the same: change both.
+- The hub doesn't know with whom it is shared, and can't read it.
+- Whoever it is shared with can read the panel's identifier, which is in the hub's document (and the password it came in with, used up): share it with
+  people you know, for the reason below.
+- Anybody can share a hub of theirs with any address, so one may turn up that wasn't asked for. Its page says whose it is, and has "Stop seeing it".
 
 ## How the hub signs in
 
@@ -35,7 +50,7 @@ and makes its own document with the password in it; the rules let both through o
 
 **Two characters are 1,296 passwords.** Whoever knew the identifier of a panel and tried them all in those fifteen minutes could put a hub of their
 own in it, with values made up. They would read nothing, and the page shows it as one more hub, which its owner removes. The identifier is one in two thousand
-million and is only on its owner's page: don't publish it.
+million, and only its owner and those a hub is shared with see it: don't publish it.
 
 ## What is sent, and when
 
@@ -49,7 +64,7 @@ million and is only on its owner's page: don't publish it.
   it stays, so its chart of a year fills up as time goes by.
 - After a failure it waits 1, 5, 15 and then 30 minutes. Its page in Settings says when something last arrived, or why not.
 
-**Who gets it.** Google, whose Firestore keeps it, in Madrid (`europe-southwest1`), and the panel's owner. Not the Wi-Fi's password, the Zigbee network's
+**Who gets it.** Google, whose Firestore keeps it, in Madrid (`europe-southwest1`), the panel's owner, and the accounts the owner shares the hub with. Not the Wi-Fi's password, the Zigbee network's
 key, or the city of the weather. Until a hub is linked nothing is sent or asked.
 
 ## What is in Firestore
@@ -60,6 +75,7 @@ panels/{id}                         owner, pass, until, used (the hub that used 
 boards/{hub}                        panel, pass, name, title (the person's name for it), fw, since, seen, things, gone (unlinked)
 boards/{hub}/days/{series}          panel, s, last (the newest slot: seconds / 600), v (144 numbers)
 boards/{hub}/months/{series.YYYYMM} panel, s, m, d { d01 … d31 } (24 × lowest, highest)
+shares/{hub}_{address}              board, panel, who (the address, as above), email (as it was typed), by (the owner's address), since
 ```
 
 A series is a thing's id and `t`, `h` or `w`: `zb:a4c1…ffff.t`. `link/public/series.js` reads them and nothing else does.
@@ -68,7 +84,8 @@ A series is a thing's id and `t`, `h` or `w`: `zb:a4c1…ffff.t`. `link/public/s
 
 Firebase's free plan (Spark) gives a day 20,000 writes and 50,000 reads, and 1 GB. A hub with five devices makes about 3,000 writes: some six such hubs. Over
 that, Firestore refuses until the next day; the hub says "The web doesn't answer" and sends what is missing afterwards. Nothing is ever charged on that
-plan. A page open reads a document each time one changes, about a thousand a day.
+plan. A page open reads a document each time one changes, about a thousand a day; for whoever it is
+shared with, the rules read one more each time they ask.
 
 On the board, measured on 27 December 2026 with five devices: a request takes 1.0 to 2.0 s; linking and sending seven days of nine values,
 five requests. At rest it takes 2 KB, and while it asks, 62 KB were still free at the lowest.
@@ -83,4 +100,5 @@ five requests. At rest it takes 2 KB, and while it asks, 62 KB were still free a
 
 The owner had the database there already. Firestore's REST interface needs nothing in the firmware but the HTTPS client it had for the weather: its own
 library would be another 200 KB and a connection always open, 45 KB of the 150 there are. The free plan has no server code, so the password is
-checked by the rules, and that is why it goes into the hub's own document, which only that panel's owner and the hub can read.
+checked by the rules, and that is why it goes into the hub's own document, which only the hub, that panel's owner and those it is
+shared with can read, once the password is used up.

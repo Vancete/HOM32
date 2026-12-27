@@ -133,7 +133,7 @@ Its answers in a scenario are files (`http reply v1/forecast 200 weather/night.j
 `link.c` sends the devices and what they measured to a page anyone can sign in to with Google ([design/os/link.md](design/os/link.md)). Nothing goes
 before the user has typed the page's code. **Another value of a device** is a line in `add_things()` and in `sums()` (what is worth sending at
 once), and in `thingsOf()` of `link/public/series.js`; another kept over time, a row of `WHAT[]` in both. The rules in
-`link/firestore.rules` are the only thing between one person's home and another's: after a change to them or to what is written, `link/test/rules.mjs`.
+`link/firestore.rules` are the only thing between one person's home and another's, and say what those a hub is shared with (`shares/`) may see: after a change to them or to what is written, `link/test/rules.mjs`.
 The tokens are never printed.
 
 `fig_radio.h` is the scan alone: `fig_radio_scan()`, `fig_radio_last()`, `fig_radio_best()`. Once the network is up the
