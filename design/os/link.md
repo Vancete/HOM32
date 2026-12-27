@@ -6,7 +6,7 @@ the page shows. Nothing is commanded from it: a light is switched on the glass, 
 | Where | What |
 | --- | --- |
 | `components/figos/hub/link.c`, `link_ui.c` | the hub's side: links, sends; its page in Settings |
-| `hom32-link`, a project of its own | the page, the rules that say who may read and write what (there is no server of ours: they are all there is), their tests and how they are published |
+| `hom32-link`, a project of its own, not published yet | the page, the rules that say who may read and write what (there is no server of ours: they are all there is), their tests and how they are published |
 
 ## Linking a hub
 
@@ -70,8 +70,8 @@ that, Firestore refuses until the next day; the hub says "The web doesn't answer
 plan. hom32.link is open to anyone with a HOM32, and they all share those numbers. A page open reads a document each time one changes, about a thousand a day; for whoever it is
 shared with, the rules read one more each time they ask.
 
-**A project of your own** has its own numbers, and nobody else administers it: the page is `hom32-link`, whose README says how to create one. In the firmware it takes
-`API_KEY` and `DOCS` in `hub/link.c` and `LINK_SITE` in `hub/link.h`.
+**A project of your own** would have its own numbers, and nobody else would administer it. In the firmware it takes `API_KEY` and `DOCS` in `hub/link.c` and `LINK_SITE`
+in `hub/link.h`; the page and its rules aren't published yet.
 
 On the board, measured on 27 December 2026 with five devices: a request takes 1.0 to 2.0 s; linking and sending seven days of nine values,
 five requests. At rest it takes 2 KB, and while it asks, 62 KB were still free at the lowest.

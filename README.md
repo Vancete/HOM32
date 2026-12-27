@@ -81,8 +81,8 @@ nothing in your home can be switched from it.
 
 Anyone with a HOM32 can use it, for free. It is a small service that the project's author runs on Google's free plan, which all the hubs share: on
 a busy day it may stop until the next one, and then the hub sends what was missing. What you send is kept there, where its author, who
-administers it, could see it. "Remove this hub", on the page, deletes it. To depend on nobody, run the page in
-[a Firebase project of your own](design/os/link.md#its-cost).
+administers it, could see it. "Remove this hub", on the page, deletes it.
+The page's own code isn't published yet.
 
 ## What leaves your home
 
@@ -121,6 +121,7 @@ Nothing needs the internet to work. With Wi-Fi on, this is all the hub asks for 
 untested.
 
 ```bash
+git clone https://github.com/Vancete/HOM32.git && cd HOM32
 bin/hom32 doctor              # says what is missing, and how to install it
 bin/hom32 sim                 # the hub in a window: the mouse is your finger
 bin/hom32 dev zb add bulb     # from another terminal: a bulb that wants to join

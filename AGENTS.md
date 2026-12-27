@@ -130,7 +130,7 @@ Its answers in a scenario are files (`http reply v1/forecast 200 weather/night.j
 ### The home on the web (`hub/link.h`)
 
 `link.c` sends the devices and what they measured to a page anyone can sign in to with Google ([design/os/link.md](design/os/link.md)). Nothing goes
-before the user has typed the page's code. The page is another project, `hom32-link` (beside this folder on its owner's computer), with the database's rules and its own tests.
+before the user has typed the page's code. The page is another project, `hom32-link` (not published yet; beside this folder on its owner's computer), with the database's rules and its own tests.
 **Another value of a device** is a line in `add_things()` and in `sums()` (what is worth sending at once) here, and in `thingsOf()` of its `public/series.js`; another kept over
 time, a row of `WHAT[]` in both. What the rules let a hub write is theirs to say: a new field goes in `firestore.rules` there, published first.
 The tokens are never printed.
