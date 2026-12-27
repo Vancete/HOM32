@@ -31,7 +31,7 @@ or sponsored by any of them.
 | Microsoft, Windows, PowerShell, Edge | Microsoft Corporation | the tools run on Windows; the web flasher runs in Edge |
 | Linux | Linus Torvalds | the tools run on Linux |
 | Zigbee, Matter | Connectivity Standards Alliance | the hub speaks Zigbee; Matter is named as something it does not do yet. The hub is not a certified product |
-| Aqara, IKEA, Tuya | their owners | named where the hub treats their devices in a way of their own, or does not support them |
+| Aqara, IKEA, Sonoff, Tuya | their owners | named where the hub treats their devices in a way of their own, does not support them, or has been tried with them |
 
 ## Fonts
 
