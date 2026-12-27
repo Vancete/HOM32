@@ -1,3 +1,6 @@
+<p align="center"><img src="docs/images/hom32-256.png" width="128" alt="HOM32"></p>
+<p align="center"><a href="https://buymeacoffee.com/vancete"><img src="https://raw.githubusercontent.com/pachadotdev/buymeacoffee-badges/main/bmc-yellow.svg" alt="Buy Me a Coffee"></a></p>
+
 <h1 align="center">HOM32</h1>
 
 <p align="center">
