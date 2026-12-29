@@ -85,7 +85,10 @@ wait 1
 expect text Kitchen
 expect text Dry
 shot kitchen
-swipe left
+# … and a short quick swipe turns the page also when the frames are slow (few samples of the finger)
+frame-ms 60
+drag 330 240 170 240 0.2
+frame-ms 0
 wait 1
 expect text Living room
 expect target Floor lamp

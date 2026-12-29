@@ -90,6 +90,9 @@ whose pointer leads to memory that changes needs a salt (`dl_salt`), or the comp
   Without it the board still works; each new letter then costs some milliseconds the first time it shows.
 - **Circles, cards and arcs** are worked out in whole numbers and blended four pixels at a time (`shapes.c`). Their pixels
   match the floating-point ones within a level.
+- **A chart's line** (thin, its points from left to right) is drawn by columns, also in whole numbers (`thin()` in `shapes.c`). As
+  any other line, in floats, the four of the panel's cards took 70 ms of each frame, 83 % of the drawing. Any other line still
+  is: a long one that moves is dear here.
 - **The console** says where the time goes: `gfxprof` lists each kind of operation since the last one, and the log every
   5 s says how many frames were drawn, how long each took and how much of it was sent.
 
@@ -100,6 +103,7 @@ Measured on the board, 2026-12-24:
 | A still screen | nothing; recording and comparing take 1.5 ms of each 20 ms loop |
 | A small moving part (a slider's edge, the loading indicator) | 52 frames a second, 2 ms each |
 | A whole screen that changes (a push, a page) | 20–40 ms: 25–35 frames a second |
+| The panel following a finger, four cards and their lines (2026-12-29) | 30 ms, the worst 37; it was 95 and 190 |
 
 `fig_color_t` and the API are as on the other boards, and so are the 466 reference coordinates.
 

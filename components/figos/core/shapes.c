@@ -1370,6 +1370,128 @@ static void stroke(ctx_t *c, const float *xy, int n, float w, const paint_t *p)
     if (sg != local) free(sg);
 }
 
+#if GFX_BANDS
+// ----- thin lines that go from left to right (a chart's): stroke() above in integers, by columns -----
+//
+// The C6 has no FPU and stroke() works each segment, its caps and its square root out again in floats on every row of every
+// band: the four lines of the panel's cards took 70 ms a frame, 83 % of the drawing (gfxprof, 2026-12-29). Here the points
+// are 1/64 px, a column meets the one or two segments near it, and along it the distances are two sums a pixel. A pixel
+// depends on the points alone, never on the band or the clip.
+
+#define THIN_W 12.0f       // px wide, at most
+#define THIN_SEG 400.0f    // a segment's reach each way: its products stay in 32 bits
+#define THIN_AT 8000.0f
+typedef struct { paint_t p; int32_t hw, n, xy[]; } thin_op;     // hw: half its width; all in 1/64 px
+typedef struct {
+    int i;                                   // which segment (-1: none)
+    bool in;                                 // it reaches the band's rows
+    int32_t ax, ay, bx, by, l2, ylo, yhi;    // A, B − A, its length squared, its rows with the caps
+    int32_t slope, across;                   // by / bx in 1/2¹⁴; the band's half height on a column (0: a vertical one)
+    uint32_t inv;                            // 2³² / its length
+} tseg_t;
+
+static uint32_t isqrt(uint32_t v)
+{
+    uint32_t r = 0;
+    for (uint32_t b = 1u << 30; b; b >>= 2) {
+        if (v >= r + b) { v -= r + b; r = (r >> 1) + b; }
+        else r >>= 1;
+    }
+    return r;
+}
+
+static void thin_seg(tseg_t *s, int i, const int32_t *xy, int32_t R, int32_t top, int32_t bottom)
+{
+    s->i = i;
+    s->ax = xy[2 * i]; s->ay = xy[2 * i + 1];
+    s->bx = xy[2 * i + 2] - s->ax; s->by = xy[2 * i + 3] - s->ay;
+    s->ylo = (s->by < 0 ? s->ay + s->by : s->ay) - R; s->yhi = (s->by < 0 ? s->ay : s->ay + s->by) + R;
+    s->in = s->yhi > top && s->ylo < bottom;
+    if (!s->in) return;
+    s->l2 = s->bx * s->bx + s->by * s->by;
+    const uint32_t len = isqrt((uint32_t)s->l2);
+    s->inv = len ? 0xFFFFFFFFu / len : 0;
+    s->slope = s->bx ? s->by * 16384 / s->bx : 0;
+    s->across = s->bx ? (int32_t)((uint32_t)R * len / (uint32_t)s->bx) + 4 : 0;
+}
+
+static void thin(ctx_t *c, const thin_op *o)
+{
+    const paint_t *p = &o->p;
+    const int32_t *xy = o->xy, R = o->hw + 32, inner = o->hw - 32, R2 = R * R, in2 = inner > 0 ? inner * inner : -1;
+    const int32_t top = c->cy0 * 64, bottom = c->cy1 * 64;
+    const uint32_t reach = (uint32_t)R << 6;                      // hw + ½, in 1/4096 px as a coverage is
+    const int segs = o->n - 1;
+    const bool cut = c->round || c->rx0;                          // a clip with rows of its own
+    uint8_t *ab = c->abuf;
+    tseg_t near[8];                                               // those by this column, kept for the next
+    for (int i = 0; i < 8; i++) near[i].i = -1;
+    int first = 0;
+    for (int x = c->cx0; x < c->cx1; x++) {
+        const int32_t px = x * 64 + 32;
+        while (first < segs && xy[2 * first + 2] + R <= px) first++;
+        int lo = c->cy1, hi = c->cy0;                             // the rows written
+        for (int i = first; i < segs && xy[2 * i] - R < px; i++) {
+            tseg_t *s = &near[i & 7];
+            if (s->i != i) thin_seg(s, i, xy, R, top, bottom);
+            if (!s->in) continue;
+            const int32_t rx = px - s->ax;
+            int32_t ya = s->ylo, yb = s->yhi;
+            if (s->across) {
+                const int32_t on = s->ay + (int32_t)(((int64_t)rx * s->slope) >> 14);
+                if (on - s->across > ya) ya = on - s->across;
+                if (on + s->across < yb) yb = on + s->across;
+            }
+            int y0 = (ya + 32) >> 6, y1 = ((yb - 33) >> 6) + 1;   // the centres between them
+            if (y0 < c->cy0) y0 = c->cy0;
+            if (y1 > c->cy1) y1 = c->cy1;
+            if (y0 >= y1) continue;
+            if (y0 < lo) lo = y0;
+            if (y1 > hi) hi = y1;
+            int32_t ry = y0 * 64 + 32 - s->ay;
+            int32_t cross = rx * s->by - ry * s->bx, dot = rx * s->bx + ry * s->by;
+            for (int y = y0; y < y1; y++, ry += 64, cross -= s->bx * 64, dot += s->by * 64) {
+                uint32_t cov;
+                if (dot > 0 && dot < s->l2) {                     // beside it
+                    const uint32_t d = (uint32_t)(((uint64_t)(uint32_t)(cross < 0 ? -cross : cross) * s->inv) >> 26);
+                    if (d >= reach) continue;
+                    cov = reach - d;
+                } else {                                          // past an end: its round cap
+                    const int32_t ex = dot <= 0 ? rx : rx - s->bx, ey = dot <= 0 ? ry : ry - s->by, d2 = ex * ex + ey * ey;
+                    if (d2 >= R2) continue;
+                    cov = d2 <= in2 ? 4096 : reach - isqrt((uint32_t)d2 << 12);
+                }
+                amax(&ab[y - c->cy0], cov >= 4096 ? p->a8 : alpha_of(p, cov));
+            }
+        }
+        if (lo >= hi) continue;
+        uint8_t *q = at(c, x, lo);
+        for (int y = lo; y < hi; y++, q += c->stride) {
+            const uint32_t v = ab[y - c->cy0];
+            if (!v) continue;
+            ab[y - c->cy0] = 0;
+            if (cut) { int a = x, b = x + 1; if (!clipx(c, y, &a, &b)) continue; }
+            if (v >= 255) { q[0] = p->r; q[1] = p->g; q[2] = p->b; continue; }
+            const uint32_t k = 255 - v;
+            q[0] = shape_div255(p->r * v + q[0] * k);
+            q[1] = shape_div255(p->g * v + q[1] * k);
+            q[2] = shape_div255(p->b * v + q[2] * k);
+        }
+    }
+}
+/// It goes from left to right, and it's thin and near enough for thin().
+static bool thin_can(const float *xy, int n, float w)
+{
+    if (n < 3 || !(w >= 1 && w <= THIN_W)) return false;
+    for (int i = 0; i < n; i++) {
+        const float x = xy[2 * i], y = xy[2 * i + 1];
+        if (!(x > -THIN_AT && x < THIN_AT && y > -THIN_AT && y < THIN_AT)) return false;
+        if (i && !(x >= xy[2 * i - 2] && x - xy[2 * i - 2] < THIN_SEG && fabsf(y - xy[2 * i - 1]) < THIN_SEG)) return false;
+    }
+    return true;
+}
+#endif
+
 // ----- polygons: per row, 4 sample rows; each crosses the edges where gfx.c's test does (the same expression), so
 // the samples inside are the same ones; counts per pixel go into abuf -----
 
@@ -1483,6 +1605,7 @@ static void x_ell(const void *v) { const ell_op *o = v; ctx_t *c = begin(); elli
 static void x_arc(const void *v) { const arc_op *o = v; ctx_t *c = begin(); arc_rows(c, &o->a, &o->p); }
 static void x_stroke(const void *v) { const xy_op *o = v; ctx_t *c = begin(); stroke(c, o->xy, o->n, o->w, &o->p); }
 static void x_poly(const void *v) { const xy_op *o = v; ctx_t *c = begin(); poly(c, o->xy, o->n, &o->p); }
+static void x_thin(const void *v) { thin(begin(), v); }
 
 static void r_rect(int x, int y, int w, int h, paint_t p)
 {
@@ -1547,6 +1670,18 @@ static void r_xy(dl_fn fn, const float *xy, int n, float w, paint_t p)
     memcpy(o->xy, xy, sizeof(float) * 2 * n);
 }
 
+static void r_thin(const float *xy, int n, float w, paint_t p)
+{
+    if (!p.aq) return;
+    float y0 = xy[1], y1 = xy[1];
+    for (int i = 1; i < n; i++) { const float y = xy[2 * i + 1]; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const float m = w / 2 + 1.5f;
+    thin_op *o = dl_add(x_thin, sizeof *o + sizeof(int32_t) * 2 * n, DL_SHAPE, ifloor(xy[0] - m), ifloor(y0 - m), iceil(xy[2 * n - 2] + m) + 1, iceil(y1 + m) + 1);
+    if (!o) return;
+    o->p = p; o->hw = (int32_t)(w * 32 + 0.5f); o->n = n;
+    for (int i = 0; i < 2 * n; i++) o->xy[i] = (int32_t)(xy[i] * 64 + (xy[i] < 0 ? -0.5f : 0.5f));
+}
+
 bool shape__covers(dl_fn fn, const void *v, int x0, int y0, int x1, int y1)
 {
     if (fn == x_rect) return true;                           // (its box is all of it)
@@ -1571,13 +1706,14 @@ void shape_fill_circle(float cx, float cy, float r, shape_col col) { r_ell(cx, c
 void shape_fill_ellipse(float cx, float cy, float rx, float ry, shape_col col) { r_ell(cx, cy, rx, ry, paint_c(col)); }
 void shape_arc(float cx, float cy, float r, float w, float a0, float a1, shape_col col) { r_arc(cx, cy, r, w, a0, a1, paint_c(col)); }
 void shape_ring(float cx, float cy, float r, float w, shape_col col) { shape_arc(cx, cy, r, w, 0, TAU, col); }
-void shape_stroke(const float *xy, int n, float w, shape_col col) { r_xy(x_stroke, xy, n, w, paint_c(col)); }
+static void r_stroke(const float *xy, int n, float w, paint_t p) { if (thin_can(xy, n, w)) r_thin(xy, n, w, p); else r_xy(x_stroke, xy, n, w, p); }
+void shape_stroke(const float *xy, int n, float w, shape_col col) { r_stroke(xy, n, w, paint_c(col)); }
 void shape_fill_poly(const float *xy, int n, shape_col col) { r_xy(x_poly, xy, n, 0, paint_c(col)); }
 void shapes_fill_rect_f(int x, int y, int w, int h, fig_color_t col, float a) { r_rect(x, y, w, h, paint_f(col, a)); }
 void shapes_fill_rrect_f(float x, float y, float w, float h, float r, fig_color_t col, float a) { r_rrect(x, y, w, h, r, paint_f(col, a)); }
 void shapes_fill_ellipse_f(float cx, float cy, float rx, float ry, fig_color_t col, float a) { r_ell(cx, cy, rx, ry, paint_f(col, a)); }
 void shapes_arc_f(float cx, float cy, float r, float w, float a0, float a1, fig_color_t col, float a) { r_arc(cx, cy, r, w, a0, a1, paint_f(col, a)); }
-void shapes_stroke_f(const float *xy, int n, float w, fig_color_t col, float a) { r_xy(x_stroke, xy, n, w, paint_f(col, a)); }
+void shapes_stroke_f(const float *xy, int n, float w, fig_color_t col, float a) { r_stroke(xy, n, w, paint_f(col, a)); }
 void shapes_fill_poly_f(const float *xy, int n, fig_color_t col, float a) { r_xy(x_poly, xy, n, 0, paint_f(col, a)); }
 #else
 void shape_fill_rect(int x, int y, int w, int h, shape_col col) { PROBE(1, x, y, w, h, COLC(col)); ctx_t *c = begin(); paint_t p = paint_c(col); rect(c, x, y, w, h, &p); end(c); }
