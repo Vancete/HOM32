@@ -369,6 +369,7 @@ Each file's first lines say what it covers. The hub's own, in `scenarios-480/`:
 | `h15-weather` | the weather: no city, a city by its name (none found, no Wi-Fi), its page, its turn on the clock, midnight in the city, no answer, three hours old, answers that make no sense, taken away; Open-Meteo's answers are in `scenarios-480/weather/` |
 | `h16-link` | HOM32.link: a code typed, too short, no Wi-Fi, a wrong one, linked; the devices and the history on their way, no answer, a new token, a power cut, unlinked here, removed on the web; Firebase's answers are in `scenarios-480/link/` |
 | `h17-notices` | what has to be looked at: a battery at 12 %, a new one, a device that left, a leak answered and not; the yellow edge over the clock, over a page and after the screen was off, until the notifications have been seen |
+| `h18-panel` | the devices as cards: none yet, two pages of four, a page a room, a long name, a tap, a hold, the pages under a finger, a low battery, one that doesn't answer, water, a power cut, in Spanish |
 | `h14-colour` | the one colour of every screen: as it was kept, another picked, the hub's screens and the system's in it, the page in Spanish |
 | `p15-tour`, `p15-memory-card` | the gesture tour on the square glass, with its third button; Settings › Memory card |
 

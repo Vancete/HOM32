@@ -1036,11 +1036,11 @@ static void frame_stats(double drawUs, int px)
         static float ax, ay, az;                           // the accelerometer moved: input too (a tilt, a shake)
         bool tilt = host_in.ax != ax || host_in.ay != ay || host_in.az != az;
         ax = host_in.ax; ay = host_in.ay; az = host_in.az;
-        extern bool fig_notify_showing(void);
+        extern bool fig_notify_showing(void), fig__home_paging(void);       // (the home's pages move by a button too)
         static int turnsWas;                               // the knob turned: input too
         bool turned = host_in.knob_turns != turnsWas;
         turnsWas = host_in.knob_turns;
-        if (s->moving || fig_notify_showing() || host_in.down || host_in.top || host_in.bottom || host_in.knob_down || turned || tilt || fig_locked()) busyAt = s->t;
+        if (s->moving || fig__home_paging() || fig_notify_showing() || host_in.down || host_in.top || host_in.bottom || host_in.knob_down || turned || tilt || fig_locked()) busyAt = s->t;
         extern float fig__edge_now(void);
         s->rest = s->t - busyAt >= 2.0 && rd == 0 && fig__edge_now() <= 0;      // (a reveal or a settling spring may take a second or more)
         // FIGOS_HOST_IDLE_LOG=1: each frame sent while the screen is at rest (what the idle budget counts)

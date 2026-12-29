@@ -18,7 +18,8 @@ expect text Press this button
 shot tour-side
 press side
 wait 1.5
-expect screen home
+expect screen face
+expect text No devices yet
 shot tour-side-back
 press side
 wait 1.5
@@ -35,7 +36,7 @@ swipe right
 wait 1.5
 swipe left
 wait 1.5
-shot tour-tiles
+shot tour-panel
 swipe left
 wait 1.5
 shot tour-lock

@@ -13,9 +13,9 @@
 // The capsule must stay inside ±70° of 12 o'clock and clear of a button's arc: an instruction that doesn't is logged as
 // an error (hom32 check and make test fail), and the fix is shorter words.
 //
-// Steps: swipe up (the devices) · swipe right (back) · bottom (the devices, from anywhere) · top (the face) · the side button
-// where there is one (what it opens, then the face) · swipe down on the face (quick settings) · swipe up (close them) ·
-// swipe right (notifications) · swipe left (the face) · swipe left again (tiles) · bottom ×2 (lock: the second press
+// Steps: swipe up (the devices) · swipe right (back) · bottom (the devices, from anywhere; the notifications where there are three buttons) · top (the face) · the side button
+// where there is one (the panel, then the face) · swipe down on the face (quick settings) · swipe up (close them) ·
+// swipe right (notifications) · swipe left (the face) · swipe left again (the panel) · bottom ×2 (lock: the second press
 // within 250 ms turns the screen off; the device list never shows) · a press or a tap (wake) · bottom hold (power) · Cancel.
 //
 // Cost: no scrim (a translucent full-screen layer every frame is what the board can't afford); the capsule, the arcs
@@ -52,12 +52,13 @@ typedef struct {
 static bool still(void) { return !fig_nav_moving() && !fig__home_paging(); }
 static bool d_hub(void) { return fig_nav_top() == &FIG_SCREEN_HUB && still(); }
 static bool d_home(void) { return fig_nav_depth() == 1 && still() && fig__home_page() == FIG_PAGE_FACE; }
-static bool d_side(void) { return fig_nav_depth() > 1 && still(); }                     // (what it opens is the user's)
 static bool d_qs(void) { return fig_nav_top() == &FIG_SCREEN_QS && still(); }
 static bool d_qs_closed(void) { return fig_nav_depth() == 1 && still(); }
 static bool d_notes(void) { return fig_nav_depth() == 1 && still() && fig__home_page() == FIG_PAGE_NOTES; }
 static bool d_face(void) { return fig_nav_depth() == 1 && still() && fig__home_page() == FIG_PAGE_FACE; }
 static bool d_tiles(void) { return fig_nav_depth() == 1 && still() && fig__home_page() >= 2; }
+static bool d_side(void) { return d_hub() || d_tiles(); }                                 // (the panel; without one, the devices)
+static bool d_bottom(void) { return fig_has(FIG_HW_SIDE_BUTTON) ? d_notes() : d_hub(); }
 static bool d_locked(void) { return fig_locked(); }
 static bool d_woke(void) { return !fig_locked(); }
 static bool d_power(void) { return fig_power_menu_up(); }
@@ -88,7 +89,7 @@ static const step_t KSTEPS[] = {
 static const step_t STEPS[] = {
     { TRN("Swipe up for devices"), { 233, 330, 233, 120 }, B_NONE, d_hub },
     { TRN("Swipe right to go back"), { 60, 270, 360, 270 }, B_NONE, d_home },
-    { TRN("Press this button"), { 0 }, B_BOTTOM, d_hub },
+    { TRN("Press this button"), { 0 }, B_BOTTOM, d_bottom },
     { TRN("Press here"), { 0 }, B_TOP, d_home },          // (the top button sits at 48°: the capsule must end before it)
     { TRN("Press this button"), { 0 }, B_SIDE, d_side, false, FIG_HW_SIDE_BUTTON },
     { TRN("Press it again"), { 0 }, B_SIDE, d_home, false, FIG_HW_SIDE_BUTTON },
@@ -96,7 +97,7 @@ static const step_t STEPS[] = {
     { TRN("Swipe up to close"), { 233, 330, 233, 120 }, B_NONE, d_qs_closed, true },   // (Skip would sit on quick settings)
     { TRN("Swipe right for notifications"), { 120, 270, 380, 270 }, B_NONE, d_notes },
     { TRN("Swipe left for the face"), { 380, 270, 120, 270 }, B_NONE, d_face },
-    { TRN("Swipe left for tiles"), { 380, 270, 120, 270 }, B_NONE, d_tiles },
+    { TRN("Swipe left for the panel"), { 380, 270, 120, 270 }, B_NONE, d_tiles },
     { TRN("Press this button twice"), { 0 }, B_BOTTOM, d_locked },
     { TRN("Press a button to wake it"), { 0 }, B_NONE, d_woke },
     { TRN("Hold this button"), { 0 }, B_BOTTOM, d_power, true },

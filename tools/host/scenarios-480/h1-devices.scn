@@ -194,4 +194,6 @@ press top
 wait 1
 press side
 wait 1
-expect screen home
+expect screen face
+expect target Lámpara
+shot panel

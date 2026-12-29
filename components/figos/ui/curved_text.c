@@ -189,8 +189,9 @@ static void blit(const cglyph_t *g, int ox, int oy, int cr, int cg, int cb, int 
 
 fig_curved_style_t fig_curved_top(const fig_text_style_t *t)
 {
-    // Wear: TimeText 2 dp from the edge (PaddingDefaults.edgePadding), MaxSweepAngle 70°; 2 px a dp here
-    return (fig_curved_style_t){ t->font, t->size, FIG_CURVED_TOP, FIG_REF_C, FIG_REF_C, FIG_REF_C - 4, -90, 70, t->tracking, 1 };
+    // Wear: TimeText 2 dp from the edge (PaddingDefaults.edgePadding), MaxSweepAngle 70°; 2 px a dp here. (A square glass:
+    // as much as its top side has between its corners)
+    return (fig_curved_style_t){ t->font, t->size, FIG_CURVED_TOP, FIG_REF_C, FIG_REF_C, FIG_REF_C - 4, -90, FIG_GLASS_CORNER ? 80 : 70, t->tracking, 1 };
 }
 
 fig_curved_style_t fig_curved_bottom(const fig_text_style_t *t)

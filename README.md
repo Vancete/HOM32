@@ -45,12 +45,13 @@ done on its screen. When nobody is using it, it is a clock.
 
 **On the clock**
 
+- **Your devices as cards**, one swipe to the left: four a page, a page for each room, with what they say now and a line of their last 24 hours.
 - **The time fills the screen**, and can take turns with the date, a temperature, a humidity, how many lights are on, or the weather.
 - **The weather** of the city you choose, now and for the next five days.
 
 **The way you like it**
 
-- **Three buttons** you choose the use of, pressed, pressed twice or held: the devices, the clock, all lights off, one lamp on and off…
+- **Three buttons** you choose the use of, pressed, pressed twice or held: the notifications, the clock, the cards, all lights off, one lamp on and off…
 - **The brightness you set**, or a curve you draw for the whole day. The screen goes off by itself after a while, or never.
 - **Six colours**, and **English or Spanish**.
 
@@ -108,9 +109,11 @@ Nothing needs the internet to work. With Wi-Fi on, this is all the hub asks for 
 
 | | |
 | --- | --- |
-| Swipe up from the clock, or press the left or right button | your devices |
+| Swipe left from the clock, or press the right button | your devices as cards, a room a page |
+| Swipe up from the clock, or press the middle button there | the list of devices, with Settings |
 | Tap a device · hold it | switch it or open its value · its page |
 | Swipe right | back; from the clock, the notifications |
+| Left button | the notifications |
 | Swipe down from the clock | quick settings |
 | Middle button | the clock, from anywhere |
 | Hold the left button | restart or turn off |

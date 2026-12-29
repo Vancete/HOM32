@@ -6,6 +6,8 @@
 # menu; a swipe left to right is back from anywhere on the screen; the top button is the app's (the stopwatch starts
 # and stops with it); over quick settings it puts them away (and goes no further); on the system's surfaces it switches
 # between the face and the devices.
+# (On a board with three buttons the bottom one comes with the notifications, h9-buttons: here it has the devices on all.)
+set btn.bot.press devices
 wait 1.0
 open stopwatch
 wait 0.8

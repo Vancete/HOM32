@@ -12,6 +12,7 @@ follows about other kinds was tested with made-up ones in the simulator, which s
 | --- | --- | --- |
 | The start | HOM32 and a ring that turns, while Wi-Fi joins and brings the time: 2 s at least, 10 at most, and a tap or a button goes past it. Not in safe mode | `sys/splash.c` |
 | The watch face | the time as large as the glass, taking turns with what the user picked: the date, the lights that are on, a temperature, a humidity | `sys/tall.c`, `sys/face.c` |
+| The panel, right of the face | the devices as cards, up to four a page and a page or more a room, those in no room last; the room's name beside the time. [Below](#the-panel) | `hub/panel.c`, `sys/home.c` |
 | Settings › Clock shows | what takes turns with the time, and how often | `sys/tall.c` |
 | Settings › Buttons | what each button does: pressed, pressed twice, held | `sys/buttons.c` |
 | Settings › Language | English or Spanish, there and then on every screen; the usual rooms and the names the hub gave follow it, the user's own don't | `sys/lang_ui.c`, `core/lang_es.c` |
@@ -24,9 +25,10 @@ follows about other kinds was tested with made-up ones in the simulator, which s
 | Settings › Zigbee › Drivers | the files that say how a device strays from the standard: those installed, those on the memory card | `hub/drivers_ui.c`, `hub/drivers.c` |
 | Settings › History | how long the measurements are kept (nothing, 24 hours, 7 days, 30 days), of which devices, and Erase | `hub/history_ui.c` |
 
-A swipe up on the face or the left or the right button opens Home; what each button does is the user's (Settings › Buttons,
-`sys/buttons.c`), and one of them can switch a light or a plug, also with the screen off. Water or smoke
-turns the screen on, says where, and rings until it is answered.
+A swipe up on the face opens Home, and so does the middle button there. The left button shows the notifications, the right one the
+panel, and either of them again the clock. What each button does is the user's (Settings › Buttons, `sys/buttons.c`), and one of
+them can switch a light or a plug, also with the screen off. Water or smoke turns the screen on, says where, and rings until it is
+answered.
 
 What can wait but has to be done is told once, in silence, and leaves the screen off if it was: a battery at 15 % or less (told again only after it has been
 at 20 % or more), and a device on a battery that is heard no more (25 hours, or it left). The glass's edge swells in yellow over whatever shows, then on the clock every
@@ -35,6 +37,24 @@ of the list. One with power that is off at the wall isn't told of: that is someb
 told again.
 
 Rows are built when the list of things changes, and a page's memory is made when it opens and freed once it has left.
+
+## The panel
+
+What the web page shows of a home, on the glass (`hub/panel.c`). Its pages are pages of the home's pager (`sys/home.c`), between the
+face and any app's tile, so the finger, the springs and the return to the clock are the pager's.
+
+- **A page** is the next four devices of one room, in the list's order. Another room starts another page. Four are two rows of two,
+  three have a wide one under them, two are wide and one takes the page: there is never an empty place.
+- **The room's name** goes before the time, as much of it as fits, then "…". Devices in no room have none. The dots at the bottom
+  are the panel's pages alone, and stay.
+- **A card** has the icon and the name, the main thing the device says, the rest under it, and the last 24 hours of what it
+  measures as a line: the temperature, else the power, else the humidity. On, open or moving, it takes the highlight colour; water or
+  smoke, red. One that doesn't answer says so, over the last it said. A battery at 15 % or less shows in yellow.
+- **A tap** does what it does in the list (`hub_tap`), and a hold opens the device's page.
+- **The lines** are 36 points of 40 minutes, a byte each, for the page that shows and the two beside it (600 bytes in all). One is read
+  from flash a frame, the page's own first, and again when something new was kept.
+
+A round glass has no room for four cards, so it has no panel, and its button opens Home.
 
 ## From a radio frame to a row
 

@@ -1,0 +1,195 @@
+# The panel (hub/panel.c): the devices as cards right of the watch face, a page a room for every four of them, the room's name
+# beside the time and the pages' dots along the bottom; what a card says of each kind, a tap, a hold, the buttons.
+# (--profile waveshare-c6-amoled-2.16; the time: a Sunday, 10:49:35)
+seed 7
+set tour.done 1
+radio noise 13 -48
+console clock 1798368575 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
+wait 1
+# nothing yet: it says so, and its button lets a device in
+swipe left
+wait 1
+expect screen face
+expect text No devices yet
+expect still
+shot empty
+tap 233 430
+wait 1
+expect screen add device
+swipe back
+wait 1
+expect text No devices yet
+zb quick on
+zb add nous heater
+zb add climate probe
+zb add bulb lamp
+zb add blinds roller
+zb add trv radiator
+zb add door front
+zb add motion hall
+zb add leak sink
+zb add snzb02 outdoors
+tap 233 430
+wait 32
+swipe back
+wait 1
+# none in a room: four a page, in the list's order
+expect target Plug
+expect target Light
+expect target Blinds
+expect target Thermostat
+expect text Set to 21.0°
+expect still
+shot four
+swipe left
+wait 1
+expect target Door
+expect no-text Blinds
+shot four-more
+# a page of one
+swipe left
+wait 1
+expect target Leak sensor
+shot one
+# in their rooms: a page each, with its name
+zb place heater Bathroom|Heater
+zb place probe Bathroom|Thermometer
+zb place lamp Living room|Floor lamp
+zb place roller Living room|Blinds
+zb place radiator Living room|Radiator
+zb place front The hall downstairs|Front door
+zb place hall The hall downstairs|Hall
+zb place sink Kitchen|Sink
+wait 1
+zb say heater power 1184
+zb say outdoors temp -3.4
+console history sim 40
+wait 1
+press top
+wait 1
+press side
+wait 1.5
+expect text Bathroom
+expect target Heater
+expect target Thermometer
+expect no-text Floor lamp
+expect text 1184 W
+expect text humidity
+expect still
+shot bathroom
+# the pages follow the finger, a room at a time
+drag 400 240 120 240 0.4
+frames 4
+shot between
+wait 1
+expect text Kitchen
+expect text Dry
+shot kitchen
+swipe left
+wait 1
+expect text Living room
+expect target Floor lamp
+expect target Radiator
+shot living-room
+# a tap switches what switches, and the card says so
+expect device lamp on 0
+expect text Off
+touch Floor lamp
+wait 1
+expect device lamp on 1
+expect text Brightness
+expect no-dialog
+shot lamp-on
+# … opens what has a value, and back is this page
+touch Radiator
+wait 1
+expect screen thermostat
+swipe back
+wait 1
+expect screen face
+expect target Radiator
+# held: its page, and letting go doesn't switch it
+hold 120 150 0.8
+wait 1
+expect screen device
+expect device lamp on 1
+swipe back
+wait 1
+expect text Living room
+# a drag that begins on a card isn't a tap
+drag 120 150 120 190 0.3
+wait 1
+expect device lamp on 1
+# a name longer than the glass gives it ends in …
+swipe left
+wait 1
+expect text The hall
+expect target Front door
+shot long-name
+zb say front alarm 1
+wait 1
+expect text Open
+shot door-open
+swipe left
+wait 1
+expect target Climate
+expect text -3.4°
+expect no-text The hall
+shot outdoors
+# past the last there is nothing of the hub's; a swipe up is the list of devices, as on the face
+swipe right
+wait 1
+swipe up
+wait 1
+expect screen home
+press top
+wait 1
+# a battery that runs low, and one that doesn't answer: under it, the last it said
+zb say probe battery 9
+zb mute heater
+wait 6
+press side
+wait 1.5
+expect text 9 %
+touch Heater
+wait 8
+expect text Not answering
+shot low-and-silent
+zb unmute heater
+wait 10
+expect no-text Not answering
+# water, whatever shows: the alert, and the card behind it
+swipe left
+wait 1
+zb say sink alarm 1
+wait 1
+expect dialog
+tap 305 357
+wait 1
+expect no-dialog
+expect text Water found
+shot water
+zb say sink alarm 0
+wait 1
+expect text Dry
+# a power cut: the cards are there, with what has been heard
+press side
+wait 1
+zb restart
+wait 3
+press side
+wait 1
+expect target Thermometer
+wait 12
+shot again
+# in Spanish
+console lang es
+wait 1
+expect text Encendido
+expect target Heater
+expect text Baño
+shot spanish
+swipe left
+wait 1
+expect text Cocina
+expect text Seco

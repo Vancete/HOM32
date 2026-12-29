@@ -6,6 +6,7 @@
 //   zb leave NAME                    it leaves on its own (reset by its button)
 //   zb press NAME                    its own button: on or off, and it reports that
 //   zb again NAME                    its button held: it forgets its network and wants to join
+//   zb place NAME ROOM|CALLED        in a room and with a name of the user's, both once it has joined (either may be empty)
 //   expect device NAME WHAT VALUE    the run fails unless the device is so: what it was told arrived as it should
 //   zb quick on|off                  no time between question and answer (a whole home paired in a moment)
 //   zb fail                          the stack's next start fails
@@ -19,6 +20,7 @@
 #include <time.h>
 
 #include "board.h"
+#include "fig_things.h"
 #include "host.h"
 #include "radio.h"
 #include "zb_port.h"
@@ -365,6 +367,16 @@ bool host_zb(const char *args, char *why, size_t whyn)
     dev_t_ *d = NULL;
     for (int i = 0; i < nv; i++) if (!strcmp(V[i].name, a)) d = &V[i];
     if (!d) return false;
+    if (!strcmp(w, "place")) {
+        char id[24], what[64], *bar;
+        const char *p = strstr(args, a) + strlen(a);
+        snprintf(id, sizeof id, "zb:%016llx", (unsigned long long)d->ieee);
+        snprintf(what, sizeof what, "%s", p + strspn(p, " "));
+        if (!(bar = strchr(what, '|')) || !fig_thing(id)) { snprintf(why, whyn, "it isn't in the home, or no ROOM|CALLED"); return false; }
+        *bar = 0;
+        fig_thing_name(id, bar[1] ? bar + 1 : NULL, what);
+        return true;
+    }
     if (!strcmp(w, "mute")) d->mute = true;
     else if (!strcmp(w, "unmute")) { d->mute = false; if (d->in) later(0.1, &(zb_event_t){ .type = ZBE_HERE, .ieee = d->ieee, .nwk = d->nwk }); }
     else if (!strcmp(w, "leave")) { d->in = false; later(0.1, &(zb_event_t){ .type = ZBE_LEFT, .ieee = d->ieee, .nwk = d->nwk }); }

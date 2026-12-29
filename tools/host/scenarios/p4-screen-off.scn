@@ -4,6 +4,7 @@
 # fig_screen_keep_on while one of its screens is on top (the fixture for its timer's last 10 s). (The harness's scenarios run
 # with the timer off unless they choose a length, as this one does.)
 wait 1.0
+set btn.bot.press devices
 button bottom press
 wait 1.2
 touch Settings

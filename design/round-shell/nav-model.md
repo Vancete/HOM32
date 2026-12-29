@@ -35,9 +35,13 @@ come. An action means the same on every button, so "Devices" pressed on the devi
 button used to leave them. A gesture with nothing to do costs nothing: a button with no second press acts without the
 250 ms, and one with no hold either acts as it goes down (not the top one, whose hold an app may take).
 
+**With three buttons** (the C6's board) the left one's press is the notifications, the middle one's the clock and the right one's the
+panel, the devices as cards right of the face ([hub.md](../os/hub.md#the-panel)). Pressed again where it leads, each of the outer two is
+the clock. The middle one opens the devices from the face alone; from the notifications and the panel it is the face.
+
 | Input | What it does | Owner |
 | --- | --- | --- |
-| Top button, press | A running transition ends first, where it was going. Over the power menu, quick settings, a dialog or an open blind it puts that away and goes no further. Otherwise the screen's `.top_press`, else the app's `.on_top_press`. Not taken: on the face (and its notifications and tiles pages) it opens the launcher; on the launcher it shows the face; on an app's screen or a system setting it shows the face. | the app, then the OS |
+| Top button, press | A running transition ends first, where it was going. Over the power menu, quick settings, a dialog or an open blind it puts that away and goes no further. Otherwise the screen's `.top_press`, else the app's `.on_top_press`. Not taken: on the face it opens the launcher; on its notifications and tiles pages and on the launcher it shows the face; on an app's screen or a system setting it shows the face. | the app, then the OS |
 | Top button, hold (360 ms) | The screen's `.top_hold`, else the app's `.on_hold`, with `FIG_HOLD_DOWN` and later `FIG_HOLD_UP`. Not taken, the user's own for a hold (nothing, as it comes) at 500 ms. It never reaches an app on the face, the launcher, quick settings, the power menu or under an open blind. | the app |
 | Bottom button, one press | The launcher, 250 ms after the release (the wait for a second press), from every screen. It is a shell switch. The stack becomes the face plus the launcher, so back from the launcher is the face and never the app that was left. Dialogs close on the way. If the launcher already shows, the watch face. | the OS |
 | Bottom button, two presses | Lock. A second press that goes down within 250 ms of the first's release turns the screen off at once. The launcher never shows. | the OS |
@@ -187,12 +191,12 @@ needn't be an EdgeButton. Its action is the footer. The content rules are in AGE
 | Surface | Reach it | Leave it | Motion |
 | --- | --- | --- | --- |
 | Watch face (root) | top press on the launcher, in an app that doesn't take it, on a system setting; back from the launcher | (none) | home: the screen above shrinks and fades, the face zooms in from 1.08 |
-| Launcher (grid or list) | swipe up on the face or a tile; bottom ×1 from anywhere; top press on the face, notifications or tiles | swipe right (to the face); a pull down from inside the grid at its top; top press | rises from the bottom over the face |
+| Launcher (grid or list) | swipe up on the face or a tile; bottom ×1 from anywhere; top press on the face | swipe right (to the face); a pull down from inside the grid at its top; top press | rises from the bottom over the face |
 | App | tap an icon, a tile, a complication or a notification | swipe right (from an icon it shrinks back into it); bottom ×1; top press if the app doesn't take it | from something on screen: grows out of it; from a row or a card: Wear OS 6 push |
 | App's slide-up sheet (`fig_sheet.h`) | the app's swipe up | a pull down at its top; swipe right; bottom ×1 | rises like the launcher |
 | Quick settings | swipe down from the top edge on the system's screens (in an app only by rule 3.1) | a stroke up from anywhere on them; swipe right from the left edge; top press; bottom ×1 | comes down from the top |
-| Notifications | swipe right on the face | swipe left; top press (the launcher); bottom ×1; by itself after Clear all | a page left of the face |
-| Tiles | swipe left on the face | swipe right; bottom ×1 | pages right of the face |
+| Notifications | swipe right on the face | swipe left; top press (the face); bottom ×1; by itself after Clear all | a page left of the face |
+| Tiles, and before them the hub's panel | swipe left on the face | swipe right; top press (the face); bottom ×1 | pages right of the face |
 | Power menu | bottom hold | Cancel; swipe right; bottom ×1; top press | a dialog growing from the centre; the screen under dims |
 | Screen off | bottom ×2, or the screen-off timer | any single press or tap: the watch face | fades to black |
 
@@ -248,7 +252,8 @@ to the notifications.
 3. Predictive back shows the screen underneath while the finger drags, so the user sees where back goes before letting
    go.
 4. A page indicator shows at 6 o'clock while the user pages between notifications, the face and the tiles, and for
-   0.6 s after. It never shows on a jump. The face's bottom arc fades out while it shows.
+   0.6 s after. It never shows on a jump. The face's bottom arc fades out while it shows. The hub's panel has its own, of its
+   pages alone, and it stays.
 5. The face shows a tertiary dot at 9 o'clock while notifications are unread (they are to its left).
 6. A press always does something visible. Going home while already on the face nudges the face from 0.94 to 1.
 7. TimeText shows on the system's screens. In apps it shows only in time-related apps (`top-bar-pattern.md`).

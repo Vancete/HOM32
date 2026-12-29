@@ -6,7 +6,7 @@
 
 enum { SB_TOP, SB_BOTTOM, SB_SIDE, SB_COUNT };           // as board.h calls them; what a person reads: fig__button_name
 enum { SB_PRESS, SB_TWICE, SB_HOLD, SB_GESTURES };
-enum { DO_NOTHING, DO_HUB, DO_CLOCK, DO_QS, DO_OFF, DO_POWER, DO_LIGHTS, DO_THING };   // LIGHTS: all of them off; THING: on or off
+enum { DO_NOTHING, DO_HUB, DO_CLOCK, DO_QS, DO_OFF, DO_POWER, DO_NOTES, DO_PANEL, DO_LIGHTS, DO_THING };   // LIGHTS: all of them off; THING: on or off
 typedef struct { uint8_t what; char id[24]; } button_does_t;                           // id: DO_THING's (fig_things.h)
 
 button_does_t fig__button_does(int button, int gesture);

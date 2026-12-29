@@ -33,7 +33,7 @@ figOS, except where it is credited (README, NOTICE, TRADEMARKS).
 
 | Path | What |
 | --- | --- |
-| `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the water and smoke alarm), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `drivers.c` with `drivers_read.c` and `drivers_ui.c` (drivers: `.hom` text files that say how a device strays), `history.c` and `history_ui.c` (what the devices measured, and its charts), `weather.c` and `weather_ui.c` (a city's weather, and the search for the city), `link.c` and `link_ui.c` (HOM32.link: the home on a web page), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
+| `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the water and smoke alarm), `panel.c` (the devices as cards, right of the face), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `drivers.c` with `drivers_read.c` and `drivers_ui.c` (drivers: `.hom` text files that say how a device strays), `history.c` and `history_ui.c` (what the devices measured, and its charts), `weather.c` and `weather_ui.c` (a city's weather, and the search for the city), `link.c` and `link_ui.c` (HOM32.link: the home on a web page), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
 | `components/figos/sys/` | the system: `os.c` (the frame loop), `nav.c` (screens), `face.c`, `home.c`, `settings_app.c`, `bright.c` (the brightness and its curve), `buttons.c` (what the buttons do), `wifi_ui.c`, `lang_ui.c` (the language), `colour_ui.c` (the one colour of the screens), `keyboard.c`, `qs.c` (quick settings), `recovery.c`, `splash.c` (HOM32 and a ring while Wi-Fi brings the time), `tour.c` … |
 | `components/figos/ui/` | the toolkit: lists, dialogs, sliders, the circular controls, the top bar, the glass's outline |
 | `components/figos/core/` | the boards, drawing (`gfx_bands.c` on the C6), text, theme, audio, settings, store, Wi-Fi, the things (`things.c`), the radio's scan (`radio.c`), the words' Spanish (`lang_es.c`), the console |
@@ -147,8 +147,11 @@ A block of the system's pages does the same with `fig__page_sweep` (`sys/fig_dev
 
 ## How the screens fit together
 
-- **The root is the watch face.** A swipe up or the bottom button opens the devices (`FIG_SCREEN_HUB`), over it. A swipe
-  right shows the notifications, down the quick settings; to the left there is nothing (the hub has no tile).
+- **The root is the watch face.** A swipe up, or the middle button there, opens the devices (`FIG_SCREEN_HUB`), over it. A swipe
+  right shows the notifications, down the quick settings, left the panel.
+- **The panel** (`hub/panel.c`; [design/os/hub.md](design/os/hub.md#the-panel)) is the devices as cards, up to four a page, a page or more a room, its name beside the
+  time. Its pages are the home's pager's (`FIG_PAGE_PANEL` on, `sys/home.c`), not a screen: its colours, what a card says of a kind (`say()`) and the line of its last 24
+  hours are in `panel.c`. A tap on a device is `hub_tap()`, here and in the list. A round glass has no panel.
 - **On the devices**, a tap switches what switches and opens what has only a value; holding a device opens its page. The
   top bar's button is the room, its blind the rooms. "Settings" is a row of the list, "Add device" its EdgeButton.
 - **The Zigbee network's page** is a row in Settings. Wi-Fi is there too: a list of networks and the password typed on
@@ -161,18 +164,19 @@ design/round-shell/nav-model.md has the reasoning.
 
 | Input | What it does |
 | --- | --- |
-| Top button (PWR; the middle one of the C6's three) | "Clock": over a dialog, quick settings or the power menu: puts it away; else the screen's `.top_press`, else the app's `.on_top_press` (a light's page switches it); not taken: the watch face, and from the face the devices. Held 10 s it always cuts the power (the PMU does it) |
-| Bottom button (BOOT; the left one) | "Devices", from everywhere, and from them the watch face; two presses within 250 ms: the screen off; held 500 ms: the power menu (Restart, Turn off, Cancel) |
-| Side button (the right one) | "Devices" too, at once, also with the screen off |
+| Top button (PWR; the middle one of the C6's three) | "Clock": over a dialog, quick settings or the power menu: puts it away; else the screen's `.top_press`, else the app's `.on_top_press` (a light's page switches it); not taken: the watch face, and from the face itself the devices. Held 10 s it always cuts the power (the PMU does it) |
+| Bottom button (BOOT; the left one) | "Notifications", from everywhere, and from them the watch face (a board with two buttons: "Devices"); two presses within 250 ms: the screen off; held 500 ms: the power menu (Restart, Turn off, Cancel) |
+| Side button (the right one) | "Panel", at once, also with the screen off, and from it the watch face |
 | Swipe down from the top edge (56 px) | on the face, its notifications and tiles: quick settings. Inside the hub: the top bar's blind |
 | Swipe right | back, from anywhere; under `FIG_SWIPE_CONTENT` only from the left edge band (32 px) |
 | Swipe up on the face | the devices |
-| Swipe right on the face | the notifications (a swipe left: the tiles of apps that have one; the hub has none) |
+| Swipe right on the face | the notifications |
+| Swipe left on the face | the panel (then the tiles of apps that have one: only a test's) |
 | Tap on the Tall face | the next of the values that take turns with the time |
 | Any press or tap with the screen off | turns it on, and does nothing else (but a button that switches a device does that too) |
 
 **What a button does is the user's** (Settings › Buttons, `sys/buttons.c`): the table is how they come. Each one's press, two
-presses and hold is Devices, Clock, Quick settings, Screen off, Power menu, Nothing, All lights off or a device switched. The
+presses and hold is Clock, Notifications, Panel, Devices, Quick settings, Screen off, Power menu, Nothing, All lights off or a device switched. The
 screens' `.top_press` belongs to "Clock", on whichever button that is; `.top_hold` stays the top button's. **A new action** is a
 `DO_*` in `sys/buttons.h`, its word and its row in `buttons.c`, what it does in `button_do()` of `os.c` and a line in
 `h9-buttons.scn`. Safe mode, five presses at boot and the tour don't look at the choices.
@@ -642,6 +646,7 @@ board (`--target board`).
 | `shot NAME` **B**, `film NAME N [EVERY]`, `record DIR`, `record stop` | pictures |
 | `zb add KIND [NAME]` | a made-up Zigbee device that wants to join: `bulb white plug strip blinds trv climate door motion leak smoke aqara odd`, for a driver `tenths valve dimmer curtain own`, and real ones as they describe themselves: `snzb02 snzb04 nous` |
 | `zb say NAME WHAT V`, `zb press NAME` | it reports a value (`level`, `temp`, `humidity`, `alarm`, `motion`, a data point `dp3` …) / its own button |
+| `zb place NAME ROOM\|CALLED` | puts it in a room and names it, as the user would (`zb place lamp Living room\|Floor lamp`) |
 | `zb mute\|unmute\|leave\|again NAME`, `zb quick on`, `zb fail`, `zb restart`, `zb fuzz N [SEED]` | no power / back / it leaves / it was reset / no waiting while pairing / the radio doesn't start / a power cut / N frames made of chance |
 | `zb asks NAME time`, `expect device NAME clock 0` | a Tuya device asks what time it is; what it was told is right |
 | `expect device NAME WHAT V` | what the made-up device was last told |

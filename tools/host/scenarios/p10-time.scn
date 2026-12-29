@@ -116,6 +116,7 @@ home
 wait 1.2
 shot 26-modular-24h
 # Settings' row
+set btn.bot.press devices
 button bottom press
 wait 1.2
 touch Settings

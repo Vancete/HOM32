@@ -2,27 +2,82 @@
 # switched by one: h9-switch).
 #   make test BOARD=waveshare-c6-amoled-2.16, or build-c6/os-test/figos-host run scenarios-480/h9-buttons.scn --out OUT
 wait 1
-# as they come: the left one's press is the devices (250 ms later: two are the screen off), again the clock
-press bottom
-wait 1
-expect screen home
+# as they come: the left one's press is the notifications (250 ms later: two are the screen off), again the clock
 press bottom
 wait 1
 expect screen face
-# the right one's, the same, at once
-press side
+expect text No notifications
+shot left
+press bottom
 wait 1
-expect screen home
+expect screen face
+expect no-text No notifications
+# the right one's: the panel (h18-panel), at once; again the clock
 press side
 wait 1
 expect screen face
-# the middle one's: the clock, and from it the devices
-press top
+expect text No devices yet
+shot right
+press side
 wait 1
-expect screen home
+expect no-text No devices yet
+# from one to the other, past the clock
+press bottom
+wait 1
+press side
+wait 1
+expect text No devices yet
+press bottom
+wait 1
+expect text No notifications
+# the middle one's: the clock from any of them, and from the clock the devices
 press top
 wait 1
 expect screen face
+expect no-text No notifications
+press side
+wait 1
+press top
+wait 1
+expect screen face
+expect no-text No devices yet
+press top
+wait 1
+expect screen home
+shot middle-again
+press top
+wait 1
+expect screen face
+# and from a page of the settings
+push settings
+wait 1
+press side
+wait 1
+expect screen face
+expect text No devices yet
+push settings
+wait 1
+press bottom
+wait 1
+expect screen face
+expect text No notifications
+press top
+wait 1
+# with the screen off the left one only turns it on, on the clock; the right one shows its panel
+console lock
+wait 1
+press bottom
+wait 1
+expect screen face
+expect no-text No notifications
+console lock
+wait 1
+press side
+wait 1
+expect screen face
+expect text No devices yet
+press top
+wait 1
 # ===== Settings: its rows, in their order =====
 push settings
 wait 1
@@ -59,6 +114,14 @@ touch Quick settings
 wait 0.5
 expect setting btn.side.press qs
 shot does-quick
+# the panel's row is the one it came with: chosen again, there is no setting
+find Clock
+touch Panel
+wait 0.5
+expect setting btn.side.press (not set)
+touch Quick settings
+wait 0.5
+expect setting btn.side.press qs
 home
 wait 1
 press side

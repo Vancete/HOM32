@@ -1,7 +1,7 @@
 // The devices (hub.h), over the watch face: a swipe up or the bottom button opens them. By room; a tap switches what switches
 // and opens what has only a value (a blind, a thermostat: control.c); a tap on what only measures, or holding any of them,
 // opens its page (device.c: a light's brightness is there). The top bar's button is the room, its blind the rooms. The list ends with Settings and, as its action,
-// Add device (pair.c). For the watch faces' slots: how many lights are on, a temperature.
+// Add device (pair.c). The same devices as cards: panel.c. For the watch faces' slots: how many lights are on, a temperature.
 //
 // Water or smoke rings, whatever shows: the screen comes on, a dialog says where, and a sound repeats until it's answered.
 // A battery that runs low, or a device on one that has gone quiet, is told of once, in silence, with the glass's yellow edge.
@@ -99,6 +99,13 @@ static void build(bool keep)
     hub_rows_end(M, keep);
 }
 
+void hub_tap(const fig_thing_t *t)
+{
+    if (!t->can || !t->reachable) { fig_sfx(FIG_SFX_CLICK); hub_device(t->id); return; }
+    if (!(t->can & FIG_THING_ON)) { fig_sfx(FIG_SFX_CLICK); hub_control(t->id); return; }
+    fig_sfx(fig_thing_set(t->id, FIG_THING_ON, !t->on) == FIG_OK ? FIG_SFX_CLICK : FIG_SFX_FAILURE);
+}
+
 static struct { int row; double at; } hold;                    // a finger on a device: its row, since when
 static void enter(void) { build(false); }
 static void step(float dt)
@@ -132,10 +139,7 @@ static void tap(float x, float y)
     if (k == T_WEATHER) { fig_sfx(FIG_SFX_CLICK); fig_nav_push(&FIG_SCREEN_WEATHER, FIG_ENTER_PUSH); return; }
     if (k == T_LIGHTS) { fig_sfx(hub_lights_off(false) > 0 ? FIG_SFX_CLICK : FIG_SFX_FAILURE); return; }
     const fig_thing_t *t = fig_things_at(k);
-    if (!t) return;
-    if (!t->can || !t->reachable) { fig_sfx(FIG_SFX_CLICK); hub_device(t->id); return; }
-    if (!(t->can & FIG_THING_ON)) { fig_sfx(FIG_SFX_CLICK); hub_control(t->id); return; }
-    fig_sfx(fig_thing_set(t->id, FIG_THING_ON, !t->on) == FIG_OK ? FIG_SFX_CLICK : FIG_SFX_FAILURE);
+    if (t) hub_tap(t);
 }
 
 // ----- the top bar: the room; its blind: the rooms -----

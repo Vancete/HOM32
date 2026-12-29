@@ -88,8 +88,17 @@ frame-ms 0
 expect screen face
 expect no-text All devices
 shot rest-from-blind
+# the panel
+press side
+wait 1
+expect target Light
+frame-ms 250
+wait 62
+frame-ms 0
+expect screen face
+expect no-text Leak sensor
 # a dialog left open
-press bottom
+open home
 wait 1
 hold 233 233 0.8
 wait 1

@@ -96,7 +96,7 @@ shot humid
 zb mute probe
 zb restart
 wait 3
-press bottom
+open home
 wait 1
 touch Settings
 wait 1
@@ -144,7 +144,7 @@ wait 1
 expect screen face
 shot held
 # and the page with no thermometer in the home
-press bottom
+open home
 wait 1
 touch Settings
 wait 1

@@ -1,8 +1,9 @@
-// The home: the root of the stack, a horizontal pager (design/round-shell/nav-model.md §3 and §6): [notifications | watch face | tile | tile …]. On the face a swipe right shows the notifications (left
-// of it), a swipe left the tiles (one per app with a fig_tile_t: the lights); swipe up,
-// on the face or any tile: the devices; swipe down on the face: quick settings. The pager follows the finger with rubber-banding past its ends and settles
+// The home: the root of the stack, a horizontal pager (design/round-shell/nav-model.md §3 and §6): [notifications | watch face | the panel's pages | tile …]. On the face a swipe right shows the notifications (left
+// of it), a swipe left the panel: the devices as cards, a page a room (hub/panel.c), then the tiles (one per app with a fig_tile_t); swipe up,
+// on the face or any page right of it: the devices; swipe down on the face: quick settings. The pager follows the finger with rubber-banding past its ends and settles
 // on spring (1, 400); a fling over 600 px/s goes one page. The page indicator shows at 6 o'clock while paging and for
-// 0.6 s after (the face's bottom arc fades out under it). Home from another page zooms the face in (1.08 → 1, the home
+// 0.6 s after (the face's bottom arc fades out under it); the panel has its own, of its pages alone, which stays, and its
+// room's name beside the time. Home from another page zooms the face in (1.08 → 1, the home
 // motion's zoom); home on the face nudges it (0.94 → 1).
 //
 // The notifications list (Wear's notification cards: the app's icon and name, the time, the title, the text) is a
@@ -13,6 +14,7 @@
 #include "sem.h"
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -24,8 +26,10 @@
 #include "figos.h"
 #include "fig_list.h"
 #include "net.h"
+#include "recovery.h"
 #include "shapes.h"
 #include "widgets.h"
+#include "../hub/hub.h"
 
 #define C 233.0f
 #define W ((float)FIG_REF_W)   // (the 466 reference space: fig_gfx.h)
@@ -69,8 +73,14 @@ static const fig_app_t *tile_app(int k)
     for (int i = 0; i < fig_app_count(); i++) { const fig_app_t *a = fig_app_at(i); if (a->tile && a->tile->draw && k-- == 0) return a; }
     return NULL;
 }
-static int npages(void) { return 2 + ntiles(); }
-int fig__home_tiles(void) { return ntiles(); }
+/// The panel's pages, right after the face. (A crash in there is the hub's: recovery.h.)
+#define PANEL(call) do { const void *b_ = fig__blame_push(&HUB_APP); call; fig__blame_pop(b_); } while (0)
+static int npanel(void) { return hub_panel_pages(); }
+static bool in_panel(int page) { return page >= FIG_PAGE_PANEL && page < FIG_PAGE_PANEL + npanel(); }
+static int tile_of(int page) { return page - FIG_PAGE_PANEL - npanel(); }
+static int npages(void) { return 2 + npanel() + ntiles(); }
+int fig__home_tiles(void) { return npanel() + ntiles(); }
+bool fig__home_panel(void) { return npanel() > 0; }
 
 static void init(void)
 {
@@ -116,6 +126,17 @@ void fig__home_press(void)
         return;
     }
     fig_spring_snap(&P.bounce, 0.94f); fig_spring_to(&P.bounce, 1);
+}
+
+void fig__home_go(int page, bool at_once)
+{
+    init();
+    const bool here = fig_nav_depth() == 1 && !P.dragging && !at_once;
+    if (here && abs(P.page - page) <= 1) { go_page(page, false); return; }
+    fig_nav_home();
+    fig__home_reset();
+    go_page(page, true);
+    if (here) { fig_spring_snap(&P.zoom, 0); fig_spring_to(&P.zoom, 1); }
 }
 
 // ----- the watch face: face.c (the faces and their complications) -----
@@ -306,12 +327,32 @@ static void tile_tap(int k, float x, float y)
 
 static bool page_has_time(int i) { return i != FIG_PAGE_FACE; }
 
+/// Between two of the panel's pages of the same room the time and its name stay.
+static bool same_room(int a, int b) { return in_panel(a) && in_panel(b) && !strcmp(hub_panel_room(a - FIG_PAGE_PANEL), hub_panel_room(b - FIG_PAGE_PANEL)); }
 static float home_time_alpha(void)
 {
     float p = P.pos.value;
     int r = (int)roundf(p);
     float d = fabsf(p - r);
+    if (same_room((int)floorf(p), (int)ceilf(p))) return 1;
     return page_has_time(r) ? clamp01(1 - d * 4) : 0;
+}
+
+/// The room of the panel's page, before the time; as much of it as fits there, then ….
+static const char *home_lead(void)
+{
+    static char of[24], s[32];
+    const int pg = fig__home_page();
+    const char *room = in_panel(pg) ? hub_panel_room(pg - FIG_PAGE_PANEL) : "";
+    if (!strcmp(of, room)) return s;
+    snprintf(of, sizeof of, "%s", room); snprintf(s, sizeof s, "%s", of);
+    const fig_curved_style_t st = fig_curved_top(&FIG_TYPE_ARC_MEDIUM);
+    const float most = st.max_sweep - fig_curved_sweep(&st, " \xC2\xB7 00:00") - 1;
+    for (int n = (int)strlen(of); n > 0 && fig_curved_sweep(&st, s) > most;) {
+        do n--; while (n > 0 && (((unsigned char)of[n] & 0xC0) == 0x80 || of[n - 1] == ' '));
+        snprintf(s, sizeof s, "%.*s\xE2\x80\xA6", n, of);
+    }
+    return s;
 }
 
 static void home_enter(void) { init(); }
@@ -320,8 +361,10 @@ static void home_step(float dt)
 {
     init();
     bool moving = fig_spring_step(&P.pos, dt) || P.dragging;
-    if (moving) P.pindT = 0; else P.pindT += dt;
-    fig_spring_to(&P.pindA, P.dragging || moving || P.pindT < 0.6f ? 1 : 0);
+    if (npanel() && P.pos.value > FIG_PAGE_FACE + 0.02f) P.pindT = 9;       // (the panel's own dots)
+    else if (moving) P.pindT = 0;
+    else P.pindT += dt;
+    fig_spring_to(&P.pindA, P.pindT < 0.6f ? 1 : 0);
     fig_spring_step(&P.pindA, dt);
     fig_spring_step(&P.zoom, dt);
     fig_spring_step(&P.bounce, dt);
@@ -331,6 +374,7 @@ static void home_step(float dt)
     bool notesVisible = fabsf(P.pos.value - FIG_PAGE_NOTES) < 1;
     notes_step(dt, notesVisible);
     if (pg == FIG_PAGE_NOTES && !moving) fig_notes_seen();
+    if (npanel()) PANEL(hub_panel_step(P.pos.value - FIG_PAGE_PANEL, !moving && fig_nav_top() == &FIG_SCREEN_FACE && !fig_nav_moving()));
     if (pg != FIG_PAGE_NOTES || !fig_notes_count()) fig_nav_scroll_away(0);   // only the list scrolls TimeText away
     if (P.backAt > 0 && fig_now() >= P.backAt) {
         P.backAt = 0;
@@ -343,7 +387,8 @@ static void draw_page(int i, const fig_xf_t *f, float a, float arcA)
     (void)arcA;
     if (i == FIG_PAGE_NOTES) notes_draw(f, a);
     else if (i == FIG_PAGE_FACE) fig__face_draw(f, a);
-    else tile_draw(i - 2, f, a);
+    else if (in_panel(i)) PANEL(hub_panel_draw(i - FIG_PAGE_PANEL, f, a));
+    else tile_draw(tile_of(i), f, a);
 }
 
 static void home_draw(const fig_xf_t *f, float a)
@@ -355,8 +400,8 @@ static void home_draw(const fig_xf_t *f, float a)
         if (fabsf(d) >= 1) continue;
         fig_xf_t g = fig_xf_in(f, (fig_xf_t){ 1, d * W, 0 });
         float pa = a;
-        if (i == FIG_PAGE_FACE && (fig_spring_moving(&P.zoom) || fig_spring_moving(&P.bounce) || P.zoom.value < 1)) {
-            // home: the face zooms in from 1.08 and comes up from black; on the face, the nudge
+        if (i == P.page && (fig_spring_moving(&P.zoom) || fig_spring_moving(&P.bounce) || P.zoom.value < 1)) {
+            // home: the face (or the page a button shows) zooms in from 1.08 and comes up from black; on the face, the nudge
             float z = clamp01(P.zoom.value);
             g = fig_xf_in(&g, (fig_xf_t){ P.bounce.value * (1.08f - 0.08f * z), 0, 0 });
             pa *= clamp01(z * 1.4f);
@@ -365,7 +410,11 @@ static void home_draw(const fig_xf_t *f, float a)
     }
     // (on a square glass the notifications' button lies where the dots do: they go as it comes)
     if (FIG_GLASS_CORNER && fig_notes_count() && NL && NL->footer.h > 1) ind *= clamp01(p - FIG_PAGE_NOTES);
-    if (ind > 0.004f) fig_page_indicator(f, a * ind, n, p);
+    // with a panel the dots under the notifications and the face are the home's three places, and those under the panel its pages
+    const int last = npanel() - 1;
+    const float at = p - FIG_PAGE_PANEL;
+    if (last >= 0 && at > -0.5f) fig_page_indicator(f, a * clamp01(1 + 2 * at) * clamp01(1 - 2 * (at - last)) * clamp01(P.zoom.value * 1.4f), last + 1, fminf(fmaxf(at, 0), last));
+    else if (ind > 0.004f) fig_page_indicator(f, a * ind, last >= 0 ? 3 : n, p);
 }
 
 static void home_press(float x, float y, bool down)
@@ -378,8 +427,10 @@ static void home_press(float x, float y, bool down)
         if (NL->pressed == 0) NL->pressed = -1;
     } else if (pg == FIG_PAGE_FACE && !fig__home_paging()) {
         fig__face_press(x, y, down);
+    } else if (in_panel(pg)) {
+        PANEL(hub_panel_press(pg - FIG_PAGE_PANEL, x, y, down && !fig__home_paging()));
     } else if (pg >= 2 && down) {
-        const fig_app_t *app = tile_app(pg - 2);
+        const fig_app_t *app = tile_app(tile_of(pg));
         int icon;
         if (app && tile_button(app, &icon) && fig_edge_button_hit(EDGE_S, x, y)) P.pressed = 1;
     }
@@ -391,7 +442,8 @@ static void home_tap(float x, float y)
     int pg = fig__home_page();
     if (pg == FIG_PAGE_NOTES) notes_tap(x, y);
     else if (pg == FIG_PAGE_FACE) fig__face_tap(x, y);
-    else tile_tap(pg - 2, x, y);
+    else if (in_panel(pg)) PANEL(hub_panel_tap(pg - FIG_PAGE_PANEL, x, y));
+    else tile_tap(tile_of(pg), x, y);
 }
 
 static float rubber(float over) { return 0.12f * (1 - expf(-over / 0.12f)); }
@@ -401,6 +453,7 @@ static bool home_drag(int phase, int axis, float dx, float dy, float v)
     int pg = fig__home_page();
     if (phase == FIG_DRAG_BEGIN) {
         if (pg == FIG_PAGE_FACE) fig__face_press(0, 0, false);  // a drag is no press
+        if (in_panel(pg)) PANEL(hub_panel_press(pg - FIG_PAGE_PANEL, 0, 0, false));
         P.pressed = 0;
         if (axis == 0) {
             // on the notifications, a swipe right on a card dismisses it (there is no page left of them)
@@ -479,6 +532,6 @@ static bool home_rotary(int d)
     return true;
 }
 
-const fig_screen_t FIG_SCREEN_FACE = { .name = "face", .time = true, .time_alpha = home_time_alpha, .enter = home_enter,
+const fig_screen_t FIG_SCREEN_FACE = { .name = "face", .time = true, .time_alpha = home_time_alpha, .lead = home_lead, .enter = home_enter,
                                        .step = home_step, .draw = home_draw, .press = home_press, .tap = home_tap,
                                        .drag = home_drag, .swipe = FIG_SWIPE_CONTENT, .rotary = home_rotary };

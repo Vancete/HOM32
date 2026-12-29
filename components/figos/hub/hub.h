@@ -1,6 +1,7 @@
 // The home hub: what this firmware is for. Its screens, on the frame loop:
 //   hub.c      the devices by room (FIG_SCREEN_HUB, over the watch face), the rooms' blind, the face's values, and
 //              the alarm for water and smoke
+//   panel.c    the devices as cards, a room at a time: pages right of the watch face (the home's pager, sys/home.c)
 //   control.c  a light's brightness and white, a blind's position, a thermostat
 //   device.c   one device: its state, name, room, what it is, Remove
 //   pair.c     Add a device; the Zigbee network's page and the radio's channels
@@ -31,6 +32,21 @@ bool fig__hub_keep_on(void);
 bool fig__hub_ringing(void);
 /// The lights that are on, off: all of them, or those of the room shown. How many there were; -1 when one wasn't told.
 int hub_lights_off(bool all);
+/// What a tap on a device does, in the list and on its card: it switches what switches, opens a blind's or a thermostat's
+/// values, and the page of what only measures or isn't answering.
+void hub_tap(const fig_thing_t *t);
+
+// ----- panel.c: pages of the home's pager; a page is its place among them -----
+
+/// How many there are: a page a room for every four devices of it. 0: a round glass, or no radio and no devices.
+int hub_panel_pages(void);
+/// Whose devices a page has ("": those in no room).
+const char *hub_panel_room(int page);
+/// Each frame of the home; at: the page that shows (fractional while it moves; under 0: the face). still: a finger's hold counts.
+void hub_panel_step(float at, bool still);
+void hub_panel_draw(int page, const fig_xf_t *f, float a);
+void hub_panel_press(int page, float x, float y, bool down);
+void hub_panel_tap(int page, float x, float y);
 
 // ----- control.c, device.c -----
 

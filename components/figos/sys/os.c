@@ -220,11 +220,11 @@ static void wake(double tn)
 void fig__wake(void) { wake(now()); }
 
 // ----- buttons (nav-model §2). What a press, two presses and a hold of each do is the user's (Settings › Buttons,
-// buttons.c); as they come: the top one's press switches between the watch face and the devices, after the app in front has
-// had it; the bottom one's shows the devices, two turn the screen off, and held it is the power menu; the side one's shows
-// the devices. Two presses: the second goes down within 250 ms of the first's release, and does it as it goes down; where
+// buttons.c); as they come: the top one's press is the watch face, and from it the devices, after the app in front has
+// had it; the bottom one's shows the devices, or the notifications where there are three buttons, two turn the screen off, and
+// held it is the power menu; the side one's shows the panel. Two presses: the second goes down within 250 ms of the first's release, and does it as it goes down; where
 // two do something, one waits for those 250 ms. While locked a press wakes the screen on the watch face and is used up,
-// unless the button switches a device, or opens the devices with the side one: that it does at once. -----
+// unless the button switches a device, or opens the devices or the panel with the side one: that it does at once. -----
 
 #define TOP_HOLD 0.36           // the app's turn (its .top_hold, .on_hold); then the user's
 #define HOLD 0.5
@@ -274,6 +274,17 @@ static void show_hub(void)
     fig_nav_hub();
 }
 
+/// The notifications or the panel (home.c's pages); showing already: the watch face.
+static void show_page(int page)
+{
+    const bool over = fig_dialog_any() || fig_menu_up() || fig_nav_top() != &FIG_SCREEN_FACE;
+    const int at = fig__home_page();
+    if (!over && (page == FIG_PAGE_NOTES ? at == page : at >= page)) { show_face(); return; }
+    fig_sfx(FIG_SFX_CLICK);
+    fig_dialogs_close_now();
+    fig__home_go(page, false);
+}
+
 /// The system's own surfaces, where the top button is the OS's: the home (face, notifications, tiles) and the device list.
 static bool system_surface(const fig_screen_t *s) { return s == &FIG_SCREEN_FACE || s == &FIG_SCREEN_HUB; }
 
@@ -297,7 +308,7 @@ static void top_press(void)
     if (s->top_press && !(crown && s->app)) { const fig_screen_t *was = s; if (was->top_press()) return; }
     const fig_app_t *app = s->app;
     if (app && app->on_top_press && !crown) { const void *b = fig__blame_push(app); bool t = app->on_top_press(); fig__blame_pop(b); if (t) return; }
-    if (s == &FIG_SCREEN_FACE) { show_hub(); return; }                                // the face, notifications, tiles
+    if (s == &FIG_SCREEN_FACE && fig__home_page() == FIG_PAGE_FACE) { show_hub(); return; }     // (from the notifications and the panel: the face)
     if (s == &FIG_SCREEN_HUB) { show_face(); return; }
     show_face();                                                                 // an app's screen, a system setting
 }
@@ -412,15 +423,20 @@ static void screen_timer(double tn, bool input)
 
 // ----- what a button does, done (Settings › Buttons) -----
 
-static bool in_the_dark(int b, int what) { return what == DO_THING || what == DO_LIGHTS || (what == DO_HUB && b == SB_SIDE); }
+static bool in_the_dark(int b, int what) { return what == DO_THING || what == DO_LIGHTS || ((what == DO_HUB || what == DO_PANEL) && b == SB_SIDE); }
 static void button_do(int b, int gesture, double tn)
 {
-    const button_does_t d = fig__button_does(b, gesture);
+    button_does_t d = fig__button_does(b, gesture);
     const bool dark = bt[b].dark;
     if (dark && !in_the_dark(b, d.what)) return;                            // (it only woke it)
     if (fig_nav_moving() && d.what != DO_NOTHING) fig_nav_settle();         // mid-motion: where it was going decides
     const fig_screen_t *s = fig_nav_top();
+    if (d.what == DO_PANEL && !fig__home_panel()) d.what = DO_HUB;          // (a round glass, no radio)
     switch (d.what) {
+    case DO_NOTES: show_page(FIG_PAGE_NOTES); return;
+    case DO_PANEL:
+        if (dark) fig__home_go(FIG_PAGE_PANEL, true); else show_page(FIG_PAGE_PANEL);
+        return;
     case DO_HUB:
         if (dark) { fig_nav_hub(); return; }                                // (over the face, where it woke)
         if (s == &FIG_SCREEN_HUB && !fig_dialog_any() && !fig_menu_up()) show_face(); else show_hub();

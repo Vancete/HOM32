@@ -1,5 +1,6 @@
 // What the buttons do, and Settings › Buttons, where the user says it: a row for each button's press, two presses and
-// hold; a tap opens what it can do. As they come they do what they always did (DEFAULTS).
+// hold; a tap opens what it can do. As they come (DEFAULTS): three in a row, from the left, are the home's three places, the
+// notifications, the clock and the panel; two down the right side are the clock and the devices.
 //
 // The settings: btn.<top|bot|side>.<press|twice|hold>, a word (WORDS) or "=" and a device's id; unset while it's the
 // default. They're read when a button goes down and when a page is built, never every frame.
@@ -8,6 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "fig_home.h"
 #include "fig_hw.h"
 #include "fig_os.h"
 #include "../hub/hub.h"
@@ -15,14 +17,15 @@
 static const uint8_t DEFAULTS[SB_COUNT][SB_GESTURES] = {
     [SB_TOP] = { DO_CLOCK, DO_NOTHING, DO_NOTHING },
     [SB_BOTTOM] = { DO_HUB, DO_OFF, DO_POWER },
-    [SB_SIDE] = { DO_HUB, DO_NOTHING, DO_NOTHING },
+    [SB_SIDE] = { DO_PANEL, DO_NOTHING, DO_NOTHING },
 };
 static const char *const WORDS[] = { [DO_NOTHING] = "none", [DO_HUB] = "devices", [DO_CLOCK] = "clock", [DO_QS] = "qs", [DO_OFF] = "off",
-                                     [DO_POWER] = "power", [DO_LIGHTS] = "lights" };
+                                     [DO_POWER] = "power", [DO_NOTES] = "notes", [DO_PANEL] = "panel", [DO_LIGHTS] = "lights" };
 static const struct { const char *label; int icon; } SHOWN[] = {
     [DO_NOTHING] = { TRN("Nothing"), FIG_ICON_REMOVE }, [DO_HUB] = { TRN("Devices"), FIG_ICON_HOME }, [DO_CLOCK] = { TRN("Clock"), FIG_ICON_WATCH },
     [DO_QS] = { TRN("Quick settings"), FIG_ICON_SETTINGS }, [DO_OFF] = { TRN("Screen off"), FIG_ICON_CLEAR_NIGHT },
-    [DO_POWER] = { TRN("Power menu"), FIG_ICON_POWER }, [DO_LIGHTS] = { TRN("All lights off"), FIG_ICON_LIGHTBULB } };
+    [DO_POWER] = { TRN("Power menu"), FIG_ICON_POWER }, [DO_NOTES] = { TRN("Notifications"), FIG_ICON_NOTIFICATIONS },
+    [DO_PANEL] = { TRN("Panel"), FIG_ICON_GRID }, [DO_LIGHTS] = { TRN("All lights off"), FIG_ICON_LIGHTBULB } };
 static const char *const GESTURE[SB_GESTURES] = { TRN("Press"), TRN("Press twice"), TRN("Hold") };
 
 static void key_of(int b, int g, char out[16])
@@ -34,6 +37,7 @@ static button_does_t default_of(int b, int g)
 {
     button_does_t d = { .what = DEFAULTS[b][g] };
     if (b == SB_TOP && g == SB_HOLD && fig_has(FIG_HW_KNOB)) d.what = DO_POWER;    // (its board has no other button in reach)
+    if (b == SB_BOTTOM && g == SB_PRESS && fig_has(FIG_HW_SIDE_BUTTON)) d.what = DO_NOTES;
     return d;
 }
 button_does_t fig__button_does(int b, int g)
@@ -92,8 +96,9 @@ void fig__button_switch(const button_does_t *d, bool quiet)
         if (!ok) snprintf(say, sizeof say, t ? TR("Not answering") : TR("Device removed"));
     }
     if (!quiet || !ok) fig_sfx(ok ? FIG_SFX_CLICK : FIG_SFX_FAILURE);
-    // the hub's own screens show it; an alert (water, smoke) isn't covered
-    if (fig_alert_up() || (ok && fig_nav_top()->app == &HUB_APP)) return;
+    // the hub's own screens and the panel show it; an alert (water, smoke) isn't covered
+    const bool cards = fig_nav_top() == fig_nav_root() && fig__home_panel() && fig__home_page() >= FIG_PAGE_PANEL;
+    if (fig_alert_up() || (ok && (cards || fig_nav_top()->app == &HUB_APP))) return;
     fig_confirm_show(ok, say, &HUB_APP);
 }
 
@@ -159,14 +164,17 @@ static void does_row(int tag, int icon, const char *label, const char *sub, bool
 }
 static void does_build(bool keep)
 {
-    static const uint8_t ORDER[] = { DO_HUB, DO_CLOCK, DO_QS, DO_OFF, DO_POWER, DO_NOTHING };
-    if (!hub_rows_grow(&Ch, 13 + fig_things_count())) return;
+    static const uint8_t ORDER[] = { DO_CLOCK, DO_NOTES, DO_PANEL, DO_HUB, DO_QS, DO_OFF, DO_POWER, DO_NOTHING };
+    if (!hub_rows_grow(&Ch, 15 + fig_things_count())) return;
     const button_does_t now = fig__button_does(cb, cg);
     chSeen = fig_things_version();
     hub_rows_begin(Ch, name_of(cb));
     hub_row(Ch, HUB_SUB, -1, -1, TR(GESTURE[cg]), NULL);
-    for (int i = 0; i < (int)sizeof ORDER; i++)
-        does_row(ORDER[i], SHOWN[ORDER[i]].icon, TR(SHOWN[ORDER[i]].label), ORDER[i] == DO_CLOCK ? TR("Again: devices") : NULL, now.what == ORDER[i]);
+    for (int i = 0; i < (int)sizeof ORDER; i++) {
+        const int d = ORDER[i];
+        if (d == DO_PANEL && !fig__home_panel() && now.what != d) continue;
+        does_row(d, SHOWN[d].icon, TR(SHOWN[d].label), d == DO_CLOCK ? TR("Again: devices") : d == DO_PANEL ? TR("Devices as cards") : NULL, now.what == d);
+    }
     hub_row(Ch, HUB_SUB, -1, -1, TR("On and off"), NULL);
     bool light = false, any = false;
     for (int i = 0; i < fig_things_count(); i++) light |= fig_things_at(i)->kind == FIG_THING_LIGHT;

@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "fig_nav.h"
+#include "fig_widgets.h"
 #include "gfx.h"
 #include "host_sem.h"
 
@@ -65,6 +66,7 @@ static void host_sem_arc_body(int kind, const char *label, float cx, float cy, f
         float t = (a0 + (a1 - a0) * i / 16) * 3.14159265f / 180;
         for (int e = 0; e < 2; e++) {
             float rr = e ? r_in : r_out, x = cx + rr * cosf(t), y = cy + rr * sinf(t);
+            if (FIG_GLASS_CORNER) { fig_rim_at(t, rr, &x, &y, NULL); x += cx - FIG_REF_C; y += cy - FIG_REF_C; }      // (a square glass: along its edge)
             if (x < x0) x0 = x;
             if (x > x1) x1 = x;
             if (y < y0) y0 = y;

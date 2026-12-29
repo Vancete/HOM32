@@ -52,18 +52,22 @@ shot tile-timer
 tap 233 420
 wait 3.0
 shot tile-timer-running
-# the top button on a tile: the devices (over the face); again: the face
+# the top button on a tile: the face; there: the devices (over it); again: the face
+press top
+wait 1.0
+shot top-tile-face
 press top
 frames 3
-shot top-tile-devices-f03
+shot top-face-devices-f03
 wait 1.0
-shot top-tile-devices
+shot top-face-devices
 press top
 wait 1.0
 shot top-devices-face
 # the devices from an app (one bottom press): it shrinks and dims, they zoom in from 1.08
 open stopwatch
 wait 1.0
+set btn.bot.press devices
 button bottom press
 film devices-motion 12
 wait 0.5
