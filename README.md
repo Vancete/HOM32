@@ -24,7 +24,7 @@ HOM32 turns the [Waveshare ESP32-C6-Touch-AMOLED-2.16](https://docs.waveshare.co
 touch screen and a Zigbee radio, into the hub of a home. Lights, plugs, blinds, thermostats and sensors join it directly, and everything is
 done on its screen. When nobody is using it, it is a clock.
 
-**It is a first version** (0.1.0). It runs on the real board, but few kinds of device have been tried with it yet
+**It is an early version** (0.2.0). It runs on the real board, but few kinds of device have been tried with it yet
 ([which ones](#what-works-with-it)).
 
 ## What it does

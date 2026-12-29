@@ -3,7 +3,7 @@
 A static page: esptool-js over Web Serial writes a release to the board from Chrome or Edge on a computer. Nothing here is deployed; it runs from your own machine.
 
 ```bash
-bin/hom32 web --release dist/figos-0.1.0-waveshare-c6-amoled-2.16     # http://localhost:8823, serving that release folder
+bin/hom32 web --release dist/figos-0.2.0-waveshare-c6-amoled-2.16     # http://localhost:8823, serving that release folder
 ```
 
 The page reads `releases/latest/manifest.json` from its own site, or `?manifest=PATH` (same site only), or a release folder you open from disk. Every image is checked against its SHA-256 before the board is touched, and read back by MD5 after writing.
