@@ -175,9 +175,35 @@ shot water
 zb say sink alarm 0
 wait 1
 expect text Dry
-# a power cut: the cards are there, with what has been heard
+# the button again: the next page; pressed twice quickly, two; after the last, the first
 press side
 wait 1
+expect text Living room
+expect target Floor lamp
+press side
+wait 0.12
+press side
+wait 1.5
+expect text -3.4°
+press side
+wait 0.15
+shot button-first-again
+wait 1.5
+expect text Bathroom
+expect target Thermometer
+expect still
+# over a page opened from a card it is the panel, not a page further
+touch Thermometer
+wait 1
+expect screen device
+press side
+wait 1.5
+expect screen face
+expect text Bathroom
+# a power cut: the cards are there, with what has been heard
+press top
+wait 1
+expect no-text Bathroom
 zb restart
 wait 3
 press side

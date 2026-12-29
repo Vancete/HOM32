@@ -139,6 +139,16 @@ void fig__home_go(int page, bool at_once)
     if (here) { fig_spring_snap(&P.zoom, 0); fig_spring_to(&P.zoom, 1); }
 }
 
+bool fig__home_panel_next(void)
+{
+    init();
+    if (!in_panel(P.page) || fig_nav_depth() != 1) return false;
+    const int n = npanel(), next = FIG_PAGE_PANEL + (P.page - FIG_PAGE_PANEL + 1) % n;       // (where it's going, if it still moves)
+    if (n > 1) fig__home_go(next, false);
+    else { fig_spring_snap(&P.bounce, 0.94f); fig_spring_to(&P.bounce, 1); }                 // the only one: a nudge, as home's on the face
+    return true;
+}
+
 // ----- the watch face: face.c (the faces and their complications) -----
 
 // ----- the notifications list -----

@@ -12,6 +12,8 @@ void fig__home_press(void);
 /// The notifications or the panel's first page, from anywhere: beside the page that shows the pager slides there, from further
 /// it zooms in as home does; screens above the home go with the home motion. at_once: no motion (the screen was off).
 void fig__home_go(int page, bool at_once);
+/// The panel shows: its next page, and after the last its first. False: it doesn't show, and nothing was done.
+bool fig__home_panel_next(void);
 /// The panel has a page to show.
 bool fig__home_panel(void);
 /// The page showing (its nearest while paging); fig__home_paging: the pager moves or a finger drags it.

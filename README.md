@@ -109,7 +109,7 @@ Nothing needs the internet to work. With Wi-Fi on, this is all the hub asks for 
 
 | | |
 | --- | --- |
-| Swipe left from the clock, or press the right button | your devices as cards, a room a page |
+| Swipe left from the clock, or press the right button | your devices as cards, a room a page; the button again is the next page |
 | Swipe up from the clock, or press the middle button there | the list of devices, with Settings |
 | Tap a device · hold it | switch it or open its value · its page |
 | Swipe right | back; from the clock, the notifications |

@@ -36,8 +36,8 @@ button used to leave them. A gesture with nothing to do costs nothing: a button 
 250 ms, and one with no hold either acts as it goes down (not the top one, whose hold an app may take).
 
 **With three buttons** (the C6's board) the left one's press is the notifications, the middle one's the clock and the right one's the
-panel, the devices as cards right of the face ([hub.md](../os/hub.md#the-panel)). Pressed again where it leads, each of the outer two is
-the clock. The middle one opens the devices from the face alone; from the notifications and the panel it is the face.
+panel, the devices as cards right of the face ([hub.md](../os/hub.md#the-panel)). Pressed again where it leads, the left one is
+the clock, and the right one goes to the panel's next page, after the last its first. The middle one opens the devices from the face alone; from the notifications and the panel it is the face.
 
 | Input | What it does | Owner |
 | --- | --- | --- |

@@ -12,7 +12,7 @@ press bottom
 wait 1
 expect screen face
 expect no-text No notifications
-# the right one's: the panel (h18-panel), at once; again the clock
+# the right one's: the panel, at once; again its next page (h18-panel), and with one alone it stays
 press side
 wait 1
 expect screen face
@@ -20,7 +20,8 @@ expect text No devices yet
 shot right
 press side
 wait 1
-expect no-text No devices yet
+expect text No devices yet
+expect still
 # from one to the other, past the clock
 press bottom
 wait 1

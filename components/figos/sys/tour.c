@@ -14,7 +14,7 @@
 // an error (hom32 check and make test fail), and the fix is shorter words.
 //
 // Steps: swipe up (the devices) · swipe right (back) · bottom (the devices, from anywhere; the notifications where there are three buttons) · top (the face) · the side button
-// where there is one (the panel, then the face) · swipe down on the face (quick settings) · swipe up (close them) ·
+// where there is one (the panel) and the top one again (the face) · swipe down on the face (quick settings) · swipe up (close them) ·
 // swipe right (notifications) · swipe left (the face) · swipe left again (the panel) · bottom ×2 (lock: the second press
 // within 250 ms turns the screen off; the device list never shows) · a press or a tap (wake) · bottom hold (power) · Cancel.
 //
@@ -92,7 +92,7 @@ static const step_t STEPS[] = {
     { TRN("Press this button"), { 0 }, B_BOTTOM, d_bottom },
     { TRN("Press here"), { 0 }, B_TOP, d_home },          // (the top button sits at 48°: the capsule must end before it)
     { TRN("Press this button"), { 0 }, B_SIDE, d_side, false, FIG_HW_SIDE_BUTTON },
-    { TRN("Press it again"), { 0 }, B_SIDE, d_home, false, FIG_HW_SIDE_BUTTON },
+    { TRN("Press here"), { 0 }, B_TOP, d_home, false, FIG_HW_SIDE_BUTTON },
     { TRN("Swipe down from the top"), { 233, 20, 233, 260 }, B_NONE, d_qs },
     { TRN("Swipe up to close"), { 233, 330, 233, 120 }, B_NONE, d_qs_closed, true },   // (Skip would sit on quick settings)
     { TRN("Swipe right for notifications"), { 120, 270, 380, 270 }, B_NONE, d_notes },

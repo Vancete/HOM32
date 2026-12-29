@@ -25,8 +25,8 @@ follows about other kinds was tested with made-up ones in the simulator, which s
 | Settings › Zigbee › Drivers | the files that say how a device strays from the standard: those installed, those on the memory card | `hub/drivers_ui.c`, `hub/drivers.c` |
 | Settings › History | how long the measurements are kept (nothing, 24 hours, 7 days, 30 days), of which devices, and Erase | `hub/history_ui.c` |
 
-A swipe up on the face opens Home, and so does the middle button there. The left button shows the notifications, the right one the
-panel, and either of them again the clock. What each button does is the user's (Settings › Buttons, `sys/buttons.c`), and one of
+A swipe up on the face opens Home, and so does the middle button there. The left button shows the notifications, and again the
+clock; the right one the panel, and again its next page (after the last, the first). What each button does is the user's (Settings › Buttons, `sys/buttons.c`), and one of
 them can switch a light or a plug, also with the screen off. Water or smoke turns the screen on, says where, and rings until it is
 answered.
 

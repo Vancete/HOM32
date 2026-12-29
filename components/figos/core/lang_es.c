@@ -421,7 +421,6 @@ const fig_word_t FIG_ES[] = {
     { "Press", "Pulsar" },
     { "Press a button to wake it", "Pulsa para encenderla" },
     { "Press here", "Pulsa aquí" },
-    { "Press it again", "Púlsalo otra vez" },
     { "Press it again for the face", "Púlsala otra vez" },
     { "Press the knob for devices", "Pulsa la rueda" },
     { "Press this button", "Pulsa este botón" },

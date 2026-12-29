@@ -166,7 +166,7 @@ design/round-shell/nav-model.md has the reasoning.
 | --- | --- |
 | Top button (PWR; the middle one of the C6's three) | "Clock": over a dialog, quick settings or the power menu: puts it away; else the screen's `.top_press`, else the app's `.on_top_press` (a light's page switches it); not taken: the watch face, and from the face itself the devices. Held 10 s it always cuts the power (the PMU does it) |
 | Bottom button (BOOT; the left one) | "Notifications", from everywhere, and from them the watch face (a board with two buttons: "Devices"); two presses within 250 ms: the screen off; held 500 ms: the power menu (Restart, Turn off, Cancel) |
-| Side button (the right one) | "Panel", at once, also with the screen off, and from it the watch face |
+| Side button (the right one) | "Panel", at once, also with the screen off; pressed again, its next page, and after the last the first |
 | Swipe down from the top edge (56 px) | on the face, its notifications and tiles: quick settings. Inside the hub: the top bar's blind |
 | Swipe right | back, from anywhere; under `FIG_SWIPE_CONTENT` only from the left edge band (32 px) |
 | Swipe up on the face | the devices |

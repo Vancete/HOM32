@@ -274,13 +274,14 @@ static void show_hub(void)
     fig_nav_hub();
 }
 
-/// The notifications or the panel (home.c's pages); showing already: the watch face.
+/// The notifications or the panel (home.c's pages). Showing already: the notifications give way to the watch face, the panel
+/// goes to its next page.
 static void show_page(int page)
 {
     const bool over = fig_dialog_any() || fig_menu_up() || fig_nav_top() != &FIG_SCREEN_FACE;
-    const int at = fig__home_page();
-    if (!over && (page == FIG_PAGE_NOTES ? at == page : at >= page)) { show_face(); return; }
+    if (!over && page == FIG_PAGE_NOTES && fig__home_page() == page) { show_face(); return; }
     fig_sfx(FIG_SFX_CLICK);
+    if (!over && page == FIG_PAGE_PANEL && fig__home_panel_next()) return;
     fig_dialogs_close_now();
     fig__home_go(page, false);
 }

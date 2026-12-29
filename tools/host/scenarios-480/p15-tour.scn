@@ -21,7 +21,7 @@ wait 1.5
 expect screen face
 expect text No devices yet
 shot tour-side-back
-press side
+press top
 wait 1.5
 expect screen face
 shot tour-goes-on
