@@ -72,6 +72,8 @@ What this trusts: the Google accounts, the owner's and those it is shared with (
   hour (`months`, 96 bytes a day: the lowest and the highest of each hour, by UTC). It is what the hub keeps
   ([hub.md](hub.md#what-the-devices-measured)), as it keeps it: numbers of 16 bits, `INT16_MIN` where there is none, degrees and % by 100, watts by 5.
   With more than twelve devices it goes every half hour.
+- **A plug's energy**, if it counts it: its counter at the end of each day, for a year ([hub.md](hub.md#what-a-plug-has-used); `days`, `….e`: 32 bits each, hundredths of a kWh,
+  `UINT32_MAX` for a day nobody saw the end of; 1,464 bytes at most), once an hour; and with the devices, the counter now and today's.
 - What a power cut or a night without Wi-Fi left out goes with the next one, as far back as the hub keeps it: 24 hours, 7 or 30 days. On the web
   it stays, so its chart of a year fills up as time goes by.
 - After a failure it waits 1, 5, 15 and then 30 minutes. Its page in Settings says when something last arrived, or why not.
@@ -86,14 +88,15 @@ users/{person}                      id (their panel), since
 panels/{id}                         owner, pass, until, used (the hub that used the password)
 boards/{hub}                        panel, pass, name, title (the person's name for it), fw, since, seen, things, gone (unlinked)
 boards/{hub}/days/{series}          panel, s, last (the newest slot: seconds / 600), v (144 numbers)
+boards/{hub}/days/{thing}.e          panel, s, last (the newest day, from 1 January 1970, by the hub's clock), v (up to 366 counters)
 boards/{hub}/months/{series.YYYYMM} panel, s, m, d { d01 … d31 } (24 × lowest, highest)
 control/{hub}                       panel, key (only while Web control is on)
 ```
 
 Of a device in `things`: `i` its id, `n` its name, `r` its room, `k` its kind, `ok` it answers, `c` what it takes (the bits of `FIG_THING_*`: 1 on, 2 brightness, 4 white, 8 opening,
-16 target), and its values: `on`, `act`, `lv`, `wm`, `ps`, `tg`, `t`, `h`, `w`, `b`.
+16 target), and its values: `on`, `act`, `lv`, `wm`, `ps`, `tg`, `t`, `h`, `w`, `b`, and of a meter `e` (kWh in all) and `ed` (today's).
 
-A series is a thing's id and `t`, `h` or `w`: `zb:a4c1…ffff.t`. `link.c` writes them and the page's `series.js` reads them:
+A series is a thing's id and `t`, `h`, `w` or `e`: `zb:a4c1…ffff.t`. `link.c` writes them and the page's `series.js` reads them:
 a change here is a change there.
 
 ## Its cost

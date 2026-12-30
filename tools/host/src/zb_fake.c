@@ -2,6 +2,7 @@
 // frames real ones send, byte for byte, so hub/zigbee.c is the board's. A scenario (and `bin/hom32 dev`) plays them:
 //   zb add KIND [NAME]               a device in pairing mode: it joins as soon as the network is open
 //   zb say NAME WHAT VALUE           it reports: on level mireds pos target temp humidity motion alarm power battery
+//                                    energy (its counter as it is: Wh for `plug`, hundredths of a kWh for `nous`), which isn't reported: it's read
 //   zb mute NAME | zb unmute NAME    it stops answering (switched off at the wall, out of reach) | it's back, and says so
 //   zb leave NAME                    it leaves on its own (reset by its button)
 //   zb press NAME                    its own button: on or off, and it reports that
@@ -41,7 +42,8 @@ static const kind_t KINDS[] = {
     { "color", "_TZ3210_mja6r5ix", "TS0505B", 1, { { 1, 0x010D, { 0, 3, 4, 5, 6, 8, 0x300, E } } },
       { ON(1, 1), { 1, 8, 0, 0x20, 254 }, { 1, 0x300, 7, 0x21, 250 }, { 1, 0x300, 0x400B, 0x21, 153 }, { 1, 0x300, 0x400C, 0x21, 500 } } },
     { "plug", "_TZ3000_g5xawfcq", "TS011F", 1, { { 1, 0x0051, { 0, 3, 4, 5, 6, 0x702, 0xB04, E } } },
-      { ON(1, 1), { 1, 0xB04, 0x50B, 0x29, 42 }, { 1, 0xB04, 0x604, 0x21, 1 }, { 1, 0xB04, 0x605, 0x21, 1 } } },
+      { ON(1, 1), { 1, 0xB04, 0x50B, 0x29, 42 }, { 1, 0xB04, 0x604, 0x21, 1 }, { 1, 0xB04, 0x605, 0x21, 1 },
+        { 1, 0x702, 0, 0x25, 12345 }, { 1, 0x702, 0x300, 0x30, 0 }, { 1, 0x702, 0x301, 0x22, 1 }, { 1, 0x702, 0x302, 0x22, 1000 } } },
     { "strip", "_TZ3000_18ejxno0", "TS0012", 1, { { 1, 0x0100, { 0, 4, 5, 6, E } }, { 2, 0x0100, { 4, 5, 6, E } } }, { ON(1, 0), ON(2, 1) } },
     { "blinds", "IKEA of Sweden", "FYRTUR block-out roller blind", 3, { { 1, 0x0202, { 0, 1, 3, 4, 5, 0x20, 0x102, E } } },
       { { 1, 0x102, 8, 0x20, 60 }, { 1, 1, 0x21, 0x20, 174 } } },
@@ -60,9 +62,9 @@ static const kind_t KINDS[] = {
       { { 1, 0x402, 0, 0x29, 2010 }, { 1, 0x405, 0, 0x21, 5600 }, { 1, 1, 0x21, 0x20, 152 } } },
     { "snzb04", "SONOFF", "SNZB-04PR2", 3, { { 1, 0x0402, { 0, 1, 3, 0x20, 0x500, 0xFC57, 0xFC11, E } } },
       { { 1, 0x500, 1, 0x31, 0x0015 }, { 1, 0x500, 2, 0x19, 0 }, { 1, 1, 0x21, 0x20, 198 } } },
-    // (what it divides its watts by wasn't read: it answers "not supported" here)
+    // (its counter of energy is in hundredths of a kWh, and asked for its scale it says that it hasn't one: read on 2026-12-30)
     { "nous", "_TZ3008_reatplte", "TS011F", 1, { { 1, 0x010A, { 0, 3, 4, 5, 6, 0x702, 0xB04, 0xE001, 0xE000, E } }, { 242, 0x0061, { E } } },
-      { ON(1, 1), { 1, 0xB04, 0x50B, 0x29, 0 } } },
+      { ON(1, 1), { 1, 0xB04, 0x50B, 0x29, 0 }, { 1, 0xB04, 0x604, 0x21, 1 }, { 1, 0xB04, 0x605, 0x21, 10 }, { 1, 0x702, 0, 0x25, 56411 }, { 1, 0x702, 0x300, 0x30, 0 } } },
     { "odd", "_TZE200_9yapgbuv", "TS0601", 3, { { 1, 0x0051, { 0, 4, 5, 0xEF00, E } } }, { { 0 } } },
     // made up, for the drivers (tools/host/scenarios-480/card/drivers): a plug that says tenths of a watt; Tuya's own protocol, whose
     // data points are here as attributes of cluster 0xEF00 (.id the dp, .type Tuya's: 1 bool, 2 value, 4 enum); a sensor with a
@@ -111,7 +113,7 @@ static void fuzz(zb_event_t *e)
 {
     static const uint16_t CL[] = { 0, 1, 6, 8, 0x0A, 0x19, 0x20, 0x101, 0x102, 0x201, 0x300, 0x402, 0x405, 0x406, 0x500, 0x702, 0xB04, 0xFCC0, 0xEF00 };
     static const uint8_t KIND[] = { ZBE_DATA, ZBE_DATA, ZBE_DATA, ZBE_DATA, ZBE_DATA, ZBE_DATA, ZBE_ENDPOINTS, ZBE_CLUSTERS, ZBE_BOUND, ZBE_SENT, ZBE_HERE, ZBE_JOINED, ZBE_LEFT };
-    static const uint8_t TYPE[] = { 0x10, 0x18, 0x19, 0x20, 0x21, 0x22, 0x29, 0x2A, 0x30, 0x31, 0x39, 0x41, 0x42, 0x43, 0x44, 0x48, 0x4C, 0x51, 0xF0, 0xFF };
+    static const uint8_t TYPE[] = { 0x10, 0x18, 0x19, 0x20, 0x21, 0x22, 0x25, 0x29, 0x2A, 0x30, 0x31, 0x39, 0x41, 0x42, 0x43, 0x44, 0x48, 0x4C, 0x51, 0xF0, 0xFF };
     static const uint8_t CMD[] = { 0x00, 0x01, 0x01, 0x04, 0x07, 0x0A, 0x0A, 0x0A, 0x0B };
     static const uint8_t TUYA[] = { 0x01, 0x02, 0x02, 0x05, 0x06, 0x24, 0x25 };
     const dev_t_ *d = nv ? &V[rnd() % (unsigned)nv] : NULL;
@@ -186,7 +188,7 @@ static void data(dev_t_ *d, uint8_t ep, uint16_t cluster, const uint8_t *b, int 
     memcpy(e.data, b, (size_t)n);
     later(in, &e);
 }
-static int size_of(uint8_t type) { return type == 0x10 || type == 0x18 || type == 0x20 || type == 0x30 ? 1 : type == 0x2A ? 3 : type == 0x2B || type == 0x23 ? 4 : 2; }
+static int size_of(uint8_t type) { return type == 0x10 || type == 0x18 || type == 0x20 || type == 0x30 ? 1 : type == 0x2A || type == 0x22 ? 3 : type == 0x2B || type == 0x23 ? 4 : type == 0x25 ? 6 : 2; }
 static uint8_t *value(uint8_t *p, uint8_t type, int64_t v) { *p++ = type; for (int i = 0; i < size_of(type); i++) *p++ = (uint8_t)(v >> (8 * i)); return p; }
 static int find(const dev_t_ *d, uint8_t ep, uint16_t cluster, uint16_t id)
 {
@@ -321,7 +323,7 @@ fig_err_t zbp_leave(uint64_t ieee, uint16_t nwk)
 
 static const struct { const char *word; uint16_t cluster, id; float scale; } WHAT[] = {
     { "on", 6, 0, 1 }, { "level", 8, 0, 1 }, { "mireds", 0x300, 7, 1 }, { "pos", 0x102, 8, 1 }, { "target", 0x201, 0x12, 100 }, { "temp", 0x402, 0, 100 }, { "temp", 0x201, 0, 100 },
-    { "humidity", 0x405, 0, 100 }, { "motion", 0x406, 0, 1 }, { "alarm", 0x500, 2, 1 }, { "power", 0xB04, 0x50B, 1 }, { "battery", 1, 0x21, 2 }, { "own", 0xFC01, 0x10, 10 }, { "told", 0xFC01, 1, 1 },
+    { "humidity", 0x405, 0, 100 }, { "motion", 0x406, 0, 1 }, { "alarm", 0x500, 2, 1 }, { "power", 0xB04, 0x50B, 1 }, { "battery", 1, 0x21, 2 }, { "energy", 0x702, 0, 1 }, { "own", 0xFC01, 0x10, 10 }, { "told", 0xFC01, 1, 1 },
 };
 static int attr_of(const dev_t_ *d, const char *word, float *scale)      // "on.2": its second endpoint
 {
@@ -388,7 +390,7 @@ bool host_zb(const char *args, char *why, size_t whyn)
         const int i = attr_of(d, b, &scale);
         if (i < 0 || n < 4) return false;
         const int64_t x = llroundf(v * scale);
-        if (w[0] == 's') { d->v[i] = x; report(d, i, 0.02); }
+        if (w[0] == 's') { d->v[i] = x; if (d->k->a[i].cluster != 0x702) report(d, i, 0.02); }           // (a counter waits to be read)
         else if (d->v[i] != x) snprintf(why, whyn, "%s's %s is %g", a, b, (double)d->v[i] / scale);
     } else return false;
     return true;

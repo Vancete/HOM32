@@ -35,6 +35,7 @@ done on its screen. When nobody is using it, it is a clock.
 - **Controls that fill the screen** for a light's brightness and white, for blinds and for a thermostat.
 - **Adding one takes a tap**: Add device looks for three minutes, and what it finds appears on the screen, ready to be named.
 - **Their history**: temperature, humidity and power use over the last 24 hours, 7 days or 30 days. Slide a finger along the chart to read it.
+- **What a plug has used**, today and in all, if it counts it.
 - **Drivers** for devices that don't follow the standard, many of Tuya's among them: a small text file on a memory card. [How they work](docs/drivers.md).
 
 **Telling you**
@@ -60,7 +61,7 @@ done on its screen. When nobody is using it, it is a clock.
 | Device | On the hub |
 | --- | --- |
 | Lights | on and off, brightness, warm or cool white |
-| Plugs | on and off, and the power they use if they measure it |
+| Plugs | on and off, and the power they use and the kWh they have used if they measure them |
 | Blinds and curtains | how far open they are |
 | Thermostats and radiator valves | the temperature, and the one you want |
 | Temperature and humidity sensors | their values and history |

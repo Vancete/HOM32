@@ -88,7 +88,10 @@ shot linked-note
 wait 5
 expect sent "pass":{"stringValue":"4M"}
 expect sent \"k\":\"climate\"
+# (a plug with its counter: the total and today's, made up above; and the counter at each day's end, Saturday's here)
 expect sent \"t\":21.6
+expect sent \"e\":12.35,\"ed\":0.87
+expect sent zb:00158d0001020406.e"},"last":{"integerValue":"20813"
 expect sent /days/zb:
 expect sent /months/zb:
 expect text Linked to K7P2QX

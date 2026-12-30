@@ -38,6 +38,7 @@ enum { T_BOOL = 0x10, T_MAP8 = 0x18, T_U8 = 0x20, T_U16 = 0x21, T_U32 = 0x23, T_
 // ----- the devices -----
 
 #define DEVS FIG_THINGS_MAX
+#define METER_S 300                      // a counter of energy is read this often
 #define SLOTS 4                          // endpoints with something of use, of one device
 #define KEPT 1                           // the saved form's version
 
@@ -78,6 +79,11 @@ typedef struct {
     double due, heard, back, still;      // the next step or its giving up; its last word; a value to read again; a motion's end
     uint8_t backSlot;
     uint16_t backWhat;
+    uint8_t meters;                      // its slots that count energy, a bit each
+    uint8_t unit;                        // their counters', as the device says them: 0 is kWh
+    bool scaled;                         // … and it has been asked how they count
+    uint32_t emul, ediv;                 // kWh = counter * emul / ediv; 0: not said
+    double meterAt;                      // when they are read again
 } device_t;
 
 static device_t *D[DEVS];
@@ -317,9 +323,10 @@ static const value_t VALUES[] = {
 // Setting a device up is a row of steps for each of its slots; those it has no use for are passed over:
 //   an alarm sensor: where to send its alarms (our address), "you're enrolled", what it watches
 //   power: its scale     a white light: its ends     then for each value: bind its cluster, how to report, read it
+//   one that measures power: its counter of energy, for those that have one (then it's read every METER_S)
 //   and what its driver says, once: what it must be told as it joins     its own attributes: bind, read     Tuya's: say it all
-enum { S_CIE, S_ENROLL, S_ZONE, S_SCALE, S_WHITE, S_VALUES, S_JOIN = S_VALUES + 3 * NVALUES, S_ATTR = S_JOIN + DRV_JOINS, S_TUYA = S_ATTR + 2 * DRV_ATTRS, NSTEPS };
-static bool binds(int step) { return step >= S_ATTR ? step < S_TUYA && !((step - S_ATTR) & 1) : step >= S_VALUES && step < S_JOIN && !((step - S_VALUES) % 3); }
+enum { S_CIE, S_ENROLL, S_ZONE, S_SCALE, S_WHITE, S_VALUES, S_ENERGY = S_VALUES + 3 * NVALUES, S_JOIN, S_ATTR = S_JOIN + DRV_JOINS, S_TUYA = S_ATTR + 2 * DRV_ATTRS, NSTEPS };
+static bool binds(int step) { return step >= S_ATTR ? step < S_TUYA && !((step - S_ATTR) & 1) : step >= S_VALUES && step < S_ENERGY && !((step - S_VALUES) % 3); }
 
 /// The driver's steps: the n-th of its rules of a sort.
 static const drv_rule_t *nth(const drv_t *v, int from, int n) { for (int i = 0; i < v->n; i++) if (v->r[i].from == from && !n--) return &v->r[i]; return NULL; }
@@ -378,6 +385,10 @@ static bool setup_step(device_t *d, int s, int step, bool readsOnly)
         if (readsOnly || !(fn & FIG_THING_WARMTH)) return false;
         d->sentTo = C_COLOR;
         return read_attrs(d, k->ep, C_COLOR, (const uint16_t[]){ 0x400B, 0x400C }, 2) == FIG_OK;
+    case S_ENERGY:                                          // (after a restart too: what it has isn't kept. Its unit and scale come first in the answer)
+        if (!(k->fn & (FIG_THING_POWER | F_METER)) || (d->drv && (d->drv->given | d->drv->off) & FIG_THING_ENERGY)) return false;
+        d->sentTo = C_METER;
+        return read_attrs(d, k->ep, C_METER, (const uint16_t[]){ 0x0300, 0x0301, 0x0302, 0x0000 }, 4) == FIG_OK;
     }
     const int v = (step - S_VALUES) / 3, op = (step - S_VALUES) % 3;
     if (v < 0 || v >= NVALUES || !(fn & VALUES[v].fn) || (readsOnly && op < 2)) return false;
@@ -477,7 +488,7 @@ static void unanswered(device_t *d)
         next(d, AT_READY, 0); d->due = 0; d->stale = true;
         return;
     }
-    if (d->at == AT_REFRESH && d->i % NSTEPS < S_JOIN) { if (d->reach && !sleepy(d)) { d->reach = false; show(d); } finish(d); return; }   // (mains and silent: it's off at the wall)
+    if (d->at == AT_REFRESH && d->i % NSTEPS < S_ENERGY) { if (d->reach && !sleepy(d)) { d->reach = false; show(d); } finish(d); return; }   // (mains and silent: it's off at the wall)
     answered(d);                                             // without it, then
 }
 
@@ -554,6 +565,7 @@ static void put(device_t *d, int s, uint16_t what, float v)
     case FIG_THING_ACTIVE: t.active = v > 0.5f; d->still = 0; break;
     case FIG_THING_POWER: t.power = v; break;
     case FIG_THING_BATTERY: t.battery = v; break;
+    case FIG_THING_ENERGY: t.energy = v; break;
     }
     if (d->back > 0 && d->backWhat == what && d->backSlot == o) d->back = 0;
     if (memcmp(&was, &t, sizeof t)) fig_thing_report(&ZIGBEE, &t);
@@ -661,6 +673,22 @@ static void zone_status(device_t *d, int s, uint16_t st)
     got(d, s, FIG_THING_ACTIVE, st & 3 ? 1 : 0);
     if (st & 8 && !(d->k.s[s].fn & FIG_THING_BATTERY)) got(d, s, FIG_THING_BATTERY, 5);          // ("battery low" is all some say)
 }
+/// The metering cluster's counter, and how it counts. Tuya's plugs count hundredths of a kWh, and don't say so (or say 1).
+static void heard_counter(device_t *d, uint8_t ep, uint16_t id, int64_t v)
+{
+    const int s = slot_with(d, ep, FIG_THING_POWER | F_METER);
+    if (s < 0) return;
+    if (id == 0x0300) d->unit = (uint8_t)v;
+    else if (id == 0x0301 && v > 0 && v <= 0xFFFFFF) d->emul = (uint32_t)v;
+    else if (id == 0x0302 && v > 0 && v <= 0xFFFFFF) d->ediv = (uint32_t)v;
+    else if (id == 0x0000 && d->scaled && !d->unit && v >= 0 && v < 0xFFFFFFFFFFFF) {
+        const uint32_t div = d->ediv > 1 ? d->ediv : !strncmp(d->k.maker, "_TZ", 3) ? 100 : 1;
+        const float kwh = (float)v * (d->emul ? d->emul : 1) / div;
+        if (!(kwh < 1e7f)) return;
+        if (!(d->meters >> s & 1)) { d->meters |= 1 << s; d->meterAt = fig_now() + METER_S; }
+        got(d, s, FIG_THING_ENERGY, kwh);
+    }
+}
 static void heard_attr(device_t *d, uint8_t ep, uint16_t cluster, uint16_t maker, uint16_t id, const attr_t *a)
 {
     int s;
@@ -713,6 +741,7 @@ static void heard_attr(device_t *d, uint8_t ep, uint16_t cluster, uint16_t maker
     case C_OCCUPIED: if (!id && (s = slot_with(d, ep, FIG_THING_ACTIVE)) >= 0) got(d, s, FIG_THING_ACTIVE, a->v & 1); break;
     case C_ELECTRIC: case C_METER: {
         const bool m = cluster == C_METER;
+        if (m) heard_counter(d, ep, id, a->v);
         if ((s = slot_with(d, ep, m ? F_METER : FIG_THING_POWER)) < 0) return;
         slot_t *k = &d->k.s[s];
         if (id == (m ? 0x0301 : 0x0604)) { if (a->v > 0 && a->v <= 0xFFFF) k->mul = (uint16_t)a->v; }
@@ -856,6 +885,7 @@ static void heard(device_t *d, const zb_event_t *e)
         switch (cmd) {
         case G_READ: if (!maker) asked_for(d, e, seqno, fromServer, p, (int)(end - p)); return;
         case G_READ_RSP: case G_REPORT:
+            if (cmd == G_READ_RSP && e->cluster == C_METER && (d->at == AT_SETUP || d->at == AT_REFRESH) && d->i % NSTEPS == S_ENERGY) d->scaled = true;
             while (end - p >= 3) {
                 const uint16_t id = p[0] | p[1] << 8;
                 attr_t a;
@@ -1015,6 +1045,14 @@ static double tick(device_t *d, double t)   // when it next wants one
         }
         if (d->reach && t >= gone) { d->reach = false; show(d); }
         return d->reach ? fmin(when, gone) : when;
+    }
+    if (d->meters && d->reach) {                              // (few of them report it, and the hub needn't know it sooner)
+        if (t >= d->meterAt) {
+            const uint16_t a = 0;
+            d->meterAt = t + METER_S;
+            for (int s = 0; s < d->k.n; s++) if (d->meters >> s & 1) read_attrs(d, d->k.s[s].ep, C_METER, &a, 1);
+        }
+        when = fmin(when, d->meterAt);
     }
     const double ping = fmax(d->due, d->reach ? d->heard + QUIET_MAINS : 0);       // (one out of reach: every five minutes, and as its page opens)
     if (t >= ping) {                                          // "are you there?": the version of its library
@@ -1183,6 +1221,7 @@ void zb_look(const char *id)
     int s = 0;
     device_t *d = of_id(id, &s);
     if (d && !d->reach && d->at == AT_READY && d->k.n) d->due = 0;             // (asked with the next frame: tick)
+    if (d && d->meters) d->meterAt = 0;
 }
 
 int zb_driven(const drv_t *v) { int n = 0; for (int i = 0; i < nd; i++) n += D[i]->drv == v; return n; }

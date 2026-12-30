@@ -373,6 +373,7 @@ Each file's first lines say what it covers. The hub's own, in `scenarios-480/`:
 | `h17-notices` | what has to be looked at: a battery at 12 %, a new one, a device that left, a leak answered and not; the yellow edge over the clock, over a page and after the screen was off, until the notifications have been seen |
 | `h18-panel` | the devices as cards: none yet, two pages of four, a page a room, a long name, a tap, a hold, the pages under a finger, a low battery, one that doesn't answer, water, a power cut, in Spanish |
 | `h19-control` | control from the web: off at first, asked about, allowed; an order of each kind; late, with another key, out of its limits, of no device; the connection cut, its hour over, refused, no Wi-Fi; shared with one fewer (another key); with the screen off, after a power cut; no more |
+| `h20-energy` | what a plug has used: one that says how it counts, one that doesn't, one with no counter; five minutes, a power cut, a reading of 0, midnight with the screen off, a counter that begins again; in Spanish, with no history, erased, removed |
 | `h14-colour` | the one colour of every screen: as it was kept, another picked, the hub's screens and the system's in it, the page in Spanish |
 | `p15-tour`, `p15-memory-card` | the gesture tour on the square glass, with its third button; Settings › Memory card |
 

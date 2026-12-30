@@ -23,6 +23,7 @@ static const struct { const char *word; uint16_t what; uint8_t may; } VALUE[] = 
     { "temperature", FIG_THING_TEMPERATURE, CAN_SCALE },
     { "humidity", FIG_THING_HUMIDITY, CAN_SCALE | CAN_INVERT },
     { "power", FIG_THING_POWER, CAN_SCALE },
+    { "energy", FIG_THING_ENERGY, CAN_SCALE },
     { "battery", FIG_THING_BATTERY, CAN_SCALE | CAN_INVERT },
     { "active", FIG_THING_ACTIVE, CAN_INVERT },
 };

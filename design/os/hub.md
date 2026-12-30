@@ -127,6 +127,21 @@ Temperatures, humidities and watts are kept on flash (`hub/history.c`), 7 days o
 - **Where nothing was heard the line is cut.** Up to half an hour is joined: a battery sensor may be silent that long after a restart.
 - **A device removed** takes its history with it. One not kept any more leaves what there was, until it is older than what is kept or erased.
 
+### What a plug has used
+
+A plug that measures power usually counts its energy too (the metering cluster, 0x0702), and goes on counting with the hub off. So the hub adds nothing up from the watts: it reads the
+counter (`hub/zigbee.c`), every five minutes and as the plug's page opens, for few of them report it.
+
+- **How it counts** is asked first (its unit, its multiplier and its divisor). Tuya's plugs have no divisor or say 1, and count hundredths of a kWh: a maker that begins with `_TZ` and says nothing
+  else is taken so. A real Nous plug does: its unit is kWh, it knows no divisor, and another hub's figure for it was a hundredth of its count. Some count thousandths: a
+  driver says so (`energy scale 0.001`).
+- **What is kept** (`hub/energy.c`) is the counter **at the end of each day**, for a year: 1.5 KB a plug, in a store of its own (`energy`). A day is the difference between two, which stays right
+  whatever happened between them; a day whose end nobody saw is kept as not known, and today is then counted from when the hub was back.
+- **Written** when a day ends and once an hour while it moves: a power cut loses no energy, only on which side of midnight it was.
+- **A counter that goes down** isn't believed for eleven minutes: some say 0 now and then. If it stays down it began again (a reset plug), and what is kept goes on from where it was.
+- It follows Settings › History: with it off, or for a device that isn't kept, its page has the total alone. "Erase" and removing the device take it too.
+- On its page here: today and the total. A bar a day, and a month, are on the web ([link.md](link.md)).
+
 ## What it doesn't do
 
 - **Colour.** A colour bulb has its brightness and its white, not its hues.
@@ -145,7 +160,7 @@ Temperatures, humidities and watts are kept on flash (`hub/history.c`), 7 days o
 
 1. **More real devices.** Pair one of each kind, and compare what the console's `zb` says with what `zigbee.c` expected; the
    thermometer did as its copy in the simulator does. Two more models are played with the descriptors real ones gave another hub
-   (`h5-real.scn`): how they behave on the air, and what the Nous plug divides its watts by, is still to be seen.
+   (`h5-real.scn`), and one of them, the Nous plug, is in a real home since: it says that its watts are tenths.
 2. **Which thermometer the face shows**, once a home has several: now the first in the list.
 3. **Notices that compare two things** ("it is warmer outside than in"), the first automation a real home asked for: the outside is known
    now, from the weather.

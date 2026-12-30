@@ -33,7 +33,7 @@ figOS, except where it is credited (README, NOTICE, TRADEMARKS).
 
 | Path | What |
 | --- | --- |
-| `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the water and smoke alarm), `panel.c` (the devices as cards, right of the face), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `drivers.c` with `drivers_read.c` and `drivers_ui.c` (drivers: `.hom` text files that say how a device strays), `history.c` and `history_ui.c` (what the devices measured, and its charts), `weather.c` and `weather_ui.c` (a city's weather, and the search for the city), `link.c` and `link_ui.c` (HOM32.link: the home on a web page), `orders.c` (what is asked of the devices there), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
+| `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the water and smoke alarm), `panel.c` (the devices as cards, right of the face), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `drivers.c` with `drivers_read.c` and `drivers_ui.c` (drivers: `.hom` text files that say how a device strays), `history.c` and `history_ui.c` (what the devices measured, and its charts), `energy.c` (each meter's counter at the end of each day), `weather.c` and `weather_ui.c` (a city's weather, and the search for the city), `link.c` and `link_ui.c` (HOM32.link: the home on a web page), `orders.c` (what is asked of the devices there), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
 | `components/figos/sys/` | the system: `os.c` (the frame loop), `nav.c` (screens), `face.c`, `home.c`, `settings_app.c`, `bright.c` (the brightness and its curve), `buttons.c` (what the buttons do), `wifi_ui.c`, `lang_ui.c` (the language), `colour_ui.c` (the one colour of the screens), `keyboard.c`, `qs.c` (quick settings), `recovery.c`, `splash.c` (HOM32 and a ring while Wi-Fi brings the time), `tour.c` … |
 | `components/figos/ui/` | the toolkit: lists, dialogs, sliders, the circular controls, the top bar, the glass's outline |
 | `components/figos/core/` | the boards, drawing (`gfx_bands.c` on the C6), text, theme, audio, settings, store, Wi-Fi, the things (`things.c`), the radio's scan (`radio.c`), the words' Spanish (`lang_es.c`), the console |
@@ -118,6 +118,9 @@ typed never does.
 to keep** is a row of `WHAT[]` there and of `WHATS[]` in `history_ui.c`, with its words in `what_name()` and `hist_words()`. The hub's app has
 one wake time (`fig_wake_at` keeps the last one asked for), so `fig__hub_frame` asks for the earliest of `zb_frame()`'s, `hist_frame()`'s and `link_frame()`'s: a
 new thing that needs the loop with the screen off returns its time there too.
+
+A plug's kWh (`FIG_THING_ENERGY`) are its own counter, read every five minutes, and `energy.c` keeps it at the end of each day for a year
+([design/os/hub.md](design/os/hub.md#what-a-plug-has-used)): never add energy up from the watts. `nrg_today()` is today's.
 
 ### The weather (`hub/weather.h`)
 
@@ -647,7 +650,7 @@ board (`--target board`).
 | `wait S`, `frames N` | let it run |
 | `shot NAME` **B**, `film NAME N [EVERY]`, `record DIR`, `record stop` | pictures |
 | `zb add KIND [NAME]` | a made-up Zigbee device that wants to join: `bulb white plug strip blinds trv climate door motion leak smoke aqara odd`, for a driver `tenths valve dimmer curtain own`, and real ones as they describe themselves: `snzb02 snzb04 nous` |
-| `zb say NAME WHAT V`, `zb press NAME` | it reports a value (`level`, `temp`, `humidity`, `alarm`, `motion`, a data point `dp3` …) / its own button |
+| `zb say NAME WHAT V`, `zb press NAME` | it reports a value (`level`, `temp`, `humidity`, `alarm`, `motion`, a data point `dp3` …) / its own button; `energy N` only sets a meter's counter, in its own units: the hub reads it |
 | `zb place NAME ROOM\|CALLED` | puts it in a room and names it, as the user would (`zb place lamp Living room\|Floor lamp`) |
 | `zb mute\|unmute\|leave\|again NAME`, `zb quick on`, `zb fail`, `zb restart`, `zb fuzz N [SEED]` | no power / back / it leaves / it was reset / no waiting while pairing / the radio doesn't start / a power cut / N frames made of chance |
 | `zb asks NAME time`, `expect device NAME clock 0` | a Tuya device asks what time it is; what it was told is right |

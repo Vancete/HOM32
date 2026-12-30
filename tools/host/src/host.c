@@ -1695,7 +1695,7 @@ static int cmd_compare(const char *pa, const char *pb, const char *pd, int tol, 
 static int cmd_driver(int n, char **files)
 {
     static const char *const K[] = { "plug", "light", "blinds", "thermostat", "climate", "door", "motion", "leak", "smoke" };
-    static const char *const V[] = { "on", "level", "warmth", "position", "target", "temperature", "humidity", "active", "power", "battery" };
+    static const char *const V[] = { "on", "level", "warmth", "position", "target", "temperature", "humidity", "active", "power", "battery", "energy" };
     int wrong = 0;
     for (int i = 0; i < n; i++) {
         char t[DRV_TEXT_MAX + 2], name[DRV_NAME];
@@ -1713,7 +1713,7 @@ static int cmd_driver(int n, char **files)
         printf("%s: right. As \"%s\", for the model \"%s\"", files[i], name, d->model);
         for (int m = 0; m < d->makers; m++) printf("%s \"%s\"", m ? "," : " of", d->maker[m]);
         if (d->kind >= 0) printf(". Kind: %s", K[d->kind]); else if (d->guess != FIG_THING_OTHER) printf(". Kind: as it says, or %s", K[(int)d->guess]);
-        for (int b = 0, any = 0; b < 10; b++) if (d->given & 1 << b) printf("%s %s%s", any++ ? "," : ". It brings", V[b], d->write & 1 << b ? " (set too)" : "");
+        for (int b = 0, any = 0; b < 11; b++) if (d->given & 1 << b) printf("%s %s%s", any++ ? "," : ". It brings", V[b], d->write & 1 << b ? " (set too)" : "");
         printf("\n");
     }
     return wrong ? 1 : 0;

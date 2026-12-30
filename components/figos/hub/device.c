@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "../sys/keyboard.h"
+#include "energy.h"
 #include "history.h"
 #include "zigbee.h"
 
@@ -24,7 +25,7 @@ static void build(bool keep)
 {
     const fig_thing_t *t = shown();
     if (!Dv || !t) return;
-    ver = fig_things_version(); kept = hist_version();
+    ver = fig_things_version(); kept = hist_version() + nrg_version();
     fig_thing_about_t about;
     char words[40], more[120] = "", b[60];
     fig_thing_about(id, &about);
@@ -40,6 +41,14 @@ static void build(bool keep)
     if (more[0] >= 'a' && more[0] <= 'z') more[0] -= 32;
     const int c = hub_row(Dv, HUB_CARD, -1, -1, words, more);
     if (!t->reachable || (t->active && (t->kind == FIG_THING_LEAK || t->kind == FIG_THING_SMOKE))) Dv->r[c].b.sub_role = 2;
+    if (t->has & FIG_THING_ENERGY) {
+        float day;
+        char all[24], now[24];
+        nrg_words(t->energy, now, sizeof now);
+        snprintf(all, sizeof all, TR("%s kWh in total"), now);
+        if (nrg_today(t->id, &day)) { nrg_words(day, now, sizeof now); snprintf(b, sizeof b, TR("%s kWh today"), now); hub_row(Dv, HUB_CARD, -1, -1, b, all); }
+        else hub_row(Dv, HUB_CARD, -1, -1, all, NULL);
+    }
     if (hub_opens(t) && t->reachable) hub_row(Dv, HUB_BUTTON, T_CONTROL, fig_thing_icon(t), t->kind == FIG_THING_BLINDS ? TR("Position") : t->kind == FIG_THING_THERMOSTAT ? TR("Temperature") : TR("Brightness"), NULL);
     if (hub_history_line(t, b, sizeof b)) hub_row(Dv, HUB_BUTTON, T_HISTORY, FIG_ICON_BAR_CHART, TR("History"), b);
     hub_row(Dv, HUB_BUTTON, T_NAME, FIG_ICON_EDIT, TR("Name"), t->name);
@@ -53,12 +62,12 @@ static void build(bool keep)
     if (about.file[0]) { snprintf(b, sizeof b, TR("With the driver %s"), about.file); hub_row(Dv, HUB_NOTE, -1, -1, NULL, b); }
     hub_rows_end(Dv, keep);
 }
-static void enter(void) { if (!Dv) Dv = hub_rows_new(9); build(false); }
+static void enter(void) { if (!Dv) Dv = hub_rows_new(10); build(false); }
 static void step(float dt)
 {
     if (!shown()) { if (fig_nav_top() == &FIG_SCREEN_DEVICE && !fig_nav_moving() && !fig_dialog_any()) fig_nav_back(); return; }     // (removed, or gone)
     if (!Dv) return;
-    if (ver != fig_things_version() || kept != hist_version()) build(true);
+    if (ver != fig_things_version() || kept != hist_version() + nrg_version()) build(true);
     fig_list_step(&Dv->L, dt);
 }
 static void draw(const fig_xf_t *f, float a) { if (Dv) fig_list_draw(&Dv->L, f, a); }

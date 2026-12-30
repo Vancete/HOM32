@@ -14,6 +14,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "fig_notify.h"
+#include "energy.h"
 #include "history.h"
 #include "link.h"
 #include "weather.h"
@@ -299,7 +300,7 @@ bool fig__hub_keep_on(void) { return ringing() || (fig_nav_has(&FIG_SCREEN_PAIR)
 void fig__hub_frame(void)
 {
     static uint32_t seen;
-    const double when = fmin(fmin(zb_frame(), hist_frame()), link_frame());
+    const double when = fmin(fmin(zb_frame(), hist_frame()), fmin(nrg_frame(), link_frame()));
     if (when < 1e29) fig_wake_at(&HUB_APP, when);              // (with the screen off too)
     wx_frame();
     if (seen != fig_things_version()) {

@@ -28,6 +28,7 @@
 #include "esp_random.h"
 #include "fig_http.h"
 #include "fig_store.h"
+#include "energy.h"
 #include "history.h"
 #include "hub.h"
 #include "orders.h"
@@ -191,6 +192,7 @@ static void sums(uint32_t *events, uint32_t *values)
         if (t->has & FIG_THING_TEMPERATURE) v = mix(v, (uint32_t)whole(t->temperature * 10, -990, 2000));
         if (t->has & FIG_THING_HUMIDITY) v = mix(v, (uint32_t)whole(t->humidity, 0, 100));
         if (t->has & FIG_THING_POWER) v = mix(v, (uint32_t)coarse(t->power));
+        if (t->has & FIG_THING_ENERGY) v = mix(v, (uint32_t)whole(t->energy * 10, 0, 1e8f));
         if (t->has & FIG_THING_BATTERY) v = mix(v, (uint32_t)whole(t->battery, 0, 100));
     }
     *events = e; *values = v;
@@ -200,6 +202,7 @@ static void add_things(buf_t *b)
     add(b, "[");
     for (int i = 0; i < fig_things_count(); i++) {
         const fig_thing_t *t = fig_things_at(i);
+        float day;
         add(b, "%s{\\\"i\\\":\\\"", i ? "," : ""); add_name(b, t->id);
         add(b, "\\\",\\\"n\\\":\\\""); add_name(b, t->name);
         add(b, "\\\",\\\"r\\\":\\\""); add_name(b, t->room);
@@ -214,6 +217,8 @@ static void add_things(buf_t *b)
         if (t->has & FIG_THING_TEMPERATURE) add(b, ",\\\"t\\\":%.1f", fit(t->temperature, -99, 200));
         if (t->has & FIG_THING_HUMIDITY) add(b, ",\\\"h\\\":%d", whole(t->humidity, 0, 100));
         if (t->has & FIG_THING_POWER) add(b, ",\\\"w\\\":%d", whole(t->power, -99999, 99999));
+        if (t->has & FIG_THING_ENERGY) add(b, ",\\\"e\\\":%.2f", fit(t->energy, 0, 1e7f));
+        if (t->has & FIG_THING_ENERGY && nrg_today(t->id, &day)) add(b, ",\\\"ed\\\":%.2f", fit(day, 0, 1e5f));
         if (t->has & FIG_THING_BATTERY) add(b, ",\\\"b\\\":%d", whole(t->battery, 0, 100));
         add(b, "}");
     }
@@ -222,7 +227,7 @@ static void add_things(buf_t *b)
 
 // ----- the history -----
 
-static const struct { int what; char key; } WHAT[] = { { FIG_THING_TEMPERATURE, 't' }, { FIG_THING_HUMIDITY, 'h' }, { FIG_THING_POWER, 'w' } };
+static const struct { int what; char key; } WHAT[] = { { FIG_THING_TEMPERATURE, 't' }, { FIG_THING_HUMIDITY, 'h' }, { FIG_THING_POWER, 'w' }, { FIG_THING_ENERGY, 'e' } };      // (energy: a document of its own sort, add_energy)
 #define NWHAT (int)(sizeof WHAT / sizeof WHAT[0])
 #define PARTS 4                          // of each value: the last 24 hours, and three months (30 days can touch three)
 #define HOURS_MAX (30 * 24)
@@ -272,6 +277,19 @@ static void add_day(buf_t *b, const char *id, int w)
     add(b, "\"last\":{\"integerValue\":\"%u\"},\"v\":{\"bytesValue\":\"", (unsigned)last);
     add_64(b, v, sizeof v);
     add(b, "\"}}}}");
+}
+/// Its counter at the end of each day, for a year: all of it each time, once an hour like the months.
+static void add_energy(buf_t *b, const char *id)
+{
+    int n;
+    int32_t last;
+    uint32_t *const v = L->slot / 6 - 1 > L->sentHour && hist_kept(id) ? nrg_days(id, &n, &last) : NULL;
+    if (!v) return;
+    add_doc(b, "days", id, 'e', 0);
+    add(b, "\"last\":{\"integerValue\":\"%d\"},\"v\":{\"bytesValue\":\"", (int)last);
+    add_64(b, v, n * (int)sizeof *v);
+    add(b, "\"}}}}");
+    heap_caps_free(v);
 }
 /// The days of one month that have an hour not sent yet, whole. back: how many months ago.
 static void add_month(buf_t *b, const char *id, int w, int back)
@@ -505,6 +523,7 @@ static bool ask_send(bool tell, bool *none)
         for (L->to = L->cursor; L->to < end && b.n < FULL && !b.bad; L->to++) {
             const int part = L->to % PARTS, w = L->to / PARTS % NWHAT;
             const char *const id = fig_things_at(L->to / (PARTS * NWHAT))->id;
+            if (WHAT[w].what == FIG_THING_ENERGY) { add_energy(&b, id); L->to += PARTS - 1 - part; continue; }
             if (!hist_any(id, WHAT[w].what)) { L->to += PARTS - 1 - part; continue; }
             if (!part) add_day(&b, id, w); else add_month(&b, id, w, PARTS - 1 - part);
         }

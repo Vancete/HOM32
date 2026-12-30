@@ -29,6 +29,8 @@ const fig_word_t FIG_ES[] = {
     { "%s has no partition", "no hay partición para %s" },
     { "%s in %s", "%s en %s" },
     { "%s in 24 h", "%s en 24 h" },
+    { "%s kWh in total", "%s kWh en total" },
+    { "%s kWh today", "%s kWh hoy" },
     { "%s off", "%s apagado" },
     { "%s on", "%s encendido" },
     { "%s · %d of %d", "%s · %d de %d" },

@@ -1,0 +1,181 @@
+# A plug's energy (hub/energy.c): its own counter, read every five minutes; what went through today; the counter kept at each day's
+# end, through midnight, a power cut, a slip to nothing and a new start.
+# (--profile waveshare-c6-amoled-2.16; 23:52 on Saturday 26 December 2026, UTC)
+seed 7
+set tour.done 1
+radio noise 13 -48
+console clock 1798329120 UTC0 Etc/UTC
+wait 1.25
+zb quick on
+zb add plug kettle
+zb add nous heater
+zb add tenths fan
+open home
+wait 1
+tap 233 420
+wait 17
+swipe back
+wait 1
+# (the one looked at is in the attic: the first of the list)
+zb place kettle Attic|Kettle
+zb place heater Kitchen|Heater
+zb place fan Kitchen|Fan
+wait 1
+# one that says its scale (watt-hours): what there was before the hub came is in its total, and today begins now
+hold 233 298 0.8
+wait 1.5
+expect screen device
+expect text 12.3 kWh in total
+expect text 0.00 kWh today
+shot kettle
+# read again as its page opens
+zb say kettle energy 13585
+swipe back
+wait 1
+hold 233 298 0.8
+wait 1.5
+expect text 1.24 kWh today
+expect text 13.6 kWh in total
+shot kettle-later
+swipe back
+wait 1
+# one that doesn't (Tuya's hundredths)
+zb place kettle Kitchen|Kettle
+zb place heater Attic|Heater
+zb say heater energy 56511
+wait 1
+hold 233 298 0.8
+wait 1.5
+expect screen device
+expect text 565.1 kWh in total
+expect text 1.00 kWh today
+expect still
+shot heater
+swipe back
+wait 1
+# one that measures power and counts nothing has no such card
+zb place heater Kitchen|Heater
+zb place fan Attic|Fan
+wait 1
+hold 233 298 0.8
+wait 1.5
+expect screen device
+expect text Fan
+expect no-text kWh
+swipe back
+wait 1
+zb place fan Kitchen|Fan
+zb place heater Attic|Heater
+# a power cut: today is still today
+zb say heater energy 56611
+zb restart
+wait 5
+open home
+wait 1
+hold 233 298 0.8
+wait 1.5
+expect text 566.1 kWh in total
+expect text 2.00 kWh today
+# a slip to nothing isn't a new start: nothing is added when it's back
+zb say heater energy 0
+swipe back
+wait 1
+hold 233 298 0.8
+wait 1.5
+expect text 2.00 kWh today
+zb say heater energy 56621
+swipe back
+wait 1
+hold 233 298 0.8
+wait 1.5
+expect text 2.10 kWh today
+expect text 566.2 kWh in total
+# midnight, with the screen off: what is read every five minutes went to the day before, and another begins
+zb say heater energy 56711
+button bottom double
+wait 480
+press top
+wait 1
+open home
+wait 1
+hold 233 298 0.8
+wait 1.5
+expect text 567.1 kWh in total
+expect text 0.00 kWh today
+zb say heater energy 56741
+swipe back
+wait 1
+hold 233 298 0.8
+wait 1.5
+expect text 0.30 kWh today
+# it begins again from nothing (its button held): once that has stood, the day goes on from where it was
+zb say heater energy 5
+swipe back
+wait 1
+hold 233 298 0.8
+wait 1.5
+expect text 0.30 kWh today
+button bottom double
+wait 700
+press top
+wait 1
+open home
+wait 1
+hold 233 298 0.8
+wait 1.5
+expect text 0.05 kWh in total
+expect text 0.35 kWh today
+shot began-again
+console history
+wait 1
+# in Spanish
+console lang es
+wait 1
+expect text 0.35 kWh hoy
+expect text 0.05 kWh en total
+shot es
+console lang en
+wait 1
+# nothing kept: its total alone
+swipe back
+wait 1
+push settings
+wait 1
+touch History
+wait 1
+touch Off
+wait 1
+open home
+wait 1
+hold 233 298 0.8
+wait 1.5
+expect text 0.05 kWh in total
+expect no-text today
+shot not-kept
+swipe back
+wait 1
+# kept again, and erased: today begins now
+push settings
+wait 1
+touch History
+wait 1
+touch 7 days
+wait 1
+touch Erase
+wait 1
+expect dialog
+tap 320 390
+wait 6
+open home
+wait 1
+hold 233 298 0.8
+wait 1.5
+expect text 0.05 kWh in total
+expect text 0.00 kWh today
+# removed: nothing of it stays
+touch Remove
+wait 1
+tap 320 390
+wait 3
+console history
+wait 1

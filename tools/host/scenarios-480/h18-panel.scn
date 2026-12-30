@@ -61,7 +61,7 @@ zb place front The hall downstairs|Front door
 zb place hall The hall downstairs|Hall
 zb place sink Kitchen|Sink
 wait 1
-zb say heater power 1184
+zb say heater power 11840
 zb say outdoors temp -3.4
 console history sim 40
 wait 1

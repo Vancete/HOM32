@@ -35,6 +35,7 @@ enum {
     FIG_THING_ACTIVE = 1 << 7,           // a door open, motion now, water where it shouldn't be, smoke
     FIG_THING_POWER = 1 << 8,            // W
     FIG_THING_BATTERY = 1 << 9,          // %
+    FIG_THING_ENERGY = 1 << 10,          // kWh, all that went through it since its counter began
 };
 
 typedef struct {
@@ -45,7 +46,7 @@ typedef struct {
     uint16_t has, can;                   // what it has said so far; what can be asked of it
     bool reachable;
     bool on, active;
-    float level, warmth, position, target, temperature, humidity, power, battery;
+    float level, warmth, position, target, temperature, humidity, power, battery, energy;
     const struct fig_things_driver *driver;     // (the list's own)
     double seen;                         // fig_now() of its last report (the list's own)
 } fig_thing_t;

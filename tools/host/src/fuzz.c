@@ -276,7 +276,7 @@ static void drv_cases(void)
 static void fuzz_drivers(int runs)
 {
     static const char *const W[] = { "model", "maker", "kind", "clock", "dp", "attr", "on-join", "write", "scale", "invert", "ignore", "enum", "on", "level", "warmth", "position", "target", "temperature",
-                                     "humidity", "power", "battery", "active", "light", "thermostat", "u8", "s16", "bool", "0", "1", "2", "255", "2000", "0x0201", "0xFFFF", "-1", "0.1", "10000", "99999999999", "#", "\t", "A", "\xC3\xA9" };
+                                     "humidity", "power", "energy", "battery", "active", "light", "thermostat", "u8", "s16", "bool", "0", "1", "2", "255", "2000", "0x0201", "0xFFFF", "-1", "0.1", "10000", "99999999999", "#", "\t", "A", "\xC3\xA9" };
     static const char *const L[] = { "maker B", "kind motion", "dp 7 active enum", "dp 3 temperature scale 0.1", "attr 0x0201 1 target write s16", "power scale 0.5", "on-join write 6 0 u8 9", "clock 2000", "# so" };
     int good = 0;
     drv_cases();

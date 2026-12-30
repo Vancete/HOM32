@@ -4,6 +4,7 @@
 // every hour, a series a frame so none is late. What wasn't written when the power went is ten minutes at most; the hours a
 // restart cut are made again from the day's ring.
 #include "history.h"
+#include "energy.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -304,7 +305,7 @@ bool hist_settled(void)
 }
 uint32_t hist_version(void) { return H ? H->ver : 0; }
 bool hist_full(void) { return H && (H->full || H->over); }
-int hist_used(void) { return fig_store_used(&KEPT); }
+int hist_used(void) { return fig_store_used(&KEPT) + nrg_used(); }
 void hist_days_set(int days)
 {
     char b[8];
@@ -346,6 +347,7 @@ void hist_erase(void)
 {
     if (!H) return;
     fig_store_clear(&KEPT);
+    nrg_erase();
     if (H->off) put("off", H->off, (int)strlen(H->off) + 1);
     H->n = 0; H->full = false; H->ver++; H->seen = fig_things_version() - 1;
 }
@@ -355,6 +357,7 @@ void hist_forget(const char *id)
     if (!H) return;
     for (int i = H->n - 1; i >= 0; i--) if (!strcmp(H->s[i].id, id)) drop(i);
     for (int w = 0; w < 2 * NWHAT; w++) { key_of(id, WHAT[w / 2].what, w & 1, k); if (fig_store_get(&KEPT, k, NULL, 0, NULL) != FIG_ERR_NOT_FOUND) fig_store_delete(&KEPT, k); }
+    nrg_forget(id);
     hist_keep(id, true);
     H->ver++;
 }
@@ -411,6 +414,7 @@ static void say(void)
         printf("@HISTORY %s/%c %.2f, %.0f s of this slot, %d of the day's %d%s\n", s->id, WHAT[which(s->what)].key, s->has ? s->v : NAN, s->secs + (s->has ? fig_now() - s->since : 0), n, HIST_DAY,
                s->dueDay || s->dueHour ? ", to be written" : "");
     }
+    nrg_say();
     printf("@OK history %d days, %d values, %d bytes on flash%s\n", H->days, H->n, hist_used(), H->full ? ", FULL" : "");
     fflush(stdout);
 }
@@ -446,6 +450,7 @@ void hist_init(void)
 void hist__forget(void)
 {
     if (!H) return;
+    nrg__restart();
     heap_caps_free(H->off); heap_caps_free(H->s); heap_caps_free(H);
     H = NULL;
 }
@@ -472,6 +477,7 @@ static void make_up(int hours)
             }
         }
     }
+    nrg__make_up(hours / 24);
     printf("@OK history sim %d\n", hours);
 }
 #endif

@@ -54,11 +54,13 @@ whole file. At most 3 KB and 24 lines about values.
 | `level`, `warmth`, `position` | 0 to 100 %; a position of 100 is open, a warmth of 100 the warmest | yes | yes | yes |
 | `target` | °C | yes | yes | |
 | `temperature`, `power` | °C, W | | yes | |
+| `energy` | kWh in all: a meter's counter, which only grows | | yes | |
 | `humidity`, `battery` | % | | yes | yes |
 | `active` | 0 or 1: open, motion, water, smoke. Any number but 0 is 1 | | | yes |
 
 `scale` is what the device's number is multiplied by: a dimmer that counts to 1000 is `scale 0.1`, a thermometer in tenths of a
-degree `scale 0.1`. When the hub sets the value it divides by it. Decimals take a point.
+degree `scale 0.1`. Tuya's plugs count hundredths of a kWh and don't say so: the hub takes it for granted, and one that counts thousandths is
+`energy scale 0.001`. When the hub sets the value it divides by it. Decimals take a point.
 
 `TYPE` is Zigbee's: `bool` `u8` `u16` `u32` `s8` `s16` `s32` `enum8` `enum16` `map8` `map16`.
 
