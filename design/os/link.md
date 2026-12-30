@@ -48,13 +48,16 @@ with see it as before and touch nothing. The page can't turn it on: it says wher
   **Realtime Database**, where nobody can read it. That one takes an order only from somebody signed in with Google who writes the key with it.
 - **An order** is `{ i: the device, w: on, lv, wm, ps or tg, v: how much, k: the key, at: the server's time }`, in one of sixteen places
   (`control/{hub}/asked/{0…f}`) that the page uses in turns: what is there never grows, and the hub deletes nothing.
-- **The hub listens** on one HTTPS connection it keeps open (Server-Sent Events): an order arrives in a few hundredths of a second. It checks the key again, that the device is
+- **The hub listens** on one HTTPS connection it keeps open (Server-Sent Events): an order arrives in a few hundredths of a second (to a computer; not measured on the board). It checks the key again, that the device is
   its own and takes that, that the number is within its limits, that the order is not over 30 seconds old by the network's clock and that it hasn't
   done it already, for they come again with each connection. For half a minute after one it sends its devices as soon as they change, a second or three later.
 - **The page** shows it as done at once, and as the hub says from its next list on. With no word in 15 seconds: "The hub didn't answer".
 - **Turned off**, or unlinked: the connection is closed first, on the spot, and then the key is deleted from both, now or when there is Wi-Fi again. With it off the hub has no
   connection open, and what anyone wrote would reach nobody.
-- The server ends the connection when its token does, each hour: the hub is back in some four seconds, and does what was asked meanwhile. After a failure it waits 2, 10, 30, 60 and then 300 seconds.
+- The server ends the connection when its token does, each hour: the hub is back in a few seconds, and does what was asked meanwhile. After a failure it waits 2, 10, 30, 60 and then 300 seconds.
+
+Tried in the simulator and against the real databases, **not on the board yet**: what the connection costs there while it is open (some 20 KB, by the sizes of its parts) and
+how long an order takes are still to be measured.
 
 What this trusts: the Google account (whoever is in it can switch the home), and whoever administers the Firebase project, who could read the key and write an order.
 

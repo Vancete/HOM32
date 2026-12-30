@@ -695,6 +695,7 @@ double link_frame(void)
     if (L->mode == ON) {
         look(t);
         when = fmin(L->due, L->last > 0 ? L->last + BEAT_S : 0);
+        if (L->ear != EAR_SHUT && !fig_http_online()) ear_later();            // (its connection may be gone and not know it for a minute)
         if (L->key[0] && L->ear == EAR_SHUT) ear = L->earNext;
         if (hist_days() && fig__clock_known()) {
             const time_t now = time(NULL);

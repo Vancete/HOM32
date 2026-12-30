@@ -146,6 +146,20 @@ expect text Connecting
 http reply /asked.json 200 -
 wait 15
 expect text From your account
+# ----- no Wi-Fi, and back: another connection -----
+http offline on
+wait 1
+expect text Connecting
+wait 5
+http offline off
+wait 40
+expect text From your account
+http say put {"path":"/e","data":{"i":"zb:00158d0001010203","w":"on","v":0,"k":"$KEY","at":$NOW}}
+wait 1
+expect device lamp on 0
+http say put {"path":"/f","data":{"i":"zb:00158d0001010203","w":"on","v":1,"k":"$KEY","at":$NOW}}
+wait 1
+expect device lamp on 1
 # ----- Firestore says no, as it does when the day's writes are used up: the ear opens all the same -----
 http reply documents:commit 429 -
 zb say valve temp 19
