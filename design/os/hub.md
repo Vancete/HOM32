@@ -140,7 +140,7 @@ counter (`hub/zigbee.c`), every five minutes and as the plug's page opens, for f
 - **Written** when a day ends and once an hour while it moves: a power cut loses no energy, only on which side of midnight it was.
 - **A counter that goes down** isn't believed for eleven minutes: some say 0 now and then. If it stays down it began again (a reset plug), and what is kept goes on from where it was.
 - It follows Settings › History: with it off, or for a device that isn't kept, its page has the total alone. "Erase" and removing the device take it too.
-- On its page here: today and the total. A bar a day, and a month, are on the web ([link.md](link.md)).
+- On its page here: today and the total. What it used in 24 hours, 7 and 30 days and a year is on the web ([link.md](link.md)).
 
 ## What it doesn't do
 
