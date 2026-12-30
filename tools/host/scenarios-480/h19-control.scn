@@ -146,6 +146,17 @@ expect text Connecting
 http reply /asked.json 200 -
 wait 15
 expect text From your account
+# ----- Firestore says no, as it does when the day's writes are used up: the ear opens all the same -----
+http reply documents:commit 429 -
+zb say valve temp 19
+wait 65
+expect text The web doesn’t answer
+http cut
+wait 5
+expect text From your account
+http reply documents:commit 200 link/commit.json
+wait 300
+expect text Last sent
 # ----- the screen off: an order is done all the same, and the screen stays off -----
 button bottom double
 wait 2

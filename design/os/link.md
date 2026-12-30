@@ -1,11 +1,13 @@
 # HOM32.link
 
 The home's devices and what they measured, on a web page: <https://hom32.link> (the same as <https://hom32-bcb54.web.app>), which can be installed as an app. The hub sends,
-the page shows. Nothing is commanded from it: a light is switched on the glass, not from the web.
+the page shows; and, only if the hub's owner turns it on on its screen, the page can switch the devices too ([Control from the web](#control-from-the-web)).
 
 | Where | What |
 | --- | --- |
-| `components/figos/hub/link.c`, `link_ui.c` | the hub's side: links, sends; its page in Settings |
+| `components/figos/hub/link.c`, `link_ui.c` | the hub's side: links, sends, listens; its page in Settings |
+| `components/figos/hub/orders.c` | what is asked from the web: read, checked, carried out |
+| `components/figos/core/http.c` (`fig_events_open`), `core/sse.c` | the connection kept open, and its events read a byte at a time |
 | `hom32-link`, a project of its own, not published yet | the page, the rules that say who may read and write what (there is no server of ours: they are all there is), their tests and how they are published |
 
 ## Linking a hub
@@ -29,11 +31,32 @@ and makes its own document with the password in it; the rules let both through o
 - it writes under `boards/<its uid>`, and nowhere else. It can't read what is in the panel, nor another hub's values: one taken apart gives away its
   own and no more;
 - its refresh token is on its flash; the token it gets with it lasts an hour and is only in memory. Neither is printed, by the log or by the console;
-- the page never sees them, and a person can't write a value, only delete it.
+- the page never sees them, and a person can't write a value, only delete it; what they ask of a device goes elsewhere, below.
 
 **Two characters are 1,296 passwords.** Whoever knew the identifier of a panel and tried them all in those fifteen minutes could put a hub of their
 own in it, with values made up. They would read nothing, and the page shows it as one more hub, which its owner removes. The identifier is one in two thousand
 million, and only its owner and those a hub is shared with see it: don't publish it.
+
+## Control from the web
+
+Off until the hub's owner turns it on **on the hub's own screen**: Settings › HOM32.link › Web control, after a question. From then on, whoever signs in with the
+panel's Google account switches lights and plugs, sets a light's brightness and white, moves blinds and sets a thermostat, on the page. The accounts the hub is shared
+with see it as before and touch nothing. The page can't turn it on: it says where it is done. Turning on anything but a light is asked about first, for it could be a heater with nobody beside it.
+
+- **The key.** Turning it on makes a key of 128 bits, another each time. The hub leaves it in two places: `control/{hub}` of Firestore, which only the
+  panel's owner can read, and whose being there is what "on" means for the page; and `control/{hub}/key` of a second database, the
+  **Realtime Database**, where nobody can read it. That one takes an order only from somebody signed in with Google who writes the key with it.
+- **An order** is `{ i: the device, w: on, lv, wm, ps or tg, v: how much, k: the key, at: the server's time }`, in one of sixteen places
+  (`control/{hub}/asked/{0…f}`) that the page uses in turns: what is there never grows, and the hub deletes nothing.
+- **The hub listens** on one HTTPS connection it keeps open (Server-Sent Events): an order arrives in a few hundredths of a second. It checks the key again, that the device is
+  its own and takes that, that the number is within its limits, that the order is not over 30 seconds old by the network's clock and that it hasn't
+  done it already, for they come again with each connection. For half a minute after one it sends its devices as soon as they change, a second or three later.
+- **The page** shows it as done at once, and as the hub says from its next list on. With no word in 15 seconds: "The hub didn't answer".
+- **Turned off**, or unlinked: the connection is closed first, on the spot, and then the key is deleted from both, now or when there is Wi-Fi again. With it off the hub has no
+  connection open, and what anyone wrote would reach nobody.
+- The server ends the connection when its token does, each hour: the hub is back in some four seconds, and does what was asked meanwhile. After a failure it waits 2, 10, 30, 60 and then 300 seconds.
+
+What this trusts: the Google account (whoever is in it can switch the home), and whoever administers the Firebase project, who could read the key and write an order.
 
 ## What is sent, and when
 
@@ -47,7 +70,7 @@ million, and only its owner and those a hub is shared with see it: don't publish
   it stays, so its chart of a year fills up as time goes by.
 - After a failure it waits 1, 5, 15 and then 30 minutes. Its page in Settings says when something last arrived, or why not.
 
-**Who gets it.** Google, whose Firestore keeps it, in Madrid (`europe-southwest1`), the panel's owner, and the accounts the owner shares the hub with. Whoever administers the Firebase project can see it too. Not the Wi-Fi's password, the Zigbee network's
+**Who gets it.** Google, whose Firestore keeps it, in Madrid (`europe-southwest1`), the panel's owner, and the accounts the owner shares the hub with. Whoever administers the Firebase project can see it too. What is asked of the devices goes through the Realtime Database, in Belgium (`europe-west1`), which keeps the last sixteen orders. Not the Wi-Fi's password, the Zigbee network's
 key, or the city of the weather. Until a hub is linked nothing is sent or asked.
 
 ## What is in Firestore
@@ -58,7 +81,11 @@ panels/{id}                         owner, pass, until, used (the hub that used 
 boards/{hub}                        panel, pass, name, title (the person's name for it), fw, since, seen, things, gone (unlinked)
 boards/{hub}/days/{series}          panel, s, last (the newest slot: seconds / 600), v (144 numbers)
 boards/{hub}/months/{series.YYYYMM} panel, s, m, d { d01 … d31 } (24 × lowest, highest)
+control/{hub}                       panel, key (only while Web control is on)
 ```
+
+Of a device in `things`: `i` its id, `n` its name, `r` its room, `k` its kind, `ok` it answers, `c` what it takes (the bits of `FIG_THING_*`: 1 on, 2 brightness, 4 white, 8 opening,
+16 target), and its values: `on`, `act`, `lv`, `wm`, `ps`, `tg`, `t`, `h`, `w`, `b`.
 
 A series is a thing's id and `t`, `h` or `w`: `zb:a4c1…ffff.t`. `link.c` writes them and the page's `series.js` reads them:
 a change here is a change there.
@@ -70,7 +97,7 @@ that, Firestore refuses until the next day; the hub says "The web doesn't answer
 plan. hom32.link is open to anyone with a HOM32, and they all share those numbers. A page open reads a document each time one changes, about a thousand a day; for whoever it is
 shared with, the rules read one more each time they ask.
 
-**A project of your own** would have its own numbers, and nobody else would administer it. In the firmware it takes `API_KEY` and `DOCS` in `hub/link.c` and `LINK_SITE`
+**A project of your own** would have its own numbers, and nobody else would administer it. In the firmware it takes `API_KEY`, `DOCS` and `ORDERS` in `hub/link.c` and `LINK_SITE`
 in `hub/link.h`; the page and its rules aren't published yet.
 
 On the board, measured on 27 December 2026 with five devices: a request takes 1.0 to 2.0 s; linking and sending seven days of nine values,
@@ -80,12 +107,14 @@ five requests. At rest it takes 2 KB, and while it asks, 62 KB were still free a
 
 - **Don't turn on "delete anonymous users after 30 days"** in the project (Identity Platform offers it): the hubs are anonymous users.
 - What a device sent stays in Firestore after it is removed from the hub, and the page no longer shows it. "Remove this hub" deletes it with the rest.
+- `h19-control.scn` plays the control: each kind of order, those that aren't done, the connection cut, its hour over. `make fuzz` gives `sse.c` and `orders.c` events made of chance.
 - `h16-link.scn` plays the hub's side, with Firebase's answers in `scenarios-480/link/`; the page's project tests the rules, and with
   `test/firmware.mjs` that it can read what the firmware sends.
 
 ## Why Firebase, and this way
 
 The owner had the database there already. Firestore's REST interface needs nothing in the firmware but the HTTPS client it had for the weather: its own
-library would be another 200 KB and a connection always open, 45 KB of the 150 there are. The free plan has no server code, so the password is
+library would be another 200 KB. It can't say a thing the moment it happens without that library, though, and to ask every few seconds would use up the free plan's reads: hence the
+second database for the orders, which speaks over a plain HTTPS answer that never ends, and only for who wants the control. The free plan has no server code, so the password is
 checked by the rules, and that is why it goes into the hub's own document, which only the hub, that panel's owner and those it is
 shared with can read, once the password is used up.

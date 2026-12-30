@@ -77,12 +77,12 @@ been tested with simulated devices alone. If you try another one, tell us how it
 </p>
 
 [HOM32.link](https://hom32.link) shows the devices and their history on a phone or a computer. Sign in with Google, type the code it gives you
-in the hub's Settings › HOM32.link, and that's all. It can be installed as an app, hold more than one hub, and be shared with other Google accounts. It only shows:
-nothing in your home can be switched from it.
+in the hub's Settings › HOM32.link, and that's all. It can be installed as an app, hold more than one hub, and be shared with other Google accounts. At first it only shows. If you
+turn on **Web control** on that same page of the hub, your account can also switch lights and plugs, move blinds and set a thermostat from it. Whoever you share the hub with still only sees.
 
 Anyone with a HOM32 can use it, for free. It is a small service that the project's author runs on Google's free plan, which all the hubs share: on
 a busy day it may stop until the next one, and then the hub sends what was missing. What you send is kept there, where its author, who
-administers it, could see it. "Remove this hub", on the page, deletes it.
+administers it, could see it, and with Web control on could switch your devices too. "Remove this hub", on the page, deletes it.
 The page's own code isn't published yet.
 
 ## What leaves your home
@@ -94,6 +94,7 @@ Nothing needs the internet to work. With Wi-Fi on, this is all the hub asks for 
 | The time | whenever there is Wi-Fi | public time servers |
 | Your city's position, for the weather | once you pick a city | [Open-Meteo](https://open-meteo.com/) |
 | Your devices' names, rooms, values and history | once you link the hub to HOM32.link | [HOM32.link](#your-home-on-the-web-if-you-want-it), on Google's servers in Madrid |
+| What you ask of a device from the web | only with Web control on | the same, on Google's servers in Belgium |
 
 ## What it doesn't do yet
 

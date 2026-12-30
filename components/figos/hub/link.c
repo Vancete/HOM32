@@ -527,6 +527,7 @@ static void failed(fig_err_t e)
     if (L->mode == LEAVING) { quit(); why = NULL; return; }        // (goodbye, said to no one: the page notices the silence)
     if (L->mode == ASKING) { L->mode = IDLE; ver++; return; }
     L->next = fig_now() + RETRY_S[L->fails < most ? L->fails : most];
+    L->earNext = fmax(L->earNext, fig_now() + RETRY_S[0]);  // (it was its token, perhaps)
     L->fails++; ver++;
 }
 static bool take(char **to, const cJSON *j, const char *key, size_t max)
@@ -654,8 +655,9 @@ static void got(const fig_http_result_t *r, void *ctx)
         break;
     case S_LEAVE: unkey(); quit(); because(NULL); return;
     case S_KEY:                                             // (not the panel's failure: what is sent there goes on)
-        if (s == 200) { L->keyed = true; L->earNext = 0; }
-        else ear_later();
+        if (s == 200) { L->keyed = true; L->earNext = 0; return; }
+        if (s == 401) { heap_caps_free(L->token); L->token = NULL; }
+        ear_later();
         return;
     }
     failed(s ? FIG_ERR_NETWORK : r->error);
@@ -706,7 +708,7 @@ double link_frame(void)
             }
             when = fmin(when, L->round ? t : t + (turn && !ready ? AGAIN_S : in < SETTLE_S ? SETTLE_S - in : HIST_SLOT_S + SETTLE_S - in));
         }
-        when = fmax(fmin(when, ear), L->next);
+        when = fmin(fmax(when, L->next), ear);              // (the ear has a pace of its own: Firestore may say no until tomorrow)
     }
     if (L->job || t < when) return L->job ? 1e30 : when;
     if (L->mode == LEAVING && !L->renew) { quit(); return 1e30; }
@@ -729,6 +731,7 @@ double link_frame(void)
     if (ok) return 1e30;
     if (L->mode != ON) { failed(FIG_ERR_NO_MEM); return 1e30; }
     L->next = t + 30;                                       // (no memory for it, or others are asking)
+    L->earNext = fmax(L->earNext, L->next);
     return L->next;
 }
 

@@ -33,7 +33,7 @@ figOS, except where it is credited (README, NOTICE, TRADEMARKS).
 
 | Path | What |
 | --- | --- |
-| `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the water and smoke alarm), `panel.c` (the devices as cards, right of the face), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `drivers.c` with `drivers_read.c` and `drivers_ui.c` (drivers: `.hom` text files that say how a device strays), `history.c` and `history_ui.c` (what the devices measured, and its charts), `weather.c` and `weather_ui.c` (a city's weather, and the search for the city), `link.c` and `link_ui.c` (HOM32.link: the home on a web page), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
+| `components/figos/hub/` | the hub: `hub.c` (the devices by room, the face's values, the water and smoke alarm), `panel.c` (the devices as cards, right of the face), `control.c` (a light's brightness and white, blinds, a thermostat), `device.c` (one device: name, room, Remove), `pair.c` (Add a device, the network's page, the radio's channels), `drivers.c` with `drivers_read.c` and `drivers_ui.c` (drivers: `.hom` text files that say how a device strays), `history.c` and `history_ui.c` (what the devices measured, and its charts), `weather.c` and `weather_ui.c` (a city's weather, and the search for the city), `link.c` and `link_ui.c` (HOM32.link: the home on a web page), `orders.c` (what is asked of the devices there), `rows.c` (rows of a page), `zigbee.c` (the devices as Zigbee knows them), `zb_port.c` (the stack) |
 | `components/figos/sys/` | the system: `os.c` (the frame loop), `nav.c` (screens), `face.c`, `home.c`, `settings_app.c`, `bright.c` (the brightness and its curve), `buttons.c` (what the buttons do), `wifi_ui.c`, `lang_ui.c` (the language), `colour_ui.c` (the one colour of the screens), `keyboard.c`, `qs.c` (quick settings), `recovery.c`, `splash.c` (HOM32 and a ring while Wi-Fi brings the time), `tour.c` … |
 | `components/figos/ui/` | the toolkit: lists, dialogs, sliders, the circular controls, the top bar, the glass's outline |
 | `components/figos/core/` | the boards, drawing (`gfx_bands.c` on the C6), text, theme, audio, settings, store, Wi-Fi, the things (`things.c`), the radio's scan (`radio.c`), the words' Spanish (`lang_es.c`), the console |
@@ -130,7 +130,9 @@ Its answers in a scenario are files (`http reply v1/forecast 200 weather/night.j
 ### The home on the web (`hub/link.h`)
 
 `link.c` sends the devices and what they measured to a page anyone can sign in to with Google ([design/os/link.md](design/os/link.md)). Nothing goes
-before the user has typed the page's code. The page is another project, `hom32-link` (not published yet; beside this folder on its owner's computer), with the database's rules and its own tests.
+before the user has typed the page's code, and nothing is asked of the devices from there before they turn Web control on, on the glass: then the hub keeps one connection open
+(`fig_events_open`), and each order that comes is checked and carried out in `orders.c`. **Another thing to ask for** is a row of its `WHAT[]`, a bit of `CAN` in `link.c`, a line in
+`h19-control.scn`, and `public/orders.js` and `database.rules.json` in the page's project. The page is another project, `hom32-link` (not published yet; beside this folder on its owner's computer), with the database's rules and its own tests.
 **Another value of a device** is a line in `add_things()` and in `sums()` (what is worth sending at once) here, and in `thingsOf()` of its `public/series.js`; another kept over
 time, a row of `WHAT[]` in both. What the rules let a hub write is theirs to say: a new field goes in `firestore.rules` there, published first.
 The tokens are never printed.
@@ -486,7 +488,7 @@ static const fig_screen_t MAIN = { …, .draw = still, .draw_moving = moving, .m
 | --- | --- | --- |
 | Settings | `fig_settings.h` | `fig_settings_get(&APP, key, buf, n)`, `fig_settings_set`: short strings, keys of 15 bytes at most |
 | The store | `fig_store.h` | keys and values on flash in transactions that survive a power cut: `fig_store_put(&APP, key, data, n)`, `fig_store_get`, `fig_store_delete`, `fig_store_begin` … `fig_store_commit`. A value is 3,968 bytes at most. Not every frame: a commit writes flash |
-| HTTPS | `fig_http.h` | `fig_http_get(url, timeout_ms, got, ctx)`, `fig_http_request`: the answer on the frame loop; `r->error` when there was none. After `FIG_ERR_TIMEOUT` the server may have acted |
+| HTTPS | `fig_http.h` | `fig_http_get(url, timeout_ms, got, ctx)`, `fig_http_request`: the answer on the frame loop; `r->error` when there was none. After `FIG_ERR_TIMEOUT` the server may have acted. `fig_events_open(url, said, ctx)`, `fig_events_close()`: one server that speaks when it has something (Server-Sent Events), on a connection kept open, one at a time |
 | The card | `fig_files.h` | FAT16/32: `fig_files_list`, `_read`, `_write`, `_append`, `_remove`, answers on the frame loop; `fig_card()` how it is |
 | The place | `fig_place.h` | a city or coordinates: `fig_place_get(&p)`; `fig_place_chosen()`: someone has set it (without that it is a city that isn't theirs) |
 | Motion | `fig_imu.h` | `fig_imu_start(&APP, hz, cutoff)`, `fig_imu_get`, `fig_imu_stop`, in the screen's axes |
@@ -658,6 +660,7 @@ board (`--target board`).
 | `console wifi sim up\|joining\|wrong-password\|not-found\|lost` | the network |
 | `card FOLDER`, `card out`, `battery N [charging]\|out`, `tilt G`, `accel X Y Z`, `knob +N\|press`, `leds` | the board's inputs |
 | `http reply MATCH STATUS FILE\|-`, `http fail MATCH`, `http offline on\|off` | the HTTPS client's answers |
+| `http say EVENT DATA`, `http cut` | what a server that is listened to says; its connection ends |
 | `alloc fail internal\|psram\|any N`, `frame-ms N`, `finger on\|off`, `seed N` | faults and a slower loop |
 | `info` **B**, `log N` **B**, `budgets` | the screen on top, the last log lines, the budgets so far (`dev` only) |
 

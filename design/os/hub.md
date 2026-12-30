@@ -136,7 +136,7 @@ Temperatures, humidities and watts are kept on flash (`hub/history.c`), 7 days o
 - **Remotes and wall buttons** as such: they join; what they press does nothing yet.
 - **Automations, scenes, groups.** Every light off is a command to each.
 - **Updating a device's firmware**, Green Power, Touchlink, install codes.
-- **Anything over Wi-Fi** but the time, the weather ([weather.md](weather.md)) and showing the devices on the web ([link.md](link.md)): no Home Assistant, no voice
+- **Anything over Wi-Fi** but the time, the weather ([weather.md](weather.md)) and the devices on the web, seen and, if its owner allows it, switched ([link.md](link.md)): no Home Assistant, no voice
   assistant, nothing commanded from afar.
 - At most 40 things, and 32 devices with the hub itself as their parent; more join through a plug or a bulb with mains
   power, which routes.
