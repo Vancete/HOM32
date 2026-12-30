@@ -91,9 +91,22 @@ static bool i2c_up(void)
     if (e != ESP_OK) { ESP_LOGE(TAG, "no I2C bus: %s", esp_err_to_name(e)); bus = NULL; }
     return bus != NULL;
 }
+/// Whether something answers there. A reset in the middle of a reading (a flash, a crash) leaves a chip holding SDA down, waiting for
+/// clocks that don't come: that is a time-out, not an empty address, so it's given them (the reset's nine) and asked again.
+static bool i2c_there(int addr)
+{
+    esp_err_t e = i2c_master_probe(bus, addr, 50);
+    for (int i = 0; i < 4 && e != ESP_OK && e != ESP_ERR_NOT_FOUND; i++) {
+        i2c_master_bus_reset(bus);
+        vTaskDelay(pdMS_TO_TICKS(5) + 1);
+        e = i2c_master_probe(bus, addr, 50);
+        ESP_LOGW(TAG, "the I2C bus was held (0x%02x): %s", addr, e == ESP_OK ? "let go" : esp_err_to_name(e));
+    }
+    return e == ESP_OK;
+}
 static i2c_master_dev_handle_t i2c_dev(int addr)
 {
-    if (!bus || i2c_master_probe(bus, addr, 50) != ESP_OK) return NULL;
+    if (!bus || !i2c_there(addr)) return NULL;
     const i2c_device_config_t c = { .dev_addr_length = I2C_ADDR_BIT_LEN_7, .device_address = addr, .scl_speed_hz = 400000 };
     i2c_master_dev_handle_t h = NULL;
     return i2c_master_bus_add_device(bus, &c, &h) == ESP_OK ? h : NULL;
