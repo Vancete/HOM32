@@ -1,6 +1,6 @@
 # Known issues
 
-The hub is at an early version (0.3.0). This page lists what the hardware can't do, what has not been checked on a board, and what
+The hub is at an early version (0.3.1). This page lists what the hardware can't do, what has not been checked on a board, and what
 is not built yet.
 
 ## Not yet verified on a board
