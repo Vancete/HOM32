@@ -5,6 +5,9 @@
 //   http offline on|off            every request gets status 0 (Wi-Fi down), and fig_http_online() says so
 //   http hold / http release       answers wait / come (each 0.3 s of the fake clock after its request, by default)
 //   http clear                     no rules (an unmatched request: status 0, logged)
+//   http say EVENT DATA            the server whose events are heard (fig_events_open) says one; in DATA $KEY is what was last sent to
+//                                  a URL with key.json, $NOW the time in ms, $NOW-40 forty seconds ago. Opened, a rule for its URL answers
+//   http cut                       … and ends it
 // `expect sent WORDS`: one of the last requests had those words in its body. With FIGOS_HTTP_SENT=FILE every request goes there, a
 // line each: its method and URL, a tab, its body.
 // The report after a run lists the requests. With make NET=real, core/http.c (esp_http_client over libcurl) is
@@ -12,13 +15,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #include "cJSON.h"
 #include "esp_log.h"
 #include "host_ext.h"
 #include "http.h"
+#include "sse.h"
 
 double host_now(void);
+time_t host_time(time_t *out);
 static const char *TAG = "http";
 
 #define RULES 16
@@ -76,6 +82,72 @@ static char *read_file(const char *name, int *len)
     return b;
 }
 
+// ----- a server that speaks (fig_events_open) -----
+
+static struct { char url[FIG_HTTP_URL_MAX]; fig_events_cb cb; void *ctx; double at; bool open, over; int status; fig_err_t error; } ev;
+static char lastKey[64];
+#define SAY 16
+static char *says[SAY];                  // what it is to say, handed over on the frame loop
+static int nsays, opened;
+
+fig_err_t fig_events_open(const char *url, fig_events_cb cb, void *ctx)
+{
+    if (!url || !url[0] || !cb) return FIG_ERR_ARG;
+    if (strlen(url) >= sizeof ev.url) return FIG_ERR_TOO_BIG;
+    if (ev.cb) return FIG_ERR_BUSY;
+    memset(&ev, 0, sizeof ev);
+    snprintf(ev.url, sizeof ev.url, "%s", url);
+    ev.cb = cb; ev.ctx = ctx; ev.at = host_now() + 0.3;
+    opened++;
+    return FIG_OK;
+}
+void fig_events_close(void) { ev.cb = NULL; ev.open = false; }
+/// The words of a scenario as the server's bytes: "event: EVENT", "data: DATA", an empty line.
+static bool say(const char *words)
+{
+    char *const b = malloc(strlen(words) * 4 + 256), *o = b;
+    if (nsays == SAY || !strchr(words, ' ')) { free(b); return false; }
+    o += sprintf(o, "event: %.*s\ndata: ", (int)strcspn(words, " "), words);
+    for (const char *w = strchr(words, ' ') + 1; *w;) {
+        if (!strncmp(w, "$KEY", 4)) { o += sprintf(o, "%s", lastKey); w += 4; }
+        else if (!strncmp(w, "$NOW", 4)) {
+            char *end = (char *)w + 4;
+            const long less = *end == '-' ? strtol(end + 1, &end, 10) : 0;
+            o += sprintf(o, "%lld", ((long long)host_time(NULL) - less) * 1000);
+            w = end;
+        } else *o++ = *w++;
+    }
+    strcpy(o, "\n\n");
+    says[nsays++] = b;
+    return true;
+}
+static void over(int status, fig_err_t error)
+{
+    const fig_events_cb cb = ev.cb;
+    ev.cb = NULL; ev.open = false;
+    cb(&(fig_events_t){ .what = FIG_EVENTS_OVER, .status = status, .error = error }, ev.ctx);
+}
+static void events_frame(void)
+{
+    static sse_t s;
+    if (ev.cb && !ev.open && host_now() >= ev.at) {
+        int k = -1;
+        for (int j = 0; j < nrules; j++) if (strstr(ev.url, rules[j].match)) k = j;
+        if (offline || k < 0 || !rules[k].status) over(0, offline ? FIG_ERR_OFFLINE : FIG_ERR_NETWORK);
+        else if (rules[k].status != 200) over(rules[k].status, FIG_OK);
+        else { ev.open = true; ev.cb(&(fig_events_t){ .what = FIG_EVENTS_OPEN }, ev.ctx); }
+    }
+    for (int i = 0; i < nsays; i++) {
+        for (const char *c = says[i]; *c; c++)
+            if (sse_byte(&s, *c) && ev.cb && ev.open) ev.cb(&(fig_events_t){ .what = FIG_EVENTS_SAID, .event = s.event, .data = s.text }, ev.ctx);
+        free(says[i]);
+    }
+    nsays = 0;
+    sse_free(&s);
+    if (ev.cb && ev.open && (ev.over || offline)) over(0, FIG_ERR_NETWORK);
+    ev.over = false;
+}
+
 static bool command(const char *cmd, const char *args, const char *line)
 {
     if (strcmp(cmd, "http")) return false;
@@ -103,6 +175,8 @@ static bool command(const char *cmd, const char *args, const char *line)
     else if (!strcmp(w, "hold")) hold = true;
     else if (!strcmp(w, "release")) hold = false;
     else if (!strcmp(w, "clear")) { for (int i = 0; i < nrules; i++) free(rules[i].body); nrules = 0; }
+    else if (!strcmp(w, "say")) { const char *d = strstr(args, "say"); if (!say(d + 3 + strspn(d + 3, " "))) host_bad(line); }
+    else if (!strcmp(w, "cut")) ev.over = true;
     else host_bad(line);
     return true;
 }
@@ -110,6 +184,7 @@ static bool command(const char *cmd, const char *args, const char *line)
 static void report(void)
 {
     if (requests) printf("http: %d request(s): %s\n", requests, log_);
+    if (opened) printf("http: listened %d time(s)\n", opened);
 }
 
 static const host_ext_t EXT = { .name = "http", .command = command, .report = report };
@@ -134,6 +209,7 @@ int fig_http_request(const fig_http_request_t *q, fig_http_cb cb, void *ctx)
         jobs[i].at = host_now() + 0.3;
         requests++;
         keep(q);
+        if (strstr(q->url, "key.json") && q->len > 2 && q->len < (int)sizeof lastKey) snprintf(lastKey, sizeof lastKey, "%.*s", q->len - 2, (const char *)q->body + 1);      // (a JSON text)
         size_t l = strlen(log_);
         const char *m = strchr(q->url, '?');
         if (l < sizeof log_ - 80) snprintf(log_ + l, sizeof log_ - l, "%s%s %.*s (%d bytes)", l ? ", " : "", q->method ? q->method : "GET",
@@ -154,6 +230,7 @@ bool fig_http_online(void) { return !offline; }
 void fig__http_frame(void)
 {
     if (hold) return;
+    events_frame();
     double t = host_now();
     for (int i = 0; i < JOBS; i++) {
         if (!jobs[i].id || t < jobs[i].at) continue;

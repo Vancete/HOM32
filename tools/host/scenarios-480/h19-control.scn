@@ -1,0 +1,190 @@
+# HOM32.link, control from the web (hub/link.h, hub/orders.h): off at first; allowed here after a question; an order of each kind;
+# those that aren't done (late, another key, out of its limits, of no device); the connection cut, its hour over; no more, and a
+# power cut. The second database speaks with `http say`.
+# (--profile waveshare-c6-amoled-2.16; 22:57:54 on Saturday 26 December 2026, UTC)
+seed 7
+set tour.done 1
+radio noise 13 -48
+console clock 1798325874 CET-1CEST,M3.5.0,M10.5.0/3 Europe/Madrid
+wait 1.25
+zb quick on
+zb add bulb lamp
+zb add plug kettle
+zb add blinds blind
+zb add trv valve
+zb add white desk
+open home
+wait 1
+tap 233 420
+wait 30
+swipe back
+wait 1
+console zb
+http reply accounts:signUp 200 link/signup.json
+http reply v1/token 200 link/token.json
+http reply documents:commit 200 link/commit.json
+http reply /key.json 200 link/key.json
+http reply /asked.json 200 -
+home
+wait 1
+push settings
+wait 1
+touch HOM32.link
+wait 1
+touch Link
+wait 1
+type K7P2QX4M
+wait 0.3
+touch Link
+wait 8
+expect text Linked to K7P2QX
+# ----- off: nothing listens, and what can be asked of each is said -----
+expect text There, only seen
+expect sent \"k\":\"light\",\"ok\":1,\"c\":3
+expect sent \"k\":\"plug\",\"ok\":1,\"c\":1
+expect sent \"k\":\"blinds\",\"ok\":1,\"c\":8
+expect sent \"k\":\"thermostat\",\"ok\":1,\"c\":16
+expect sent \"c\":7
+shot off
+http say put {"path":"/0","data":{"i":"zb:00158d0001010203","w":"on","v":1,"k":"$KEY","at":$NOW}}
+wait 1
+expect device lamp on 0
+# ----- asked for, and thought better of -----
+touch Web control
+wait 1
+expect dialog
+expect text Allow web control?
+shot ask
+tap 136 330
+wait 1
+expect no-dialog
+expect text There, only seen
+# ----- allowed: the key where the orders are taken, the ear, and the key to its owner -----
+touch Web control
+wait 1
+http hold
+tap 330 330
+wait 1
+expect text Connecting
+shot connecting
+http release
+wait 6
+expect text From your account
+expect sent /control/
+expect sent "key":{"stringValue":"
+shot on
+# ----- an order of each kind -----
+http say put {"path":"/","data":null}
+http say put {"path":"/0","data":{"i":"zb:00158d0001010203","w":"on","v":1,"k":"$KEY","at":$NOW}}
+wait 0.6
+expect device lamp on 1
+wait 3
+expect sent \"on\":1
+http say put {"path":"/1","data":{"at":$NOW,"i":"zb:00158d0001010203","k":"$KEY","v":40,"w":"lv"}}
+wait 1
+expect device lamp level 102
+http say put {"path":"/2","data":{"i":"zb:00158d0001020406","w":"on","v":1,"k":"$KEY","at":$NOW}}
+wait 1
+expect device kettle on 1
+http say put {"path":"/3","data":{"i":"zb:00158d0001030609","w":"ps","v":25,"k":"$KEY","at":$NOW}}
+http say put {"path":"/4","data":{"i":"zb:00158d000104080c","w":"tg","v":22.5,"k":"$KEY","at":$NOW}}
+http say put {"path":"/5","data":{"i":"zb:00158d0001050a0f","w":"wm","v":100,"k":"$KEY","at":$NOW}}
+wait 3
+expect device valve target 22.5
+expect device blind pos 75
+expect device desk mireds 454
+shot after-orders
+wait 5
+expect sent \"tg\":22.5
+console zb
+# the light off at brightness nothing, as on the glass
+http say put {"path":"/6","data":{"i":"zb:00158d0001010203","w":"lv","v":0,"k":"$KEY","at":$NOW}}
+wait 1
+expect device lamp on 0
+# ----- those that aren't done -----
+http say put {"path":"/7","data":{"i":"zb:00158d0001010203","w":"on","v":1,"k":"$KEY","at":$NOW-45}}
+http say put {"path":"/7","data":{"i":"zb:00158d0001010203","w":"on","v":1,"k":"00000000000000000000000000000000","at":$NOW}}
+http say put {"path":"/7","data":{"i":"zb:00158d0001010203","w":"on","v":2,"k":"$KEY","at":$NOW}}
+http say put {"path":"/7","data":{"i":"zb:00158d0001010203","w":"on","v":"1","k":"$KEY","at":$NOW}}
+http say put {"path":"/7","data":{"i":"zb:00158d00010102ff","w":"on","v":1,"k":"$KEY","at":$NOW}}
+http say put {"path":"/7","data":{"i":"zb:00158d0001010203","w":"off","v":1,"k":"$KEY","at":$NOW}}
+http say put {"path":"/7/v","data":1}
+http say put {"path":"/7","data":[[[[[[1]]]]]]}
+http say put nonsense
+http say keep-alive null
+wait 1
+expect device lamp on 0
+expect text From your account
+# ----- the connection cut: opened again; what it says then of a moment ago is done once, in its order -----
+http cut
+wait 0.5
+expect text Connecting
+wait 3
+expect text From your account
+http say put {"path":"/","data":{"8":{"i":"zb:00158d0001010203","w":"on","v":0,"k":"$KEY","at":$NOW-1},"a":{"i":"zb:00158d0001010203","w":"on","v":1,"k":"$KEY","at":$NOW-3},"b":{"i":"zb:00158d0001020406","w":"on","v":0,"k":"$KEY","at":$NOW-90}}}
+wait 1
+expect device lamp on 0
+expect device kettle on 1
+# (a list, as the database gives them when their places are 0, 1, 2)
+http say put {"path":"/","data":[null,{"i":"zb:00158d0001010203","w":"on","v":1,"k":"$KEY","at":$NOW-2}]}
+wait 1
+expect device lamp on 1
+# its hour over (a connection that lasted a minute is opened again at once; one that didn't, later each time)
+wait 62
+http say auth_revoked credential is no longer valid
+wait 0.5
+expect text Connecting
+wait 5
+expect text From your account
+expect sent grant_type=refresh_token
+# refused, and later let
+wait 62
+http reply /asked.json 401 -
+http cut
+wait 8
+expect text Connecting
+http reply /asked.json 200 -
+wait 15
+expect text From your account
+# ----- the screen off: an order is done all the same, and the screen stays off -----
+button bottom double
+wait 2
+http say put {"path":"/c","data":{"i":"zb:00158d0001010203","w":"on","v":0,"k":"$KEY","at":$NOW}}
+wait 2
+expect device lamp on 0
+press top
+wait 1
+# ----- a power cut: it still listens -----
+zb restart
+wait 40
+push settings
+wait 1
+touch HOM32.link
+wait 1
+expect text From your account
+# ----- no more: at once, with no question; the key is gone from both -----
+touch Web control
+wait 0.4
+expect text There, only seen
+expect no-dialog
+wait 4
+expect sent {"delete":"projects/
+http say put {"path":"/d","data":{"i":"zb:00158d0001010203","w":"on","v":1,"k":"$KEY","at":$NOW}}
+wait 1
+expect device lamp on 0
+# in Spanish
+console lang es
+wait 1
+shot es-off
+touch Control web
+wait 1
+shot es-ask
+tap 330 330
+wait 6
+expect text Desde tu cuenta
+shot es-on
+swipe right
+wait 1
+console link
+console heap
+wait 1

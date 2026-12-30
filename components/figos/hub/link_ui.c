@@ -1,5 +1,5 @@
 // HOM32.link's page (link.h): how to link the home to a panel on the web, or to which one it is linked, when something last
-// went there, and Unlink. The code is typed on the keyboard. A row of Settings opens it.
+// went there, whether the devices can be switched from there, and Unlink. The code is typed on the keyboard. A row of Settings opens it.
 #include "hub.h"
 
 #include <stdio.h>
@@ -10,7 +10,7 @@
 #include "link.h"
 
 #define WAIT_Y 290.0f                    // what turns while the panel is asked, under its words
-enum { T_UNLINK = 1 };
+enum { T_UNLINK = 1, T_CONTROL };
 static hub_rows_t *R;
 static uint32_t ver, lang;
 static int was;                          // link_state() when it was last laid out
@@ -18,7 +18,7 @@ static int was;                          // link_state() when it was last laid o
 static void build(bool keep)
 {
     char b[120];
-    if (!hub_rows_grow(&R, 6)) return;
+    if (!hub_rows_grow(&R, 7)) return;
     ver = link_version(); lang = fig_lang_version(); was = link_state();
     hub_rows_begin(R, LINK_NAME);
     if (was == LINK_ASKING) hub_row(R, HUB_NOTE, -1, -1, NULL, TR("Linking the hub"));
@@ -40,6 +40,9 @@ static void build(bool keep)
         snprintf(l, sizeof l, TR("Linked to %s"), link_panel());
         hub_row(R, HUB_CARD, -1, -1, l, b);
         if (link_why()) R->r[hub_row(R, HUB_CARD, -1, -1, link_why(), TR("It is asked again by itself."))].b.sub_role = 2;
+        const int c = link_control();
+        R->r[hub_row(R, HUB_BUTTON, T_CONTROL, FIG_ICON_LIGHTBULB, TR("Web control"), c == LINK_CONTROL_OFF ? TR("There, only seen") : c == LINK_CONTROL_ON ? TR("From your account") : TR("Connecting"))]
+            .b.trailing = c == LINK_CONTROL_OFF ? FIG_TRAIL_SWITCH_OFF : FIG_TRAIL_SWITCH_ON;
         hub_row(R, HUB_BUTTON, T_UNLINK, FIG_ICON_LAPTOP_OFF, TR("Unlink"), NULL);
         snprintf(b, sizeof b, TR("See it at %s"), LINK_SITE);
         hub_row(R, HUB_NOTE, -1, -1, NULL, b);
@@ -64,6 +67,7 @@ static bool drag(int p, int axis, float dx, float dy, float v) { (void)dx; (void
 
 static const char *typed(const char *code, void *ctx) { (void)ctx; return link_start(code) ? NULL : TR("Busy, try again"); }
 static void unlink_yes(void *ctx) { (void)ctx; link_end(); fig_confirm_show(true, TR("Unlinked"), &HUB_APP); }
+static void control_yes(void *ctx) { (void)ctx; link_control_set(true); }
 static void tap(float x, float y)
 {
     const int k = hub_rows_hit(R, x, y);
@@ -72,7 +76,11 @@ static void tap(float x, float y)
     if (was != link_state()) return;                         // (it changed since it was drawn)
     if (k == HUB_FOOTER) fig_keyboard_open(&(fig_keyboard_t){ .title = LINK_NAME, .hint = TR("Code"), .action = TR("Link"), .min = LINK_ID + LINK_PASS, .max = LINK_ID + LINK_PASS,
                                                               .too_short = TR("It has 8 characters"), .code = true, .part = LINK_ID, .submit = typed });
-    else fig_alert_open(&(fig_alert_t){ .app = &HUB_APP, .icon = FIG_ICON_LAPTOP_OFF, .title = TR("Unlink the hub?"), .text = TR("The panel keeps what it has and gets nothing more. The devices stay here as they are."), .on_confirm = unlink_yes });
+    else if (k == T_CONTROL) {
+        if (link_control() != LINK_CONTROL_OFF) link_control_set(false);
+        else fig_alert_open(&(fig_alert_t){ .app = &HUB_APP, .icon = FIG_ICON_LIGHTBULB, .title = TR("Allow web control?"), .on_confirm = control_yes,
+                                            .text = TR("Your Google account will be able to switch the devices. Those you share with will not.") });
+    } else fig_alert_open(&(fig_alert_t){ .app = &HUB_APP, .icon = FIG_ICON_LAPTOP_OFF, .title = TR("Unlink the hub?"), .text = TR("The panel keeps what it has and gets nothing more. The devices stay here as they are."), .on_confirm = unlink_yes });
 }
 const fig_screen_t FIG_SCREEN_LINK = { .name = "link", .app = &HUB_APP, .time = true, .enter = enter, .step = step, .draw = draw, .draw_moving = moving, .moving_box = box,
                                        .press = press, .tap = tap, .drag = drag };

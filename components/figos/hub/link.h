@@ -1,6 +1,7 @@
 // HOM32.link (design/os/link.md): the home on a web page. What the devices say and what they measured goes to a panel of the
-// user's in a Firebase project; nothing comes back from it, and nothing is sent until the user types a panel's code here.
-// link.c asks and sends, link_ui.c has its page. All of it is on the frame loop.
+// user's in a Firebase project; nothing is sent until the user types a panel's code here, and nothing comes back until they allow
+// it here too: then its owner can switch the devices from there. link.c asks, sends and listens, orders.c carries out what is asked,
+// link_ui.c has its page. All of it is on the frame loop.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
@@ -29,6 +30,11 @@ bool link_start(const char *code);
 void link_end(void);
 /// Its page has left: a code that didn't work is forgotten, who asked with it, and why there is no link (it has been read).
 void link_page_gone(void);
+
+// Control: what the panel's owner, and nobody else, asks of the devices from the web is done. Off until it is turned on, on the glass.
+enum { LINK_CONTROL_OFF, LINK_CONTROL_WAITING, LINK_CONTROL_ON };     // (waiting: allowed, and not listening now)
+int link_control(void);
+void link_control_set(bool on);
 
 void link_init(void);
 /// Each frame, the screen off too. The time (fig_now()) it wants to run at next; 1e30: whenever.

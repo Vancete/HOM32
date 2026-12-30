@@ -66,8 +66,8 @@ B := $(abspath $(B))
 OS_SRCS = core/gfx.c core/gfx_bands.c core/glyphs.c core/imu.c core/place.c core/shapes.c core/shapes_ref.c core/text.c core/text_fonts.c core/theme.c \
           ui/spring.c ui/curved_text.c ui/scaling_list.c ui/icons.c ui/list.c ui/widgets.c ui/glass.c ui/pill.c ui/circ.c ui/carousel.c ui/dot_dial.c ui/wheels.c ui/mode_dial.c ui/thermo.c ui/ring.c ui/slices.c ui/pad.c ui/dialog.c ui/sheet.c ui/loading.c \
           sys/nav.c sys/rotary.c sys/leds.c sys/os.c sys/home.c sys/qs.c sys/settings_app.c sys/bright.c sys/buttons.c sys/clock.c sys/datetime_ui.c sys/notify.c sys/power.c sys/tour.c sys/splash.c sys/face.c sys/tall.c ui/menu.c ui/top_bar.c ui/app_icon.c sys/settings_icon.c sys/keyboard.c sys/wifi_ui.c \
-          sys/recovery.c sys/recovery_ui.c sys/store_api.c sys/fig_err.c core/part.c core/recstore.c core/store.c core/logring.c core/hwinfo.c core/cdinfo.c core/files.c core/radio.c core/things.c core/net_saved.c core/lang.c core/lang_es.c sys/lang_ui.c sys/colour_ui.c \
-          hub/hub.c hub/hub_icon.c hub/rows.c hub/panel.c hub/control.c hub/device.c hub/pair.c hub/drivers.c hub/drivers_read.c hub/drivers_ui.c hub/history.c hub/history_ui.c hub/weather.c hub/weather_ui.c hub/link.c hub/link_ui.c hub/zigbee.c
+          sys/recovery.c sys/recovery_ui.c sys/store_api.c sys/fig_err.c core/part.c core/recstore.c core/store.c core/logring.c core/hwinfo.c core/cdinfo.c core/files.c core/radio.c core/things.c core/net_saved.c core/sse.c core/lang.c core/lang_es.c sys/lang_ui.c sys/colour_ui.c \
+          hub/hub.c hub/hub_icon.c hub/rows.c hub/panel.c hub/control.c hub/device.c hub/pair.c hub/drivers.c hub/drivers_read.c hub/drivers_ui.c hub/history.c hub/history_ui.c hub/weather.c hub/weather_ui.c hub/link.c hub/link_ui.c hub/orders.c hub/zigbee.c
 HOST_SRCS = src/host.c src/host_ext.c src/rtos.c src/board_host.c src/png.c src/probe.c src/sim.c src/sys_test.c src/zb_fake.c src/net_host.c \
             src/sem.c src/colour.c src/thread_clock.c src/leds_view.c
 
@@ -229,10 +229,10 @@ endif
 
 # the flash parsers under AddressSanitizer and UndefinedBehaviorSanitizer (src/fuzz.c): the core dump's, the store's open
 FUZZ_N ?= 20000
-$(B)/fuzz: src/fuzz.c $(OS)/core/cdinfo.c $(OS)/core/store.c $(OS)/core/cdinfo.h $(OS)/core/store.h $(OS)/hub/drivers_read.c $(OS)/hub/drivers.h
+$(B)/fuzz: src/fuzz.c $(OS)/core/cdinfo.c $(OS)/core/store.c $(OS)/core/cdinfo.h $(OS)/core/store.h $(OS)/hub/drivers_read.c $(OS)/hub/drivers.h $(OS)/hub/orders.c $(OS)/hub/orders.h $(OS)/core/sse.c $(OS)/core/sse.h $(B)/cJSON.o
 	@mkdir -p $(B)
 	$(CC) -std=gnu11 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined -DHOST=1 $(WIN_CFLAGS) -I$(CURDIR)/stubs \
-	  $(SIZE_FLAGS) -I$(CURDIR)/src -I$(OS)/include -I$(OS)/core -I$(OS) src/fuzz.c $(OS)/core/cdinfo.c $(OS)/core/store.c $(OS)/hub/drivers_read.c -o $@
+	  $(SIZE_FLAGS) -I$(CURDIR)/src -I$(CURDIR)/third_party/cJSON -I$(OS)/include -I$(OS)/core -I$(OS) src/fuzz.c $(OS)/core/cdinfo.c $(OS)/core/store.c $(OS)/hub/drivers_read.c $(OS)/hub/orders.c $(OS)/core/sse.c $(B)/cJSON.o -lm -o $@
 fuzz: $(B)/fuzz
 	$(B)/fuzz $(FUZZ_N)
 

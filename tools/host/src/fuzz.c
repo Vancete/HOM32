@@ -1,7 +1,8 @@
 // `make fuzz` (in make test): the parsers that read flash at boot, fed malformed images under AddressSanitizer and
 // UndefinedBehaviorSanitizer — the core-dump parser (core/cdinfo.c: torn, stale, truncated and hostile dumps, with and
 // without a matching checksum) and the store's open (core/store.c: random sectors with valid headers and records,
-// random cuts) — and the drivers' files (hub/drivers_read.c), which come from anybody. Every read must stay inside the partition, every parse end in bounded steps, and a dump count as this
+// random cuts) — and the drivers' files (hub/drivers_read.c), which come from anybody,
+// and what a server says (core/sse.c) with the web's orders in it (hub/orders.c). Every read must stay inside the partition, every parse end in bounded steps, and a dump count as this
 // firmware's only when it's whole. A failure prints the seed.
 #include <stdint.h>
 #include <stdio.h>
@@ -13,6 +14,8 @@
 #include "fig_err.h"
 #include "fig_things.h"
 #include "hub/drivers.h"
+#include "hub/orders.h"
+#include "sse.h"
 #include "part.h"
 #include "store.h"
 
@@ -302,6 +305,101 @@ static void fuzz_drivers(int runs)
     if (!good) FAIL("drivers: none was right");
 }
 
+// ----- the web's orders, in a server's events -----
+
+const char *fig_err_str(fig_err_t e) { return e ? "error" : "ok"; }
+void host_log(char level, const char *tag, const char *fmt, ...) { (void)level; (void)tag; (void)fmt; }
+
+static struct { char id[24]; int what, n; float v; } told;
+fig_err_t fig_thing_set(const char *id, int what, float v)
+{
+    if (strlen(id) >= sizeof told.id && strncmp(id, "long", 4)) FAIL("orders: an id of %zu bytes", strlen(id));
+    snprintf(told.id, sizeof told.id, "%s", id);
+    told.what = what; told.v = v; told.n++;
+    if (what != FIG_THING_ON && what != FIG_THING_LEVEL && what != FIG_THING_WARMTH && what != FIG_THING_POSITION && what != FIG_THING_TARGET) FAIL("orders: what is %d", what);
+    if (!(v >= 0 && v <= (what == FIG_THING_TARGET ? 30.0f : 1.0f)) || (what == FIG_THING_ON && v != 0 && v != 1)) FAIL("orders: %d to %f", what, (double)v);
+    return FIG_OK;
+}
+static const char KEY[] = "0123456789abcdef0123456789abcdef";
+#define NOW 1798648520LL
+/// The events in n bytes, each handed on as link.c does. How many events; *did: the orders carried out.
+static int hear(sse_t *s, const char *b, int n, int *did)
+{
+    int events = 0;
+    for (int i = 0; i < n; i++) if (sse_byte(s, b[i])) {
+        if (!s->text || strlen(s->event) >= sizeof s->event || (int)strlen(s->text) != s->n || s->n >= SSE_MAX) FAIL("sse: an event of %d bytes", s->n);
+        events++;
+        *did += orders_heard(s->event, s->text, KEY, NOW);
+    }
+    return events;
+}
+static void order_cases(void)
+{
+#define O(more) "\"k\":\"0123456789abcdef0123456789abcdef\",\"at\":1798648519000,\"i\":\"zb:1\"," more
+    static const struct { const char *data; int did; float v; } T[] = {
+        { "{\"path\":\"/3\",\"data\":{" O("\"w\":\"on\",\"v\":1") "}}", 1, 1 }, { "{\"path\":\"/3\",\"data\":{" O("\"w\":\"on\",\"v\":1") "}}", 0, 0 },        // (the same again)
+        { "{\"path\":\"/f\",\"data\":{" O("\"w\":\"lv\",\"v\":62") "}}", 1, 0.62f }, { "{\"path\":\"/f\",\"data\":{" O("\"w\":\"tg\",\"v\":21.5") "}}", 1, 21.5f },
+        { "{\"path\":\"/f\",\"data\":{" O("\"w\":\"tg\",\"v\":4") "}}", 0, 0 }, { "{\"path\":\"/f\",\"data\":{" O("\"w\":\"tg\",\"v\":99") "}}", 0, 0 }, { "{\"path\":\"/f\",\"data\":{" O("\"w\":\"ps\",\"v\":-1") "}}", 0, 0 },
+        { "{\"path\":\"/f\",\"data\":{" O("\"w\":\"lv\",\"v\":1e999") "}}", 0, 0 }, { "{\"path\":\"/f\",\"data\":{" O("\"w\":\"lv\",\"v\":null") "}}", 0, 0 }, { "{\"path\":\"/f\",\"data\":{" O("\"w\":\"level\",\"v\":1") "}}", 0, 0 },
+        { "{\"path\":\"/f/v\",\"data\":{" O("\"w\":\"on\",\"v\":0") "}}", 0, 0 }, { "{\"path\":\"f\",\"data\":{" O("\"w\":\"on\",\"v\":0") "}}", 0, 0 }, { "{\"path\":\"/\",\"data\":null}", 0, 0 }, { "{\"path\":\"/\"}", 0, 0 },
+        { "{\"path\":\"/1\",\"data\":{\"k\":\"0123456789abcdef0123456789abcdeF\",\"at\":1798648519000,\"i\":\"zb:1\",\"w\":\"on\",\"v\":0}}", 0, 0 },
+        { "{\"path\":\"/1\",\"data\":{\"k\":\"\",\"at\":1798648519000,\"i\":\"zb:1\",\"w\":\"on\",\"v\":0}}", 0, 0 },
+        { "{\"path\":\"/1\",\"data\":{\"k\":\"0123456789abcdef0123456789abcdef\",\"at\":1798648480000,\"i\":\"zb:1\",\"w\":\"on\",\"v\":0}}", 0, 0 },
+        { "{\"path\":\"/1\",\"data\":{\"k\":\"0123456789abcdef0123456789abcdef\",\"at\":1798648580000,\"i\":\"zb:1\",\"w\":\"on\",\"v\":0}}", 0, 0 },
+        { "{\"path\":\"/1\",\"data\":{\"k\":\"0123456789abcdef0123456789abcdef\",\"at\":1e30,\"i\":\"zb:1\",\"w\":\"on\",\"v\":0}}", 0, 0 },
+        // two at once, the later first, and one of them in a list
+        { "{\"path\":\"/\",\"data\":{\"1\":{" O("\"w\":\"wm\",\"v\":10") "},\"0\":{\"k\":\"0123456789abcdef0123456789abcdef\",\"at\":1798648518000,\"i\":\"zb:1\",\"w\":\"wm\",\"v\":90}}}", 2, 0.1f },
+        { "{\"path\":\"/\",\"data\":[null,{" O("\"w\":\"ps\",\"v\":50") "},7,[],\"x\"]}", 1, 0.5f },
+        { "[[[[[[[[[[]]]]]]]]]]", 0, 0 }, { "{\"path\":\"/1\",\"data\":[[[[1]]]]}", 0, 0 }, { "", 0, 0 }, { "null", 0, 0 }, { "\"\\", 0, 0 },
+    };
+    orders_forget();
+    for (int i = 0; i < (int)(sizeof T / sizeof T[0]); i++) {
+        const int d = orders_heard("put", T[i].data, KEY, NOW);
+        if (d != T[i].did || (d && !(told.v > T[i].v - 1e-4f && told.v < T[i].v + 1e-4f))) FAIL("orders: case %d: %d done, to %g", i, d, (double)told.v);
+    }
+    orders_forget();
+    if (orders_heard("put", T[0].data, KEY, 0) || orders_heard("keep-alive", T[0].data, KEY, NOW) || orders_heard("put", T[0].data, "", NOW)) FAIL("orders: done with no clock, of another event or with no key");
+    // the reader: a name, data in two lines, what isn't an event, one too long and the one after it
+    sse_t s = { 0 };
+    int did = 0;
+    static const char A[] = "event: put\r\ndata: {\"path\":\ndata:\"/\"}\n\n: a word\nid: 7\n\ndata\n\nevent: a-name-that-is-too-long\ndata: x\n\n";
+    const int cut = (int)(strstr(A, ": a word") - A);
+    if (hear(&s, A, cut, &did) != 1 || strcmp(s.event, "put") || strcmp(s.text, "{\"path\":\n\"/\"}")) FAIL("sse: \"%s\" \"%s\"", s.event, s.text ? s.text : "");
+    if (hear(&s, A + cut, (int)sizeof A - 1 - cut, &did) != 1 || strcmp(s.event, "a-name-that-is-") || strcmp(s.text, "x")) FAIL("sse: \"%s\" \"%s\"", s.event, s.text ? s.text : "");
+    char *const big = malloc(3 * SSE_MAX);
+    int n = snprintf(big, 32, "event: put\ndata: ");
+    memset(big + n, 'a', 2 * SSE_MAX); n += 2 * SSE_MAX;
+    n += snprintf(big + n, 64, "\ndata: b\n\nevent: put\ndata: c\n\n");
+    if (hear(&s, big, n, &did) != 1 || strcmp(s.text, "c")) FAIL("sse: after one too long: \"%s\"", s.text ? s.text : "");
+    free(big);
+    sse_free(&s);
+    if (did) FAIL("sse: %d orders in none", did);
+}
+static void fuzz_orders(int runs)
+{
+    static const char *const W[] = { "event: put\n", "event: patch\n", "data: ", "data:", "\n", "\n\n", "{", "}", "[", "]", ",", ":", "\"", "\"path\":", "\"/\"", "\"/3\"", "\"data\":", "null", "\"i\":\"zb:1\"", "\"w\":\"on\"", "\"w\":\"lv\"", "\"w\":\"tg\"",
+                                     "\"v\":1", "\"v\":-7", "\"v\":\"1\"", "\"v\":1e400", "\"k\":\"0123456789abcdef0123456789abcdef\"", "\"k\":\"x\"", "\"at\":1798648519000", "\"at\":-1", "\\", "\\u0000", "\xC3" };
+    int events = 0, did = 0;
+    sse_t s = { 0 };
+    order_cases();
+    for (int k = 0; k < runs; k++) {
+        char b[6000];
+        int n = 0;
+        if (rnd() % 3) {                                       // (nearly a right one: some fields, in any order, one of them another's)
+            n = snprintf(b, sizeof b, "event: put\ndata: {\"path\":\"%s\",\"data\":%s", rnd() % 2 ? "/" : "/3", rnd() % 2 ? "{\"3\":{" : "{");
+            for (int i = 0; i < 5; i++) n += snprintf(b + n, sizeof b - (size_t)n, "%s%s", i ? "," : "", rnd() % 12 ? ((const char *const[]){ "\"i\":\"zb:1\"", rnd() % 2 ? "\"w\":\"on\"" : "\"w\":\"lv\"", "\"v\":1", W[26], "\"at\":1798648519000" })[i] : W[rnd() % (sizeof W / sizeof W[0])]);
+            n += snprintf(b + n, sizeof b - (size_t)n, "%s\n\n", rnd() % 2 ? "}}}" : "}}");
+            for (int m = rnd() % 8 ? 0 : rnd() % 4; m > 0; m--) b[rnd() % (unsigned)n] = (char)rnd();
+        } else for (int w = rnd() % (rnd() % 16 ? 30 : 600); w > 0 && n < (int)sizeof b - 64; w--) n += snprintf(b + n, sizeof b - (size_t)n, "%s", W[rnd() % (sizeof W / sizeof W[0])]);
+        orders_forget();
+        events += hear(&s, b, n, &did);
+        if (!(rnd() % 64)) sse_free(&s);                       // (the connection ended there)
+    }
+    sse_free(&s);
+    printf("fuzz: %d events, %d orders carried out\n", events, did);
+    if (!events || !did) FAIL("orders: none was right");
+}
+
 int main(int argc, char **argv)
 {
     int n = argc > 1 ? atoi(argv[1]) : 20000;
@@ -309,6 +407,7 @@ int main(int argc, char **argv)
     fuzz_cdinfo(n * 5);
     fuzz_store(n / 10);
     fuzz_drivers(n * 5);
+    fuzz_orders(n * 5);
     printf("fuzz: %s\n", fails ? "FAILED" : "PASS");
     return fails ? 1 : 0;
 }

@@ -7,6 +7,10 @@
 //   the history   after each ten minutes: every value's last 24 hours whole, and the days with a closed hour not sent yet. So
 //                 what a cut or a restart left out goes with the next one, as far back as the hub keeps it
 // The refresh token is on flash, the token it brings (an hour long) in memory. Neither is ever printed.
+//
+// And, only once the user has said so here (link_control_set), it hears what the web asks of the devices: a key made here goes to the
+// panel's owner and to a second database, the Realtime Database, which takes orders from who has it; those come one by one on a
+// connection kept open (fig_events_open), and orders.c carries them out. With it off there is no key, no connection and no ear.
 #include "link.h"
 
 #include <math.h>
@@ -21,10 +25,12 @@
 #include "cJSON.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_random.h"
 #include "fig_http.h"
 #include "fig_store.h"
 #include "history.h"
 #include "hub.h"
+#include "orders.h"
 
 static const char *TAG = "link";
 
@@ -32,6 +38,7 @@ static const char *TAG = "link";
 #define API_KEY "AIzaSyC3sammVN8kTzbz2T5LE5A0vEJt270S1mQ"
 #define DOCS "projects/hom32-bcb54/databases/(default)/documents"
 #define FIRESTORE "https://firestore.googleapis.com/v1/" DOCS
+#define ORDERS "https://hom32-bcb54-default-rtdb.europe-west1.firebasedatabase.app/control/"
 
 #define TIMEOUT_MS 20000
 #define BEAT_S 600                       // something goes at least so often: the page says when it stops
@@ -46,12 +53,18 @@ static const char *TAG = "link";
 #define TOKEN_MAX 1400
 #define RENEW_MAX 600
 static const int RETRY_S[] = { 60, 300, 900, 1800 };
+#define ASKED_S 30                       // after an order the devices go sooner, for so long: whoever gave it is looking
+#define ASKED_DUE_S 1
+#define ASKED_GAP_S 3
+#define HEARD_S 60                       // a connection that lasted so long was a good one: the next is tried at once
+static const int EAR_S[] = { 2, 10, 30, 60, 300 };
 
-static const fig_app_t KEPT = { .id = "link" };          // (keys of its own: panel, uid, renew, hour)
+static const fig_app_t KEPT = { .id = "link" };          // (keys of its own: panel, uid, renew, hour, key)
 
-enum { S_SIGNUP, S_TOKEN, S_JOIN, S_LOOK, S_SEND, S_LEAVE };
+enum { S_SIGNUP, S_TOKEN, S_JOIN, S_LOOK, S_SEND, S_LEAVE, S_KEY };
 // IDLE: a code didn't work, and who asked with it is kept for the next one; LEAVING: the panel is being told
 enum { IDLE, ASKING, ON, LEAVING };
+enum { EAR_SHUT, EAR_OPENING, EAR_OPEN };
 static struct {
     int mode;
     bool late;                           // the password's answer didn't come: it may have worked
@@ -65,13 +78,20 @@ static struct {
     uint32_t seen;                       // fig_things_version() last looked at
     uint32_t events, values;             // what was last sent, and what is on its way
     uint32_t events2, values2;
-    double due, last;                    // when they are to go; when something last arrived
+    double due, last, going;             // when they are to go; when something last arrived; when what is on its way was made
     bool telling;                        // they are in the question on its way
     // the history
     bool round;
     int cursor, to, things;              // which value and which of its parts comes next; after the one on its way
     uint32_t slot;                       // the slot this round is for
     uint32_t sentSlot, sentHour;         // the newest of each that has gone (the hour is kept on flash)
+    // control from the web
+    char key[ORDER_KEY + 1];             // "": off
+    bool keyed;                          // the second database has it
+    uint8_t keyVer, keyTold, keyGoing;   // which of its changes the panel knows; the one on its way there
+    int ear, earFails;
+    double earNext, earSince;            // it isn't opened before; when it was
+    double asked;                        // when the last order came: the devices go sooner for a while
 } *L;
 static const char *why;                  // (English, as TR takes it)
 static bool refused;
@@ -83,6 +103,7 @@ const char *link_panel(void) { return link_state() != LINK_NONE ? L->panel : "";
 const char *link_why(void) { return why ? TR(why) : NULL; }
 long long link_sent(void) { return sentAt; }
 uint32_t link_version(void) { return ver; }
+int link_control(void) { return link_state() != LINK_ON || !L->key[0] ? LINK_CONTROL_OFF : L->ear == EAR_OPEN ? LINK_CONTROL_ON : LINK_CONTROL_WAITING; }
 bool link_refused(void) { return refused; }
 static void because(const char *w) { refused = false; if (why != w) { why = w; ver++; } }
 void link_line(char *out, int n)
@@ -153,6 +174,7 @@ static int coarse(float w)
     const float a = fabsf(fit(w, -99999, 99999)), step = a < 10 ? 2 : a < 100 ? 10 : a < 1000 ? 50 : 200;
     return (int)lroundf(a / step) + (int)step * 1000;
 }
+#define CAN (FIG_THING_ON | FIG_THING_LEVEL | FIG_THING_WARMTH | FIG_THING_POSITION | FIG_THING_TARGET)       // what can be asked of a thing: bits, as they are
 /// What there is to tell: of what happens, and of what is measured.
 static void sums(uint32_t *events, uint32_t *values)
 {
@@ -161,7 +183,9 @@ static void sums(uint32_t *events, uint32_t *values)
         const fig_thing_t *t = fig_things_at(i);
         e = mix_s(mix_s(mix_s(e, t->id), t->name), t->room);
         e = mix(e, (uint32_t)t->has << 16 | (uint32_t)t->kind << 8 | (uint32_t)t->reachable << 2 | (uint32_t)(t->on && t->has & FIG_THING_ON) << 1 | (uint32_t)(t->active && t->has & FIG_THING_ACTIVE));
+        e = mix(e, t->can & CAN);
         if (t->has & FIG_THING_LEVEL) e = mix(e, (uint32_t)whole(t->level * 100, 0, 100));
+        if (t->has & FIG_THING_WARMTH) e = mix(e, (uint32_t)whole(t->warmth * 100, 0, 100));
         if (t->has & FIG_THING_POSITION) e = mix(e, (uint32_t)whole(t->position * 100, 0, 100));
         if (t->has & FIG_THING_TARGET) e = mix(e, (uint32_t)whole(t->target * 10, -500, 1000));
         if (t->has & FIG_THING_TEMPERATURE) v = mix(v, (uint32_t)whole(t->temperature * 10, -990, 2000));
@@ -180,9 +204,11 @@ static void add_things(buf_t *b)
         add(b, "\\\",\\\"n\\\":\\\""); add_name(b, t->name);
         add(b, "\\\",\\\"r\\\":\\\""); add_name(b, t->room);
         add(b, "\\\",\\\"k\\\":\\\"%s\\\",\\\"ok\\\":%d", KIND[t->kind <= FIG_THING_OTHER ? t->kind : FIG_THING_OTHER], t->reachable);
+        if (t->can & CAN) add(b, ",\\\"c\\\":%d", t->can & CAN);
         if (t->has & FIG_THING_ON) add(b, ",\\\"on\\\":%d", t->on);
         if (t->has & FIG_THING_ACTIVE) add(b, ",\\\"act\\\":%d", t->active);
         if (t->has & FIG_THING_LEVEL) add(b, ",\\\"lv\\\":%d", whole(t->level * 100, 0, 100));
+        if (t->has & FIG_THING_WARMTH) add(b, ",\\\"wm\\\":%d", whole(t->warmth * 100, 0, 100));
         if (t->has & FIG_THING_POSITION) add(b, ",\\\"ps\\\":%d", whole(t->position * 100, 0, 100));
         if (t->has & FIG_THING_TARGET) add(b, ",\\\"tg\\\":%.1f", fit(t->target, -50, 100));
         if (t->has & FIG_THING_TEMPERATURE) add(b, ",\\\"t\\\":%.1f", fit(t->temperature, -99, 200));
@@ -307,13 +333,13 @@ static bool ask(int step, const char *url, const char *type, const char *body, i
 {
     char *auth = NULL;
     fig_http_header_t h = { "Authorization", NULL };
-    if (step != S_SIGNUP && step != S_TOKEN) {
+    if (step != S_SIGNUP && step != S_TOKEN && step != S_KEY) {
         const size_t n = strlen(L->token) + 8;
         if (!(auth = heap_caps_malloc(n, MALLOC_CAP_SPIRAM))) return false;
         snprintf(auth, n, "Bearer %s", L->token);
         h.value = auth;
     }
-    const int job = fig_http_request(&(fig_http_request_t){ .method = step == S_LOOK ? "GET" : "POST", .url = url, .headers = auth ? &h : NULL, .nheaders = auth ? 1 : 0,
+    const int job = fig_http_request(&(fig_http_request_t){ .method = step == S_LOOK ? "GET" : step == S_KEY ? "PUT" : "POST", .url = url, .headers = auth ? &h : NULL, .nheaders = auth ? 1 : 0,
                                                              .body = body, .len = len, .content_type = type, .timeout_ms = TIMEOUT_MS }, got, NULL);
     heap_caps_free(auth);
     if (job <= 0) return false;
@@ -359,10 +385,85 @@ static bool ask_leave(void)
 {
     buf_t b = { 0 };
     add(&b, "{\"writes\":[{\"update\":{\"name\":\"" DOCS "/boards/%s\",\"fields\":{\"gone\":{\"booleanValue\":true}}},\"updateMask\":{\"fieldPaths\":[\"gone\"]},"
-            "\"updateTransforms\":[" NOW("seen") "],\"currentDocument\":{\"exists\":true}}]}", L->uid);
+            "\"updateTransforms\":[" NOW("seen") "],\"currentDocument\":{\"exists\":true}},{\"delete\":\"" DOCS "/control/%s\"}]}", L->uid, L->uid);
     const bool ok = !b.bad && ask(S_LEAVE, FIRESTORE ":commit", NULL, b.p, b.n);
     heap_caps_free(b.p);
     return ok;
+}
+/// The second database's address of something of this hub's, with who asks (heap_caps_free; NULL: no memory).
+static char *orders_url(const char *what)
+{
+    const size_t n = sizeof ORDERS + strlen(L->uid) + strlen(what) + strlen(L->token) + 16;
+    char *const u = heap_caps_malloc(n, MALLOC_CAP_SPIRAM);
+    if (u) snprintf(u, n, ORDERS "%s%s.json?auth=%s", L->uid, what, L->token);
+    return u;
+}
+static bool ask_key(void)
+{
+    char *const u = orders_url("/key"), k[ORDER_KEY + 3];
+    const bool ok = u && ask(S_KEY, u, NULL, k, snprintf(k, sizeof k, "\"%s\"", L->key));
+    heap_caps_free(u);
+    return ok;
+}
+static void ignored(const fig_http_result_t *r, void *ctx) { (void)r; (void)ctx; }
+/// No key there either, nor what was asked. Said once: without the ear and with no key of the panel's it opens nothing.
+static void unkey(void)
+{
+    if (L->job && L->step == S_KEY) { fig_http_cancel(L->job); L->job = 0; L->keyed = true; }      // (it may get there yet: this goes after it)
+    char *const u = L->keyed && L->token && fig_now() < L->tokenEnd ? orders_url("") : NULL;
+    if (u) fig_http_request(&(fig_http_request_t){ .method = "DELETE", .url = u, .timeout_ms = TIMEOUT_MS }, ignored, NULL);
+    heap_caps_free(u);
+    L->keyed = false;
+}
+static void ear_shut(void)
+{
+    if (L->ear == EAR_SHUT) return;
+    fig_events_close();
+    L->ear = EAR_SHUT;
+    ver++;
+}
+/// Shut, and when it is tried again.
+static void ear_later(void)
+{
+    const int most = (int)(sizeof EAR_S / sizeof EAR_S[0]) - 1;
+    if (L->ear == EAR_OPEN && fig_now() - L->earSince >= HEARD_S) L->earFails = 0;
+    ear_shut();
+    L->earNext = fig_now() + EAR_S[L->earFails < most ? L->earFails : most];
+    L->earFails++;
+}
+static void heard(const fig_events_t *e, void *ctx)
+{
+    (void)ctx;
+    if (!L || !L->key[0]) return;
+    const double t = fig_now();
+    switch (e->what) {
+    case FIG_EVENTS_OPEN: L->ear = EAR_OPEN; L->earSince = t; ver++; break;
+    case FIG_EVENTS_SAID:
+        if (!strcmp(e->event, "auth_revoked") || !strcmp(e->event, "cancel")) {       // (the token's hour is over: another, and another connection)
+            heap_caps_free(L->token); L->token = NULL;
+            ear_later();
+        } else if (orders_heard(e->event, e->data, L->key, fig__clock_known() ? (long long)time(NULL) : 0)) {
+            L->asked = t;
+            L->due = fmin(L->due, t + ASKED_DUE_S);              // (what came of it, also when that is nothing)
+        }
+        break;
+    case FIG_EVENTS_OVER:
+        if (e->status) ESP_LOGW(TAG, "not heard: HTTP %d", e->status);
+        if (e->status == 401) { heap_caps_free(L->token); L->token = NULL; }
+        ear_later();
+        break;
+    }
+}
+/// The key where the orders are taken first, and then the ear. False: it couldn't now.
+static bool ear_open(void)
+{
+    if (!L->keyed) return ask_key();
+    char *const u = orders_url("/asked");
+    const fig_err_t e = u ? fig_events_open(u, heard, NULL) : FIG_ERR_NO_MEM;
+    heap_caps_free(u);
+    if (!e) { L->ear = EAR_OPENING; ver++; }
+    else L->earNext = fig_now() + (e == FIG_ERR_BUSY ? 1 : 30);  // (the last one is still closing)
+    return true;
 }
 /// What is due, as much of it as one question takes. *none: there was nothing after all.
 static bool ask_send(bool tell, bool *none)
@@ -370,12 +471,17 @@ static bool ask_send(bool tell, bool *none)
     buf_t b = { 0 };
     add(&b, "{\"writes\":[");
     L->telling = tell;
+    L->going = fig_now();
     if (tell) {
         L->seen = fig_things_version();
         sums(&L->events2, &L->values2);
         add(&b, "{\"update\":{\"name\":\"" DOCS "/boards/%s\",\"fields\":{" WHO ",\"things\":{\"stringValue\":\"", L->uid);
         add_things(&b);
         add(&b, "\"}}},\"updateMask\":{\"fieldPaths\":[\"name\",\"fw\",\"things\"]},\"updateTransforms\":[" NOW("seen") "],\"currentDocument\":{\"exists\":true}}");
+        L->keyGoing = L->keyVer;
+        if (L->keyTold == L->keyVer) ;                           // (its owner has the key, or knows there is none)
+        else if (L->key[0]) add(&b, ",{\"update\":{\"name\":\"" DOCS "/control/%s\",\"fields\":{\"panel\":{\"stringValue\":\"%s\"},\"key\":{\"stringValue\":\"%s\"}}}}", L->uid, L->panel, L->key);
+        else add(&b, ",{\"delete\":\"" DOCS "/control/%s\"}", L->uid);
     }
     if (L->round) {
         if (L->things != fig_things_count()) { L->things = fig_things_count(); L->cursor = 0; }       // (another list: from its start)
@@ -398,6 +504,7 @@ static void quit(void)
 {
     if (!L) return;
     if (L->job) fig_http_cancel(L->job);
+    ear_shut();
     heap_caps_free(L->renew); heap_caps_free(L->token); heap_caps_free(L);
     L = NULL;
     ver++;
@@ -406,6 +513,7 @@ static void quit(void)
 static void lost(void)
 {
     ESP_LOGW(TAG, "out of its panel");
+    unkey();
     fig_store_clear(&KEPT);
     quit();
     sentAt = 0;
@@ -530,7 +638,11 @@ static void got(const fig_http_result_t *r, void *ctx)
     case S_SEND:
         if (s == 200) {
             L->fails = 0; L->next = 0; L->last = fig_now();
-            if (L->telling) { L->events = L->events2; L->values = L->values2; L->due = 1e30; L->seen--; }        // (looked at again: it may have changed since)
+            if (L->telling && L->keyTold != L->keyGoing) {
+                L->keyTold = L->keyGoing;
+                if (L->keyTold == L->keyVer && !L->key[0]) fig_store_delete(&KEPT, "key");
+            }
+            if (L->telling) { L->events = L->events2; L->values = L->values2; L->due = L->keyTold != L->keyVer || L->asked >= L->going ? L->last + ASKED_DUE_S : 1e30; L->seen--; }        // (looked at again: it may have changed since)
             if (L->round && (L->cursor = L->to) >= L->things * NWHAT * PARTS) round_over();
             sentAt = fig__clock_known() ? (long long)time(NULL) : 0;
             because(NULL);
@@ -540,7 +652,11 @@ static void got(const fig_http_result_t *r, void *ctx)
         if (s == 403 || s == 404) { if (ask_look()) return; }
         if (s == 400) { ESP_LOGE(TAG, "refused: %.160s", r->body ? r->body : ""); L->round = false; }
         break;
-    case S_LEAVE: quit(); because(NULL); return;
+    case S_LEAVE: unkey(); quit(); because(NULL); return;
+    case S_KEY:                                             // (not the panel's failure: what is sent there goes on)
+        if (s == 200) { L->keyed = true; L->earNext = 0; }
+        else ear_later();
+        return;
     }
     failed(s ? FIG_ERR_NETWORK : r->error);
 }
@@ -553,7 +669,8 @@ static void say(void)
 {
     if (!L) { printf("@OK link: none%s%s\n", why ? ", " : "", why ? why : ""); return; }
     const double t = fig_now();
-    printf("@OK link: %s %s, %s, token %s, sent %d s ago, next in %d s, history %s to slot %u hour %u, %d failed%s%s\n", ((const char *const[]){ "not in", "asking", "to", "leaving" })[L->mode], L->panel,
+    static const char *const EAR[] = { "shut", "opening", "open" };
+    printf("@OK link: %s %s, control %s, %s, token %s, sent %d s ago, next in %d s, history %s to slot %u hour %u, %d failed%s%s\n", ((const char *const[]){ "not in", "asking", "to", "leaving" })[L->mode], L->panel, L->key[0] ? EAR[L->ear] : "off",
            L->job ? "asking" : "waiting", L->token && t < L->tokenEnd ? "good" : "none", L->last > 0 ? (int)(t - L->last) : -1, (int)(fmin(fmax(L->next, fmin(L->due, L->last + BEAT_S)), t + 9999) - t),
            L->round ? "going" : "sent", (unsigned)L->sentSlot, (unsigned)L->sentHour, L->fails, why ? ", " : "", why ? why : "");
 }
@@ -564,7 +681,7 @@ static void look(double t)
     if (L->seen == fig_things_version()) return;
     L->seen = fig_things_version();
     sums(&e, &v);
-    if (e != L->events) L->due = fmin(L->due, fmax(t + EVENT_S, L->last + EVENT_GAP_S));
+    if (e != L->events) L->due = fmin(L->due, L->asked > 0 && t < L->asked + ASKED_S ? fmax(t + ASKED_DUE_S, L->last + ASKED_GAP_S) : fmax(t + EVENT_S, L->last + EVENT_GAP_S));
     else if (v != L->values) L->due = fmin(L->due, fmax(t + VALUE_S, L->last + VALUE_GAP_S));
 }
 double link_frame(void)
@@ -572,10 +689,11 @@ double link_frame(void)
     if (want) { want = false; say(); }
     if (!L || L->mode == IDLE) return 1e30;
     const double t = fig_now();
-    double when = t;
+    double when = t, ear = 1e30;
     if (L->mode == ON) {
         look(t);
         when = fmin(L->due, L->last > 0 ? L->last + BEAT_S : 0);
+        if (L->key[0] && L->ear == EAR_SHUT) ear = L->earNext;
         if (hist_days() && fig__clock_known()) {
             const time_t now = time(NULL);
             const uint32_t slot = (uint32_t)(now / HIST_SLOT_S);
@@ -588,7 +706,7 @@ double link_frame(void)
             }
             when = fmin(when, L->round ? t : t + (turn && !ready ? AGAIN_S : in < SETTLE_S ? SETTLE_S - in : HIST_SLOT_S + SETTLE_S - in));
         }
-        when = fmax(when, L->next);
+        when = fmax(fmin(when, ear), L->next);
     }
     if (L->job || t < when) return L->job ? 1e30 : when;
     if (L->mode == LEAVING && !L->renew) { quit(); return 1e30; }
@@ -603,6 +721,7 @@ double link_frame(void)
     else if (!L->token || t >= L->tokenEnd) ok = ask_token();
     else if (L->mode == ASKING) ok = ask_join();
     else if (L->mode == LEAVING) ok = ask_leave();
+    else if (ear <= t) { if (!ear_open()) L->earNext = t + 30; return t; }
     else {
         ok = ask_send(t >= fmin(L->due, L->last > 0 ? L->last + BEAT_S : 0), &none);
         if (none) { round_over(); return t; }               // (nothing in it was new)
@@ -632,8 +751,23 @@ void link_end(void)
     if (!L) return;
     if (L->job) { fig_http_cancel(L->job); L->job = 0; }
     fig_store_clear(&KEPT);
+    ear_shut();
+    L->key[0] = 0;
     L->mode = LEAVING; L->next = 0;
     why = NULL; sentAt = 0; ver++;
+}
+void link_control_set(bool on)
+{
+    if (link_state() != LINK_ON || on == !!L->key[0]) return;
+    if (on) {
+        for (int i = 0; i < ORDER_KEY; i += 8) snprintf(L->key + i, 9, "%08x", (unsigned)esp_random());      // (another each time: what was asked with the last one is over)
+        L->keyed = false; L->earNext = 0; L->earFails = 0;
+        orders_forget();
+    } else { ear_shut(); unkey(); L->key[0] = 0; }
+    fig_store_put(&KEPT, "key", on ? L->key : "-", on ? ORDER_KEY + 1 : 2);       // ("-": off, and the panel doesn't know yet)
+    L->keyVer++;
+    L->due = fig_now();
+    ver++;
 }
 void link_page_gone(void)
 {
@@ -649,6 +783,8 @@ void link_init(void)
     if (!(L = heap_caps_calloc(1, sizeof *L, MALLOC_CAP_SPIRAM)) || !(L->renew = heap_caps_calloc(1, (size_t)n + 1, MALLOC_CAP_SPIRAM)) ||
         fig_store_get(&KEPT, "renew", L->renew, n, NULL) || fig_store_get(&KEPT, "panel", L->panel, sizeof L->panel, NULL) || fig_store_get(&KEPT, "uid", L->uid, sizeof L->uid, NULL)) { quit(); return; }
     L->panel[LINK_ID] = L->uid[sizeof L->uid - 1] = 0;
+    // (told again at each start: a cut may have come between the two)
+    if (!fig_store_get(&KEPT, "key", L->key, sizeof L->key, &n)) { L->keyVer = 1; if (n != ORDER_KEY + 1 || strspn(L->key, "0123456789abcdef") != ORDER_KEY) L->key[0] = 0; }
     if (!fig_store_get(&KEPT, "hour", k, sizeof k - 1, NULL)) L->sentHour = (uint32_t)strtoul(k, NULL, 10);
     L->mode = ON;
     L->due = 1e30;

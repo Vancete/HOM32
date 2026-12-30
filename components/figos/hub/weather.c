@@ -16,6 +16,7 @@
 #define FRESH_S (3 * 3600)
 #define AGAIN_S 600                      // its page asks again when what is known is older than this
 #define TIMEOUT_MS 15000
+#define URL_MAX 384
 static const int RETRY_S[] = { 60, 300, 900, 1800 };
 
 static struct {
@@ -161,7 +162,7 @@ static void got(const fig_http_result_t *r, void *ctx)
 }
 static void ask(void)
 {
-    char url[FIG_HTTP_URL_MAX];
+    char url[URL_MAX];
     // (two decimals: about a kilometre, as near as a city needs)
     snprintf(url, sizeof url, "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&timezone=auto&forecast_days=%d"
              "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day"
@@ -288,7 +289,7 @@ static void cities(const fig_http_result_t *r, void *ctx)
 }
 bool wx_find(const char *name)
 {
-    char url[FIG_HTTP_URL_MAX];
+    char url[URL_MAX];
     if (!F) F = heap_caps_malloc(sizeof *F, MALLOC_CAP_SPIRAM);
     if (!F) return false;
     if (looking) fig_http_cancel(looking);

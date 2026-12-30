@@ -44,7 +44,7 @@ typedef struct {
 
 typedef void (*fig_http_cb)(const fig_http_result_t *r, void *ctx);
 
-#define FIG_HTTP_URL_MAX 384
+#define FIG_HTTP_URL_MAX 1600            // (one with a signed token in it is about 1000)
 #define FIG_HTTP_HEADERS_MAX 8
 #define FIG_HTTP_HEADER_MAX 1536         // a header's name and value, bytes together (a signed token is about 900)
 #define FIG_HTTP_BODY_MAX (16 * 1024)    // what a request sends
@@ -73,3 +73,32 @@ bool fig_http_pending(int id);
 /// Wi-Fi is connected (net.h's net_up, for apps).
 bool fig_http_online(void);
 
+// ----- a server that speaks when it has something (Server-Sent Events) -----
+//
+// One connection, kept open: what the server says comes to a callback on the frame loop, the screen off too. It holds a TLS
+// session and a task (about 20 KB on the C6), so there is one for the whole system, and only while it is worth it. When it ends,
+// for whatever reason, the callback says so once and nothing more comes: whoever opened it opens another, later each time.
+//
+//   static void heard(const fig_events_t *e, void *ctx)
+//   {
+//       if (e->what == FIG_EVENTS_SAID && !strcmp(e->event, "put")) …     // e->data: freed when the callback returns
+//       else if (e->what == FIG_EVENTS_OVER) again = fig_now() + 10;
+//   }
+//   fig_err_t e = fig_events_open("https://…", heard, NULL);
+typedef enum {
+    FIG_EVENTS_OPEN,                     // the server took it
+    FIG_EVENTS_SAID,                     // .event (its name, "" for none) and .data
+    FIG_EVENTS_OVER,                     // it ended: .status when the server refused it; else .error (FIG_ERR_TIMEOUT: silent for 75 s)
+} fig_events_what_t;
+typedef struct {
+    fig_events_what_t what;
+    const char *event, *data;
+    int status;
+    fig_err_t error;
+} fig_events_t;
+typedef void (*fig_events_cb)(const fig_events_t *e, void *ctx);
+
+/// FIG_ERR_BUSY: there is one, or the last is still closing (five seconds at most). FIG_ERR_NO_MEM: try again later.
+fig_err_t fig_events_open(const char *url, fig_events_cb cb, void *ctx);
+/// Its callback won't be called again.
+void fig_events_close(void);
