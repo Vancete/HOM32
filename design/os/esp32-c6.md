@@ -143,7 +143,7 @@ is, and `FIG_NO_PSRAM` says so where a size depends on it. What was too big was 
 - The themes, the store's work and every page's rows exist while they're used.
 - `heapwho` on the console of a build made with `FIGOS_HEAPWHO=1` lists who holds each block.
 - **The HTTPS client** (`core/http.c`): its task and its slots are given back five seconds after the last answer (12 KB). A
-  request takes some 45 KB while it lasts.
+  request takes some 45 KB while it lasts. The connection kept open for the web's orders (`fig_events_open`) takes 27 KB, only with Web control on.
 
 A screen here asks for what it needs when it opens and frees it when it has left the stack (`hub_rows_sweep`), and sizes a
 buffer by its content.
