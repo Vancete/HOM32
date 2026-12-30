@@ -69,7 +69,7 @@ expect text Connecting
 shot connecting
 http release
 wait 6
-expect text From your account
+expect text Switched there
 expect sent /control/
 expect sent "key":{"stringValue":"
 shot on
@@ -114,13 +114,13 @@ http say put nonsense
 http say keep-alive null
 wait 1
 expect device lamp on 0
-expect text From your account
+expect text Switched there
 # ----- the connection cut: opened again; what it says then of a moment ago is done once, in its order -----
 http cut
 wait 0.5
 expect text Connecting
 wait 3
-expect text From your account
+expect text Switched there
 http say put {"path":"/","data":{"8":{"i":"zb:00158d0001010203","w":"on","v":0,"k":"$KEY","at":$NOW-1},"a":{"i":"zb:00158d0001010203","w":"on","v":1,"k":"$KEY","at":$NOW-3},"b":{"i":"zb:00158d0001020406","w":"on","v":0,"k":"$KEY","at":$NOW-90}}}
 wait 1
 expect device lamp on 0
@@ -135,7 +135,7 @@ http say auth_revoked credential is no longer valid
 wait 0.5
 expect text Connecting
 wait 5
-expect text From your account
+expect text Switched there
 expect sent grant_type=refresh_token
 # refused, and later let
 wait 62
@@ -145,7 +145,7 @@ wait 8
 expect text Connecting
 http reply /asked.json 200 -
 wait 15
-expect text From your account
+expect text Switched there
 # ----- no Wi-Fi, and back: another connection -----
 http offline on
 wait 1
@@ -153,12 +153,38 @@ expect text Connecting
 wait 5
 http offline off
 wait 40
-expect text From your account
+expect text Switched there
 http say put {"path":"/e","data":{"i":"zb:00158d0001010203","w":"on","v":0,"k":"$KEY","at":$NOW}}
 wait 1
 expect device lamp on 0
 http say put {"path":"/f","data":{"i":"zb:00158d0001010203","w":"on","v":1,"k":"$KEY","at":$NOW}}
 wait 1
+expect device lamp on 1
+# ----- shared with one fewer: the page says so with the key itself, and there is another at once -----
+http say put {"path":"/void","data":"00000000000000000000000000000000"}
+wait 0.5
+expect text Switched there
+http say put {"path":"/void","data":"$KEY"}
+wait 0.5
+expect text Connecting
+wait 6
+expect text Switched there
+http say put {"path":"/0","data":{"i":"zb:00158d0001010203","w":"on","v":0,"k":"$OLD","at":$NOW}}
+wait 1
+expect device lamp on 1
+http say put {"path":"/0","data":{"i":"zb:00158d0001010203","w":"on","v":0,"k":"$KEY","at":$NOW}}
+wait 1
+expect device lamp on 0
+# (it wasn't there to hear it: the next time it listens, and what was asked with that key isn't done)
+http say put {"path":"/","data":{"8":{"i":"zb:00158d0001010203","w":"on","v":1,"k":"$KEY","at":$NOW},"void":"$KEY"}}
+wait 0.5
+expect text Connecting
+wait 6
+expect text Switched there
+expect device lamp on 0
+http say put {"path":"/","data":{"8":{"i":"zb:00158d0001010203","w":"on","v":1,"k":"$KEY","at":$NOW},"void":"$OLD"}}
+wait 1
+expect text Switched there
 expect device lamp on 1
 # ----- Firestore says no, as it does when the day's writes are used up: the ear opens all the same -----
 http reply documents:commit 429 -
@@ -167,7 +193,7 @@ wait 65
 expect text The web doesn’t answer
 http cut
 wait 5
-expect text From your account
+expect text Switched there
 http reply documents:commit 200 link/commit.json
 wait 300
 expect text Last sent
@@ -186,7 +212,7 @@ push settings
 wait 1
 touch HOM32.link
 wait 1
-expect text From your account
+expect text Switched there
 # ----- no more: at once, with no question; the key is gone from both -----
 touch Web control
 wait 0.4
@@ -206,7 +232,7 @@ wait 1
 shot es-ask
 tap 330 330
 wait 6
-expect text Desde tu cuenta
+expect text Se maneja allí
 shot es-on
 swipe right
 wait 1

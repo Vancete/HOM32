@@ -85,7 +85,7 @@ static char *read_file(const char *name, int *len)
 // ----- a server that speaks (fig_events_open) -----
 
 static struct { char url[FIG_HTTP_URL_MAX]; fig_events_cb cb; void *ctx; double at; bool open, over; int status; fig_err_t error; } ev;
-static char lastKey[64];
+static char lastKey[64], oldKey[64];      // the hub's key, and the one before
 #define SAY 16
 static char *says[SAY];                  // what it is to say, handed over on the frame loop
 static int nsays, opened;
@@ -110,6 +110,7 @@ static bool say(const char *words)
     o += sprintf(o, "event: %.*s\ndata: ", (int)strcspn(words, " "), words);
     for (const char *w = strchr(words, ' ') + 1; *w;) {
         if (!strncmp(w, "$KEY", 4)) { o += sprintf(o, "%s", lastKey); w += 4; }
+        else if (!strncmp(w, "$OLD", 4)) { o += sprintf(o, "%s", oldKey); w += 4; }
         else if (!strncmp(w, "$NOW", 4)) {
             char *end = (char *)w + 4;
             const long less = *end == '-' ? strtol(end + 1, &end, 10) : 0;
@@ -209,7 +210,10 @@ int fig_http_request(const fig_http_request_t *q, fig_http_cb cb, void *ctx)
         jobs[i].at = host_now() + 0.3;
         requests++;
         keep(q);
-        if (strstr(q->url, "key.json") && q->len > 2 && q->len < (int)sizeof lastKey) snprintf(lastKey, sizeof lastKey, "%.*s", q->len - 2, (const char *)q->body + 1);      // (a JSON text)
+        if (strstr(q->url, "key.json") && q->len > 2 && q->len < (int)sizeof lastKey && strncmp(lastKey, (const char *)q->body + 1, (size_t)q->len - 2)) {      // (a JSON text)
+            memcpy(oldKey, lastKey, sizeof oldKey);
+            snprintf(lastKey, sizeof lastKey, "%.*s", q->len - 2, (const char *)q->body + 1);
+        }
         size_t l = strlen(log_);
         const char *m = strchr(q->url, '?');
         if (l < sizeof log_ - 80) snprintf(log_ + l, sizeof log_ - l, "%s%s %.*s (%d bytes)", l ? ", " : "", q->method ? q->method : "GET",

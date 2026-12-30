@@ -431,6 +431,17 @@ static void ear_later(void)
     L->earNext = fig_now() + EAR_S[L->earFails < most ? L->earFails : most];
     L->earFails++;
 }
+/// A key, another each time: what was asked with the last one is over. It goes to both databases, that of the orders first.
+static void rekey(void)
+{
+    for (int i = 0; i < ORDER_KEY; i += 8) snprintf(L->key + i, 9, "%08x", (unsigned)esp_random());
+    ear_shut();
+    L->keyed = false; L->earNext = 0; L->earFails = 0;
+    orders_forget();
+    fig_store_put(&KEPT, "key", L->key, ORDER_KEY + 1);
+    L->keyVer++;
+    L->due = fig_now();
+}
 static void heard(const fig_events_t *e, void *ctx)
 {
     (void)ctx;
@@ -438,15 +449,20 @@ static void heard(const fig_events_t *e, void *ctx)
     const double t = fig_now();
     switch (e->what) {
     case FIG_EVENTS_OPEN: L->ear = EAR_OPEN; L->earSince = t; ver++; break;
-    case FIG_EVENTS_SAID:
+    case FIG_EVENTS_SAID: {
         if (!strcmp(e->event, "auth_revoked") || !strcmp(e->event, "cancel")) {       // (the token's hour is over: another, and another connection)
             heap_caps_free(L->token); L->token = NULL;
             ear_later();
-        } else if (orders_heard(e->event, e->data, L->key, fig__clock_known() ? (long long)time(NULL) : 0)) {
+            break;
+        }
+        const int did = orders_heard(e->event, e->data, L->key, fig__clock_known() ? (long long)time(NULL) : 0);
+        if (did == ORDERS_VOID) { ESP_LOGI(TAG, "another key: it is shared with fewer"); rekey(); }
+        else if (did) {
             L->asked = t;
             L->due = fmin(L->due, t + ASKED_DUE_S);              // (what came of it, also when that is nothing)
         }
         break;
+    }
     case FIG_EVENTS_OVER:
         if (e->status) ESP_LOGW(TAG, "not heard: HTTP %d", e->status);
         if (e->status == 401) { heap_caps_free(L->token); L->token = NULL; }
@@ -763,14 +779,13 @@ void link_end(void)
 void link_control_set(bool on)
 {
     if (link_state() != LINK_ON || on == !!L->key[0]) return;
-    if (on) {
-        for (int i = 0; i < ORDER_KEY; i += 8) snprintf(L->key + i, 9, "%08x", (unsigned)esp_random());      // (another each time: what was asked with the last one is over)
-        L->keyed = false; L->earNext = 0; L->earFails = 0;
-        orders_forget();
-    } else { ear_shut(); unkey(); L->key[0] = 0; }
-    fig_store_put(&KEPT, "key", on ? L->key : "-", on ? ORDER_KEY + 1 : 2);       // ("-": off, and the panel doesn't know yet)
-    L->keyVer++;
-    L->due = fig_now();
+    if (on) rekey();
+    else {
+        ear_shut(); unkey(); L->key[0] = 0;
+        fig_store_put(&KEPT, "key", "-", 2);                 // ("-": off, and the panel doesn't know yet)
+        L->keyVer++;
+        L->due = fig_now();
+    }
     ver++;
 }
 void link_page_gone(void)

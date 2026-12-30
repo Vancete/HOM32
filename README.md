@@ -24,7 +24,7 @@ HOM32 turns the [Waveshare ESP32-C6-Touch-AMOLED-2.16](https://docs.waveshare.co
 touch screen and a Zigbee radio, into the hub of a home. Lights, plugs, blinds, thermostats and sensors join it directly, and everything is
 done on its screen. When nobody is using it, it is a clock.
 
-**It is an early version** (0.2.0). It runs on the real board, but few kinds of device have been tried with it yet
+**It is an early version** (0.3.0). It runs on the real board, but few kinds of device have been tried with it yet
 ([which ones](#what-works-with-it)).
 
 ## What it does
@@ -78,7 +78,7 @@ been tested with simulated devices alone. If you try another one, tell us how it
 
 [HOM32.link](https://hom32.link) shows the devices and their history on a phone or a computer. Sign in with Google, type the code it gives you
 in the hub's Settings › HOM32.link, and that's all. It can be installed as an app, hold more than one hub, and be shared with other Google accounts. At first it only shows. If you
-turn on **Web control** on that same page of the hub, your account can also switch lights and plugs, move blinds and set a thermostat from it. Whoever you share the hub with still only sees.
+turn on **Web control** on that same page of the hub, your account and those you share the hub with can also switch lights and plugs, move blinds and set a thermostat from it.
 
 Anyone with a HOM32 can use it, for free. It is a small service that the project's author runs on Google's free plan, which all the hubs share: on
 a busy day it may stop until the next one, and then the hub sends what was missing. What you send is kept there, where its author, who

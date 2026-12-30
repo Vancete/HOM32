@@ -204,7 +204,7 @@ contains MATCH gets STATUS and FILE's contents, relative to the scenario's folde
 an empty body; the latest rule for a MATCH wins), `http fail MATCH` (status 0), `http offline on|off` (every request
 gets status 0, and `fig_http_online()` says false), `http hold` / `http release` (answers wait / come), `http clear`.
 A server that keeps speaking (`fig_events_open`) is let in by the rule of its URL, with status 200; then `http say EVENT DATA` is one event of it, and `http cut` ends the
-connection. In DATA, `$NOW` is the time in milliseconds, `$NOW-40` forty seconds before, and `$KEY` the key that the hub put last.
+connection. In DATA, `$NOW` is the time in milliseconds, `$NOW-40` forty seconds before, `$KEY` the key that the hub put last, and `$OLD` the one before.
 With `FIGOS_HTTP_SENT=FILE` each request is added to that file, a line each: its method and URL, a tab, its body.
 An unmatched request gets status 0 and a warning. The run's report lists the requests. With `NET=real` the real client
 (`core/http.c`, esp_http_client over libcurl) is compiled instead. cJSON (`third_party/cJSON`, MIT) is always linked.
@@ -372,7 +372,7 @@ Each file's first lines say what it covers. The hub's own, in `scenarios-480/`:
 | `h16-link` | HOM32.link: a code typed, too short, no Wi-Fi, a wrong one, linked; the devices and the history on their way, no answer, a new token, a power cut, unlinked here, removed on the web; Firebase's answers are in `scenarios-480/link/` |
 | `h17-notices` | what has to be looked at: a battery at 12 %, a new one, a device that left, a leak answered and not; the yellow edge over the clock, over a page and after the screen was off, until the notifications have been seen |
 | `h18-panel` | the devices as cards: none yet, two pages of four, a page a room, a long name, a tap, a hold, the pages under a finger, a low battery, one that doesn't answer, water, a power cut, in Spanish |
-| `h19-control` | control from the web: off at first, asked about, allowed; an order of each kind; late, with another key, out of its limits, of no device; the connection cut, its hour over, refused; with the screen off, after a power cut; no more |
+| `h19-control` | control from the web: off at first, asked about, allowed; an order of each kind; late, with another key, out of its limits, of no device; the connection cut, its hour over, refused, no Wi-Fi; shared with one fewer (another key); with the screen off, after a power cut; no more |
 | `h14-colour` | the one colour of every screen: as it was kept, another picked, the hub's screens and the system's in it, the page in Spanish |
 | `p15-tour`, `p15-memory-card` | the gesture tour on the square glass, with its third button; Settings › Memory card |
 

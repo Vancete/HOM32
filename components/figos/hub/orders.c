@@ -77,6 +77,8 @@ int orders_heard(const char *event, const char *data, const char *key, long long
     cJSON *const j = cJSON_Parse(data);
     const cJSON *const path = cJSON_GetObjectItemCaseSensitive(j, "path"), *const what = cJSON_GetObjectItemCaseSensitive(j, "data");
     if (cJSON_IsString(path) && path->valuestring[0] == '/') {
+        const cJSON *const over = !strcmp(path->valuestring, "/void") ? what : path->valuestring[1] ? NULL : cJSON_GetObjectItemCaseSensitive(what, "void");
+        if (cJSON_IsString(over) && same(over->valuestring, key)) { cJSON_Delete(j); return ORDERS_VOID; }
         // one of them, or all those there are: an object, or a list when their places look like a list's
         if (path->valuestring[1]) { if (!strchr(path->valuestring + 1, '/') && read_one(what, key, now, &o[n])) n++; }
         else {

@@ -40,17 +40,20 @@ million, and only its owner and those a hub is shared with see it: don't publish
 ## Control from the web
 
 Off until the hub's owner turns it on **on the hub's own screen**: Settings › HOM32.link › Web control, after a question. From then on, whoever signs in with the
-panel's Google account switches lights and plugs, sets a light's brightness and white, moves blinds and sets a thermostat, on the page. The accounts the hub is shared
-with see it as before and touch nothing. The page can't turn it on: it says where it is done. Turning on anything but a light is asked about first, for it could be a heater with nobody beside it.
+panel's Google account, or with one the hub is shared with, switches lights and plugs, sets a light's brightness and white, moves blinds and sets a thermostat, on the page.
+The page can't turn it on: it says where it is done. Turning on anything but a light is asked about first, for it could be a heater with nobody beside it.
 
-- **The key.** Turning it on makes a key of 128 bits, another each time. The hub leaves it in two places: `control/{hub}` of Firestore, which only the
-  panel's owner can read, and whose being there is what "on" means for the page; and `control/{hub}/key` of a second database, the
+- **The key.** Turning it on makes a key of 128 bits, another each time. The hub leaves it in two places: `control/{hub}` of Firestore, which the
+  panel's owner can read, and those the hub is shared with while it is, and whose being there is what "on" means for the page; and `control/{hub}/key` of a second database, the
   **Realtime Database**, where nobody can read it. That one takes an order only from somebody signed in with Google who writes the key with it.
 - **An order** is `{ i: the device, w: on, lv, wm, ps or tg, v: how much, k: the key, at: the server's time }`, in one of sixteen places
   (`control/{hub}/asked/{0…f}`) that the page uses in turns: what is there never grows, and the hub deletes nothing.
 - **The hub listens** on one HTTPS connection it keeps open (Server-Sent Events): an order arrives in a few hundredths of a second (to a computer; not measured on the board). It checks the key again, that the device is
   its own and takes that, that the number is within its limits, that the order is not over 30 seconds old by the network's clock and that it hasn't
   done it already, for they come again with each connection. For half a minute after one it sends its devices as soon as they change, a second or three later.
+- **Shared with one fewer**: whoever no longer has the hub may have kept the key. So the page, right after taking them out, writes the key itself in `control/{hub}/asked/void`: from that
+  moment the database takes no order with it, also with the hub off, and nobody can undo that. The hub makes another when it hears, and only those who are left can read it. If the page couldn't
+  write it, it says so: turning Web control off and on again on the hub does the same.
 - **The page** shows it as done at once, and as the hub says from its next list on. With no word in 15 seconds: "The hub didn't answer".
 - **Turned off**, or unlinked: the connection is closed first, on the spot, and then the key is deleted from both, now or when there is Wi-Fi again. With it off the hub has no
   connection open, and what anyone wrote would reach nobody.
@@ -59,7 +62,7 @@ with see it as before and touch nothing. The page can't turn it on: it says wher
 Tried in the simulator and against the real databases, **not on the board yet**: what the connection costs there while it is open (some 20 KB, by the sizes of its parts) and
 how long an order takes are still to be measured.
 
-What this trusts: the Google account (whoever is in it can switch the home), and whoever administers the Firebase project, who could read the key and write an order.
+What this trusts: the Google accounts, the owner's and those it is shared with (whoever is in one can switch the home), and whoever administers the Firebase project, who could read the key and write an order.
 
 ## What is sent, and when
 

@@ -329,7 +329,8 @@ static int hear(sse_t *s, const char *b, int n, int *did)
     for (int i = 0; i < n; i++) if (sse_byte(s, b[i])) {
         if (!s->text || strlen(s->event) >= sizeof s->event || (int)strlen(s->text) != s->n || s->n >= SSE_MAX) FAIL("sse: an event of %d bytes", s->n);
         events++;
-        *did += orders_heard(s->event, s->text, KEY, NOW);
+        const int d = orders_heard(s->event, s->text, KEY, NOW);
+        if (d > 0) *did += d;
     }
     return events;
 }
@@ -350,12 +351,16 @@ static void order_cases(void)
         // two at once, the later first, and one of them in a list
         { "{\"path\":\"/\",\"data\":{\"1\":{" O("\"w\":\"wm\",\"v\":10") "},\"0\":{\"k\":\"0123456789abcdef0123456789abcdef\",\"at\":1798648518000,\"i\":\"zb:1\",\"w\":\"wm\",\"v\":90}}}", 2, 0.1f },
         { "{\"path\":\"/\",\"data\":[null,{" O("\"w\":\"ps\",\"v\":50") "},7,[],\"x\"]}", 1, 0.5f },
+        // the key is over: nothing in it is done, not even an order that is right
+        { "{\"path\":\"/void\",\"data\":\"0123456789abcdef0123456789abcdef\"}", ORDERS_VOID, 0 }, { "{\"path\":\"/void\",\"data\":\"0123456789abcdef0123456789abcdee\"}", 0, 0 }, { "{\"path\":\"/void\",\"data\":{}}", 0, 0 },
+        { "{\"path\":\"/\",\"data\":{\"5\":{" O("\"w\":\"lv\",\"v\":33") "},\"void\":\"0123456789abcdef0123456789abcdef\"}}", ORDERS_VOID, 0 }, { "{\"path\":\"/5\",\"data\":\"0123456789abcdef0123456789abcdef\"}", 0, 0 },
+        { "{\"path\":\"/\",\"data\":{\"5\":{" O("\"w\":\"lv\",\"v\":33") "},\"void\":\"x\"}}", 1, 0.33f },
         { "[[[[[[[[[[]]]]]]]]]]", 0, 0 }, { "{\"path\":\"/1\",\"data\":[[[[1]]]]}", 0, 0 }, { "", 0, 0 }, { "null", 0, 0 }, { "\"\\", 0, 0 },
     };
     orders_forget();
     for (int i = 0; i < (int)(sizeof T / sizeof T[0]); i++) {
         const int d = orders_heard("put", T[i].data, KEY, NOW);
-        if (d != T[i].did || (d && !(told.v > T[i].v - 1e-4f && told.v < T[i].v + 1e-4f))) FAIL("orders: case %d: %d done, to %g", i, d, (double)told.v);
+        if (d != T[i].did || (d > 0 && !(told.v > T[i].v - 1e-4f && told.v < T[i].v + 1e-4f))) FAIL("orders: case %d: %d done, to %g", i, d, (double)told.v);
     }
     orders_forget();
     if (orders_heard("put", T[0].data, KEY, 0) || orders_heard("keep-alive", T[0].data, KEY, NOW) || orders_heard("put", T[0].data, "", NOW)) FAIL("orders: done with no clock, of another event or with no key");
@@ -378,7 +383,8 @@ static void order_cases(void)
 static void fuzz_orders(int runs)
 {
     static const char *const W[] = { "event: put\n", "event: patch\n", "data: ", "data:", "\n", "\n\n", "{", "}", "[", "]", ",", ":", "\"", "\"path\":", "\"/\"", "\"/3\"", "\"data\":", "null", "\"i\":\"zb:1\"", "\"w\":\"on\"", "\"w\":\"lv\"", "\"w\":\"tg\"",
-                                     "\"v\":1", "\"v\":-7", "\"v\":\"1\"", "\"v\":1e400", "\"k\":\"0123456789abcdef0123456789abcdef\"", "\"k\":\"x\"", "\"at\":1798648519000", "\"at\":-1", "\\", "\\u0000", "\xC3" };
+                                     "\"v\":1", "\"v\":-7", "\"v\":\"1\"", "\"v\":1e400", "\"k\":\"0123456789abcdef0123456789abcdef\"", "\"k\":\"x\"", "\"at\":1798648519000", "\"at\":-1", "\\", "\\u0000", "\xC3",
+                                     "\"/void\"", "\"void\":", "\"0123456789abcdef0123456789abcdef\"" };
     int events = 0, did = 0;
     sse_t s = { 0 };
     order_cases();

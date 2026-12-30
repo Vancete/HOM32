@@ -41,7 +41,7 @@ static void build(bool keep)
         hub_row(R, HUB_CARD, -1, -1, l, b);
         if (link_why()) R->r[hub_row(R, HUB_CARD, -1, -1, link_why(), TR("It is asked again by itself."))].b.sub_role = 2;
         const int c = link_control();
-        R->r[hub_row(R, HUB_BUTTON, T_CONTROL, FIG_ICON_LIGHTBULB, TR("Web control"), c == LINK_CONTROL_OFF ? TR("There, only seen") : c == LINK_CONTROL_ON ? TR("From your account") : TR("Connecting"))]
+        R->r[hub_row(R, HUB_BUTTON, T_CONTROL, FIG_ICON_LIGHTBULB, TR("Web control"), c == LINK_CONTROL_OFF ? TR("There, only seen") : c == LINK_CONTROL_ON ? TR("Switched there") : TR("Connecting"))]
             .b.trailing = c == LINK_CONTROL_OFF ? FIG_TRAIL_SWITCH_OFF : FIG_TRAIL_SWITCH_ON;
         hub_row(R, HUB_BUTTON, T_UNLINK, FIG_ICON_LAPTOP_OFF, TR("Unlink"), NULL);
         snprintf(b, sizeof b, TR("See it at %s"), LINK_SITE);
@@ -79,7 +79,7 @@ static void tap(float x, float y)
     else if (k == T_CONTROL) {
         if (link_control() != LINK_CONTROL_OFF) link_control_set(false);
         else fig_alert_open(&(fig_alert_t){ .app = &HUB_APP, .icon = FIG_ICON_LIGHTBULB, .title = TR("Allow web control?"), .on_confirm = control_yes,
-                                            .text = TR("Your Google account will be able to switch the devices. Those you share with will not.") });
+                                            .text = TR("Your Google account and those you share the hub with will be able to switch the devices.") });
     } else fig_alert_open(&(fig_alert_t){ .app = &HUB_APP, .icon = FIG_ICON_LAPTOP_OFF, .title = TR("Unlink the hub?"), .text = TR("The panel keeps what it has and gets nothing more. The devices stay here as they are."), .on_confirm = unlink_yes });
 }
 const fig_screen_t FIG_SCREEN_LINK = { .name = "link", .app = &HUB_APP, .time = true, .enter = enter, .step = step, .draw = draw, .draw_moving = moving, .moving_box = box,
