@@ -2,7 +2,7 @@
 // reads it into PROJECT_VER, with the commit after a +. A release tag must match it.
 #pragma once
 
-#define FIG_OS_VERSION "0.3.1"
+#define FIG_OS_VERSION "0.3.2"
 
 #ifndef HOST
 #include <string.h>
