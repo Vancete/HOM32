@@ -133,7 +133,7 @@ Its answers in a scenario are files (`http reply v1/forecast 200 weather/night.j
 ### The home on the web (`hub/link.h`)
 
 `link.c` sends the devices and what they measured to a page anyone can sign in to with Google ([design/os/link.md](design/os/link.md)). Nothing goes
-before the user has typed the page's code, and nothing is asked of the devices from there before they turn Web control on, on the glass: then the hub keeps one connection open
+before the user has asked for a code on the glass (Link) and somebody has typed it on the page, and nothing is asked of the devices from there before they turn Web control on, on the glass: then the hub keeps one connection open
 (`fig_events_open`), and each order that comes is checked and carried out in `orders.c`. **Another thing to ask for** is a row of its `WHAT[]`, a bit of `CAN` in `link.c`, a line in
 `h19-control.scn`, and `public/orders.js` and `database.rules.json` in the page's project. The page is another project, `hom32-link` (not published yet; beside this folder on its owner's computer), with the database's rules and its own tests.
 **Another value of a device** is a line in `add_things()` and in `sums()` (what is worth sending at once) here, and in `thingsOf()` of its `public/series.js`; another kept over
@@ -161,7 +161,7 @@ A block of the system's pages does the same with `fig__page_sweep` (`sys/fig_dev
   top bar's button is the room, its blind the rooms. "Settings" is a row of the list, "Add device" its EdgeButton.
 - **The Zigbee network's page** is a row in Settings. Wi-Fi is there too: a list of networks and the password typed on
   `sys/keyboard.c`. There is no set-up from a phone.
-- A text the user types: `fig_keyboard_open` (`sys/keyboard.h`), on the glass, also for a device's name; `.code` for a code of capitals and figures.
+- A text the user types: `fig_keyboard_open` (`sys/keyboard.h`), on the glass, also for a device's name.
 
 ## Buttons and gestures
 

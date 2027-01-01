@@ -14,10 +14,9 @@ the page shows; and, only if the hub's owner turns it on on its screen, the page
 
 1. A person signs in to the page with Google. The first time, it makes their **panel**: an identifier of six characters, A to Z and 0 to 9, which
    stays theirs.
-2. "Link a hub" shows it with a **password** of two characters, good for one hub and fifteen minutes. When it runs out, or somebody uses it,
-   the page makes another.
-3. On the hub, Settings › HOM32.link › Link: the eight characters, on a keyboard with only capitals and figures. Five seconds later the devices are on
-   the page.
+2. On the hub, Settings › HOM32.link › Link: it shows a **code** of eight characters, six and two, good for one panel and fifteen minutes.
+3. On the page, "Link a hub": the code is typed there, or pasted. The hub sees it within three seconds (ten, if it has been waiting for over three minutes), and a few more later the
+   devices are on the page. The hub's page needn't be left open: a card says "Hub linked".
 
 A panel has as many hubs as are linked to it: "Add another hub", on a hub's page, or "Link a hub" in the account's menu. Unlinking on the hub leaves on the page what it had sent, and says so; "Remove this hub" on the
 page deletes it all, and the hub finds out the next time it sends and says "It was removed on the web". The owner can let other Google accounts see a hub: the hub
@@ -25,17 +24,21 @@ doesn't know with whom, and can't read it.
 
 ## How the hub signs in
 
-The hub is a user of the Firebase project with no name (an anonymous one, made by its first request). In one commit it writes its uid in the panel's `used`
-and makes its own document with the password in it; the rules let both through or neither, and compare the password there. From then on:
+The hub is a user of the Firebase project with no name (an anonymous one, made by its first request). It makes the code itself, all of it by chance each time, and leaves it
+at `codes/{code}` with its uid. Whoever types it reads from there which hub it is and, in one commit, makes that hub's document in their own panel, empty, and deletes the code; the rules let both
+through or neither, and check that the code is that hub's and under fifteen minutes old. The hub asks for its own document until it is there, and then knows its panel. From then on:
 
 - it writes under `boards/<its uid>`, and nowhere else. It can't read what is in the panel, nor another hub's values: one taken apart gives away its
   own and no more;
 - its refresh token is on its flash; the token it gets with it lasts an hour and is only in memory. Neither is printed, by the log or by the console;
 - the page never sees them, and a person can't write a value, only delete it; what they ask of a device goes elsewhere, below.
 
-**Two characters are 1,296 passwords.** Whoever knew the identifier of a panel and tried them all in those fifteen minutes could put a hub of their
-own in it, with values made up. They would read nothing, and the page shows it as one more hub, which its owner removes. The identifier is one in two thousand
-million, and only its owner and those a hub is shared with see it: don't publish it.
+**The code is the proof of being in front of the hub.** It is one of a million million (32 to the eighth; no I, O, 0 or 1, which look alike), it can only be asked for whole, never
+listed, and only by who is signed in with Google. Whoever read it over somebody's shoulder and typed it first would have that hub in their panel: its page in Settings says which panel it is linked to, and
+"Unlink" takes it out. One that runs out of time is deleted by the hub; if the hub is cut off first, the document stays there and is good for nothing.
+
+Until 1 January 2027 it was the other way round: the page showed the panel's identifier and a password of two characters, typed on the hub. The hubs linked that way go on as they were; their
+document has `pass` where the others have `code`.
 
 ## Control from the web
 
@@ -85,8 +88,9 @@ key, or the city of the weather. Until a hub is linked nothing is sent or asked.
 
 ```
 users/{person}                      id (their panel), since
-panels/{id}                         owner, pass, until, used (the hub that used the password)
-boards/{hub}                        panel, pass, name, title (the person's name for it), fw, since, seen, things, gone (unlinked)
+panels/{id}                         owner
+codes/{code}                        board (the hub that shows it), made; gone once it is typed
+boards/{hub}                        panel, code (the one it came in with), name, title (the person's name for it), fw, since, seen, things, gone (unlinked)
 boards/{hub}/days/{series}          panel, s, last (the newest slot: seconds / 600), v (144 numbers)
 boards/{hub}/days/{thing}.e          panel, s, last (the newest day, from 1 January 1970, by the hub's clock), v (up to 366 counters)
 boards/{hub}/months/{series.YYYYMM} panel, s, m, d { d01 … d31 } (24 × lowest, highest)
@@ -124,6 +128,5 @@ five requests. At rest it takes 2 KB, and while it asks, 62 KB were still free a
 
 The owner had the database there already. Firestore's REST interface needs nothing in the firmware but the HTTPS client it had for the weather: its own
 library would be another 200 KB. It can't say a thing the moment it happens without that library, though, and to ask every few seconds would use up the free plan's reads: hence the
-second database for the orders, which speaks over a plain HTTPS answer that never ends, and only for who wants the control. The free plan has no server code, so the password is
-checked by the rules, and that is why it goes into the hub's own document, which only the hub, that panel's owner and those it is
-shared with can read, once the password is used up.
+second database for the orders, which speaks over a plain HTTPS answer that never ends, and only for who wants the control. The free plan has no server code, so the code is
+checked by the rules, and that is why it goes into the hub's own document: they compare it with the one in `codes/`, which goes in the same commit.

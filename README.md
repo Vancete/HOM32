@@ -77,8 +77,8 @@ been tested with simulated devices alone. If you try another one, tell us how it
 <img src="docs/images/link.png" width="700" alt="HOM32.link in a browser: a made-up home's devices by room, with the last day of their temperatures and power use">
 </p>
 
-[HOM32.link](https://hom32.link) shows the devices and their history on a phone or a computer. Sign in with Google, type the code it gives you
-in the hub's Settings › HOM32.link, and that's all. It can be installed as an app, hold more than one hub, and be shared with other Google accounts. At first it only shows. If you
+[HOM32.link](https://hom32.link) shows the devices and their history on a phone or a computer. Sign in with Google, type there the code that
+the hub shows in Settings › HOM32.link, and that's all. It can be installed as an app, hold more than one hub, and be shared with other Google accounts. At first it only shows. If you
 turn on **Web control** on that same page of the hub, your account and those you share the hub with can also switch lights and plugs, move blinds and set a thermostat from it.
 
 Anyone with a HOM32 can use it, for free. It is a small service that the project's author runs on Google's free plan, which all the hubs share: on

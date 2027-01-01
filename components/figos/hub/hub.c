@@ -295,7 +295,7 @@ static void watch_cells(void)
 
 // ===== the app =====
 
-bool fig__hub_keep_on(void) { return ringing() || (fig_nav_has(&FIG_SCREEN_PAIR) && zb_net()->open_until > 0); }
+bool fig__hub_keep_on(void) { return ringing() || (fig_nav_has(&FIG_SCREEN_PAIR) && zb_net()->open_until > 0) || (fig_nav_has(&FIG_SCREEN_LINK) && link_state() == LINK_WAITING); }
 
 void fig__hub_frame(void)
 {

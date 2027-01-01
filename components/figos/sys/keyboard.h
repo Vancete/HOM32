@@ -11,8 +11,6 @@ typedef struct {
     const char *text;                    // what the field holds at first (NULL: nothing)
     int min, max;                        // how long it may be; under min the button is quiet and `submit` isn't asked
     const char *too_short;               // what the field says then: "Use at least 8" (a literal)
-    bool code;                           // capitals and figures on one page, no spaces: a code from another screen, in two parts
-    int part;                            // … the first one's length
     bool secret;                         // shown as dots, never drawn as text (so in no text cache either), and wiped when it goes
     /// The button: NULL when it took the text (the keyboard goes back by itself), else why not, for the field (a literal).
     const char *(*submit)(const char *text, void *ctx);

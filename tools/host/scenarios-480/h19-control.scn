@@ -23,6 +23,7 @@ console zb
 http reply accounts:signUp 200 link/signup.json
 http reply v1/token 200 link/token.json
 http reply documents:commit 200 link/commit.json
+http reply documents/boards 200 link/there.json
 http reply /key.json 200 link/key.json
 http reply /asked.json 200 -
 home
@@ -32,11 +33,7 @@ wait 1
 touch HOM32.link
 wait 1
 touch Link
-wait 1
-type K7P2QX4M
-wait 0.3
-touch Link
-wait 8
+wait 11
 expect text Linked to K7P2QX
 # ----- off: nothing listens, and what can be asked of each is said -----
 expect text There, only seen

@@ -26,7 +26,7 @@ extern const fig_screen_t FIG_SCREEN_HUB, FIG_SCREEN_PAIR, FIG_SCREEN_ZIGBEE, FI
 
 /// The services phase of every frame, the screen off too (os.c).
 void fig__hub_frame(void);
-/// The screen stays on: devices are being let in.
+/// The screen stays on: devices are being let in, or a code is there to be typed elsewhere.
 bool fig__hub_keep_on(void);
 /// Water or smoke, and nobody has answered yet.
 bool fig__hub_ringing(void);

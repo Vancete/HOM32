@@ -1,31 +1,53 @@
-// HOM32.link's page (link.h): how to link the home to a panel on the web, or to which one it is linked, when something last
-// went there, whether the devices can be switched from there, and Unlink. The code is typed on the keyboard. A row of Settings opens it.
+// HOM32.link's page (link.h): the code to type on the web to link the home to a panel there, or to which one it is linked, when
+// something last went there, whether the devices can be switched from there, and Unlink. A row of Settings opens it.
 #include "hub.h"
 
 #include <stdio.h>
 #include <time.h>
 
 #include "../sys/fig_clock.h"
-#include "../sys/keyboard.h"
 #include "link.h"
 
-#define WAIT_Y 290.0f                    // what turns while the panel is asked, under its words
+#define WAIT_Y 290.0f                    // what turns while a code is asked for, under its words
+#define CODE_H 132
 enum { T_UNLINK = 1, T_CONTROL };
 static hub_rows_t *R;
 static uint32_t ver, lang;
 static int was;                          // link_state() when it was last laid out
 
+/// The code in its two parts, as the page has them.
+static void code_row(const fig_xf_t *f, float a, float w, float h, int tag)
+{
+    (void)tag;
+    static const fig_text_style_t *const ROLES[] = { &FIG_TYPE_DISPLAY_MEDIUM, &FIG_TYPE_DISPLAY_SMALL, &FIG_TYPE_TITLE_LARGE };
+    const fig_theme_t *th = fig_theme();
+    const char *const code = link_code();
+    char one[LINK_ID + 1], all[LINK_CODE + 3];
+    fig_rrect(f, 0, 0, w, h, FIG_RADIUS_M, th->surfaceContainer, a);
+    if (!code[0]) return;                                    // (it is over, and the page is leaving)
+    snprintf(one, sizeof one, "%s", code);
+    snprintf(all, sizeof all, "%s  %s", one, code + LINK_ID);
+    const fig_text_style_t *const st = fig_text_fit(ROLES, 3, all, FIG_ROW_W, h, FIG_PAD_SCREEN, FIG_PAD_SCREEN);
+    const float w1 = fig_text_width(st, one), w2 = fig_text_width(st, code + LINK_ID), x = (w - w1 - FIG_SPACE_L - w2) / 2;
+    fig_text_mid(st, one, f, x + w1 / 2, h / 2, th->onSurface, a);
+    fig_text_mid(st, code + LINK_ID, f, x + w1 + FIG_SPACE_L + w2 / 2, h / 2, th->primary, a);
+}
 static void build(bool keep)
 {
     char b[120];
     if (!hub_rows_grow(&R, 7)) return;
     ver = link_version(); lang = fig_lang_version(); was = link_state();
     hub_rows_begin(R, LINK_NAME);
-    if (was == LINK_ASKING) hub_row(R, HUB_NOTE, -1, -1, NULL, TR("Linking the hub"));
-    else if (was == LINK_NONE) {
-        if (link_why()) R->r[hub_row(R, HUB_CARD, -1, -1, link_why(), link_refused() ? TR("Take a new code from the web and type it.") : TR("Type the code again in a moment."))].b.sub_role = 2;
-        hub_row(R, HUB_NOTE, -1, -1, NULL, TR("The devices and what they measured, on the web too. Sign in at this address: it gives you a code."));
-        hub_row(R, HUB_CARD, -1, -1, LINK_SITE, NULL);
+    if (was == LINK_ASKING) hub_row(R, HUB_NOTE, -1, -1, NULL, TR("Asking for a code"));
+    else if (was == LINK_WAITING) {
+        hub_row_t *const r = &R->r[hub_row(R, HUB_CUSTOM, -1, -1, NULL, NULL)];
+        r->draw = code_row; r->h = CODE_H;
+        snprintf(b, sizeof b, TR("Sign in at %s, tap Link a hub and type this code. It lasts 15 minutes."), LINK_SITE);
+        hub_row(R, HUB_NOTE, -1, -1, NULL, b);
+    } else if (was == LINK_NONE) {
+        if (link_why()) R->r[hub_row(R, HUB_CARD, -1, -1, link_why(), TR("Tap Link to get a code."))].b.sub_role = 2;
+        snprintf(b, sizeof b, TR("The devices and what they measured, also on the web, at %s."), LINK_SITE);
+        hub_row(R, HUB_NOTE, -1, -1, NULL, b);
         fig_list_footer(&R->L, FIG_ICON_DEVICES, TR("Link"), false);
     } else {
         const time_t t = (time_t)link_sent();
@@ -55,7 +77,7 @@ static void step(float dt)
     if (!R || ver != link_version() || lang != fig_lang_version()) {
         const int from = was;
         build(from == link_state());
-        if (from == LINK_ASKING && was == LINK_ON && fig_nav_showing(&FIG_SCREEN_LINK)) fig_confirm_show(true, TR("Hub linked"), &HUB_APP);
+        if (from == LINK_WAITING && was == LINK_ON && fig_nav_showing(&FIG_SCREEN_LINK)) fig_confirm_show(true, TR("Hub linked"), &HUB_APP);
     }
     if (R) fig_list_step(&R->L, dt);
 }
@@ -65,7 +87,6 @@ static bool box(int b[4]) { return was == LINK_ASKING && fig_loading_box(FIG_REF
 static void press(float x, float y, bool d) { if (R) fig_list_press(&R->L, x, y, d); }
 static bool drag(int p, int axis, float dx, float dy, float v) { (void)dx; (void)v; return R && fig_list_drag(&R->L, p, axis, dy); }
 
-static const char *typed(const char *code, void *ctx) { (void)ctx; return link_start(code) ? NULL : TR("Busy, try again"); }
 static void unlink_yes(void *ctx) { (void)ctx; link_end(); fig_confirm_show(true, TR("Unlinked"), &HUB_APP); }
 static void control_yes(void *ctx) { (void)ctx; link_control_set(true); }
 static void tap(float x, float y)
@@ -74,8 +95,7 @@ static void tap(float x, float y)
     if (k != HUB_FOOTER && k < 1) return;
     fig_sfx(FIG_SFX_CLICK);
     if (was != link_state()) return;                         // (it changed since it was drawn)
-    if (k == HUB_FOOTER) fig_keyboard_open(&(fig_keyboard_t){ .title = LINK_NAME, .hint = TR("Code"), .action = TR("Link"), .min = LINK_ID + LINK_PASS, .max = LINK_ID + LINK_PASS,
-                                                              .too_short = TR("It has 8 characters"), .code = true, .part = LINK_ID, .submit = typed });
+    if (k == HUB_FOOTER) link_start();
     else if (k == T_CONTROL) {
         if (link_control() != LINK_CONTROL_OFF) link_control_set(false);
         else fig_alert_open(&(fig_alert_t){ .app = &HUB_APP, .icon = FIG_ICON_LIGHTBULB, .title = TR("Allow web control?"), .on_confirm = control_yes,

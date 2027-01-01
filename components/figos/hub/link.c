@@ -1,6 +1,7 @@
-// See link.h. The hub is a user of the Firebase project, one of its own with no name (Identity Toolkit's sign-up); the panel's
-// password lets it into that panel once, and from then on it writes under boards/<itself> and nowhere else: the project's
-// rules see to that (firestore.rules, in the page's project: design/os/link.md), so a hub taken apart gives away its own values and no more.
+// See link.h. The hub is a user of the Firebase project, one of its own with no name (Identity Toolkit's sign-up). It leaves a code
+// made of chance in codes/, shows it, and looks every few seconds whether somebody has typed it on the page: that makes the hub's document,
+// with the panel it is in. From then on it writes under boards/<itself> and nowhere else: the project's rules see to that
+// (firestore.rules, in the page's project: design/os/link.md), so a hub taken apart gives away its own values and no more.
 //
 // One question at a time, each a TLS session of its own (two seconds, 45 KB while it lasts). What goes:
 //   the devices   when something changed: 3 s after a door, a light, a leak; a measure, once a minute; and every ten minutes
@@ -58,18 +59,25 @@ static const int RETRY_S[] = { 60, 300, 900, 1800 };
 #define ASKED_DUE_S 1
 #define ASKED_GAP_S 3
 #define HEARD_S 60                       // a connection that lasted so long was a good one: the next is tried at once
+#define CODE_S 900                       // a code's time: the rules' too
+#define CODE_TRIES 3                     // (one that is somebody else's: another)
+#define PEEK_S 3                         // has it been typed? … so often at first,
+#define PEEK_LONG_S 10                   // and so after
+#define PEEK_SOON_S 180
+#define CODE_LATE_S 60                   // with no answer to the last look, it is over so long after
 static const int EAR_S[] = { 2, 10, 30, 60, 300 };
 
 static const fig_app_t KEPT = { .id = "link" };          // (keys of its own: panel, uid, renew, hour, key)
 
-enum { S_SIGNUP, S_TOKEN, S_JOIN, S_LOOK, S_SEND, S_LEAVE, S_KEY };
-// IDLE: a code didn't work, and who asked with it is kept for the next one; LEAVING: the panel is being told
-enum { IDLE, ASKING, ON, LEAVING };
+enum { S_SIGNUP, S_TOKEN, S_CODE, S_LOOK, S_SEND, S_LEAVE, S_KEY };
+// IDLE: no code came, or nobody typed it, and who asked is kept for the next one; LEAVING: the panel is being told
+enum { IDLE, ASKING, WAITING, ON, LEAVING };
 enum { EAR_SHUT, EAR_OPENING, EAR_OPEN };
 static struct {
     int mode;
-    bool late;                           // the password's answer didn't come: it may have worked
-    char panel[LINK_ID + 1], pass[LINK_PASS + 1], uid[41];
+    char panel[LINK_ID + 1], code[LINK_CODE + 1], uid[41];
+    double codeEnd;
+    int codes;                           // how many were somebody else's
     char *renew, *token;
     double tokenEnd;
     int job, step;
@@ -95,18 +103,17 @@ static struct {
     double asked;                        // when the last order came: the devices go sooner for a while
 } *L;
 static const char *why;                  // (English, as TR takes it)
-static bool refused;
 static long long sentAt;
 static uint32_t ver = 1;
 
-int link_state(void) { return !L ? LINK_NONE : L->mode == ON ? LINK_ON : L->mode == ASKING ? LINK_ASKING : LINK_NONE; }
-const char *link_panel(void) { return link_state() != LINK_NONE ? L->panel : ""; }
+int link_state(void) { return !L ? LINK_NONE : L->mode == ON ? LINK_ON : L->mode == ASKING ? LINK_ASKING : L->mode == WAITING ? LINK_WAITING : LINK_NONE; }
+const char *link_panel(void) { return link_state() == LINK_ON ? L->panel : ""; }
+const char *link_code(void) { return link_state() == LINK_WAITING ? L->code : ""; }
 const char *link_why(void) { return why ? TR(why) : NULL; }
 long long link_sent(void) { return sentAt; }
 uint32_t link_version(void) { return ver; }
 int link_control(void) { return link_state() != LINK_ON || !L->key[0] ? LINK_CONTROL_OFF : L->ear == EAR_OPEN ? LINK_CONTROL_ON : LINK_CONTROL_WAITING; }
-bool link_refused(void) { return refused; }
-static void because(const char *w) { refused = false; if (why != w) { why = w; ver++; } }
+static void because(const char *w) { if (why != w) { why = w; ver++; } }
 void link_line(char *out, int n)
 {
     if (link_state() != LINK_ON) snprintf(out, (size_t)n, "%s", TR("See the home on the web"));
@@ -347,14 +354,20 @@ static void round_over(void)
 // ----- asked, and answered -----
 
 static void got(const fig_http_result_t *r, void *ctx);
+/// Who asks, for a header (heap_caps_free; NULL: no memory).
+static char *bearer(void)
+{
+    const size_t n = strlen(L->token) + 8;
+    char *const p = heap_caps_malloc(n, MALLOC_CAP_SPIRAM);
+    if (p) snprintf(p, n, "Bearer %s", L->token);
+    return p;
+}
 static bool ask(int step, const char *url, const char *type, const char *body, int len)
 {
     char *auth = NULL;
     fig_http_header_t h = { "Authorization", NULL };
     if (step != S_SIGNUP && step != S_TOKEN && step != S_KEY) {
-        const size_t n = strlen(L->token) + 8;
-        if (!(auth = heap_caps_malloc(n, MALLOC_CAP_SPIRAM))) return false;
-        snprintf(auth, n, "Bearer %s", L->token);
+        if (!(auth = bearer())) return false;
         h.value = auth;
     }
     const int job = fig_http_request(&(fig_http_request_t){ .method = step == S_LOOK ? "GET" : step == S_KEY ? "PUT" : "POST", .url = url, .headers = auth ? &h : NULL, .nheaders = auth ? 1 : 0,
@@ -380,15 +393,15 @@ static bool ask_token(void)
 }
 #define NOW(field) "{\"fieldPath\":\"" field "\",\"setToServerValue\":\"REQUEST_TIME\"}"
 #define WHO "\"name\":{\"stringValue\":\"HOM32\"},\"fw\":{\"stringValue\":\"" FIG_OS_VERSION "\"}"
-/// The password used up and the hub's own document made: both or neither.
-static bool ask_join(void)
+/// A code of this hub's, another each time, left where the page looks for it: nobody's who isn't told it.
+static bool ask_code(void)
 {
+    static const char C[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";       // (no I, O, 0 or 1: the rules say the same. 32 of them, five bits each)
     buf_t b = { 0 };
-    add(&b, "{\"writes\":[{\"update\":{\"name\":\"" DOCS "/panels/%s\",\"fields\":{\"used\":{\"stringValue\":\"%s\"}}},\"updateMask\":{\"fieldPaths\":[\"used\"]},"
-            "\"currentDocument\":{\"exists\":true}},{\"update\":{\"name\":\"" DOCS "/boards/%s\",\"fields\":{\"panel\":{\"stringValue\":\"%s\"},\"pass\":{\"stringValue\":\"%s\"}," WHO
-            ",\"things\":{\"stringValue\":\"[]\"}}},\"updateTransforms\":[" NOW("since") "," NOW("seen") "],\"currentDocument\":{\"exists\":false}}]}",
-        L->panel, L->uid, L->uid, L->panel, L->pass);
-    const bool ok = !b.bad && ask(S_JOIN, FIRESTORE ":commit", NULL, b.p, b.n);
+    for (int i = 0; i < LINK_CODE; i++) L->code[i] = C[esp_random() % 32];
+    add(&b, "{\"writes\":[{\"update\":{\"name\":\"" DOCS "/codes/%s\",\"fields\":{\"board\":{\"stringValue\":\"%s\"}}},\"updateTransforms\":[" NOW("made") "],"
+            "\"currentDocument\":{\"exists\":false}}]}", L->code, L->uid);
+    const bool ok = !b.bad && ask(S_CODE, FIRESTORE ":commit", NULL, b.p, b.n);
     heap_caps_free(b.p);
     return ok;
 }
@@ -424,6 +437,16 @@ static bool ask_key(void)
     return ok;
 }
 static void ignored(const fig_http_result_t *r, void *ctx) { (void)r; (void)ctx; }
+/// A code nobody typed: gone from there, if it can be told now. (Its time is over in any case.)
+static void uncode(void)
+{
+    char url[sizeof FIRESTORE + 8 + LINK_CODE], *const auth = L->token && fig_now() < L->tokenEnd ? bearer() : NULL;
+    const fig_http_header_t h = { "Authorization", auth };
+    snprintf(url, sizeof url, FIRESTORE "/codes/%s", L->code);
+    if (auth) fig_http_request(&(fig_http_request_t){ .method = "DELETE", .url = url, .headers = &h, .nheaders = 1, .timeout_ms = TIMEOUT_MS }, ignored, NULL);
+    heap_caps_free(auth);
+    L->code[0] = 0;
+}
 /// No key there either, nor what was asked. Said once: without the ear and with no key of the panel's it opens nothing.
 static void unkey(void)
 {
@@ -553,11 +576,11 @@ static void lost(void)
     quit();
     sentAt = 0;
     because(TRN("It was removed on the web"));
-    refused = true;
 }
 static void failed(fig_err_t e)
 {
     const int most = (int)(sizeof RETRY_S / sizeof RETRY_S[0]) - 1;
+    if (L->mode == WAITING) { L->next = fig_now() + PEEK_LONG_S; return; }       // (there is time yet)
     because(e == FIG_ERR_OFFLINE ? TRN("No Wi-Fi") : TRN("The web doesn\xE2\x80\x99t answer"));
     if (L->mode == LEAVING) { quit(); why = NULL; return; }        // (goodbye, said to no one: the page notices the silence)
     if (L->mode == ASKING) { L->mode = IDLE; ver++; return; }
@@ -586,6 +609,14 @@ static bool take_token(const cJSON *j, const char *token, const char *renew, con
     L->tokenEnd = fig_now() + (n > 300 && n <= 86400 ? n : 3600) - 120;
     return true;
 }
+/// Nobody typed it.
+static void code_over(void)
+{
+    uncode();
+    L->mode = IDLE; ver++;
+    because(TRN("The code ran out of time"));
+    if (!fig_nav_has(&FIG_SCREEN_LINK)) quit();             // (its page isn't there to do it)
+}
 static void save(void)
 {
     char k[12];
@@ -600,12 +631,15 @@ static void save(void)
 }
 static void joined(void)
 {
-    L->mode = ON; L->pass[0] = 0;
+    L->mode = ON; L->code[0] = 0;
     L->fails = 0; L->next = 0; L->sentHour = L->sentSlot = 0; L->slot = 0; L->due = 0;
     save();
     because(NULL);
     ver++;
+    if (!fig_nav_showing(&FIG_SCREEN_LINK)) fig_notify(&HUB_APP, LINK_NAME, TR("Hub linked"), NULL, NULL);       // (its page says it otherwise)
 }
+/// A panel's name, as the page makes them.
+static bool panel_ok(const char *s) { return strlen(s) == LINK_ID && strspn(s, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") == LINK_ID; }
 static bool id_ok(const cJSON *v)
 {
     if (!cJSON_IsString(v) || !v->valuestring[0] || strlen(v->valuestring) >= sizeof L->uid) return false;
@@ -639,8 +673,9 @@ static void got(const fig_http_result_t *r, void *ctx)
     }
     case S_TOKEN: {
         if (s == 400 && nobody(j)) {
-            if (L->mode != ASKING) { lost(); return; }
-            heap_caps_free(L->renew); L->renew = NULL;      // (someone new, then)
+            if (L->mode == ON || L->mode == LEAVING) { lost(); return; }
+            heap_caps_free(L->renew); L->renew = NULL;      // (someone new, then, and a code of theirs)
+            if (L->mode == WAITING) { L->mode = ASKING; L->code[0] = 0; ver++; }
             return;
         }
         if (s != 200) break;
@@ -650,21 +685,18 @@ static void got(const fig_http_result_t *r, void *ctx)
         if (L->mode == ON && other) fig_store_put(&KEPT, "renew", L->renew, (int)strlen(L->renew) + 1);
         return;
     }
-    case S_JOIN:
-        if (s == 200) { joined(); return; }
-        if (s == 401 || s == 429 || (s && s < 400) || s >= 500) break;
-        L->late = !s;
-        if (!ask_look()) break;                             // (refused: a wrong code, or one that worked and whose answer was lost on its way)
-        return;
+    case S_CODE:
+        if (s == 200) { L->mode = WAITING; L->codeEnd = fig_now() + CODE_S; L->next = fig_now() + PEEK_S; ver++; return; }
+        L->code[0] = 0;
+        if ((s == 403 || s == 409) && ++L->codes < CODE_TRIES) return;      // (there is one like it: another)
+        break;
     case S_LOOK: {
         const cJSON *p = cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(j, "fields"), "panel"), "stringValue");
-        const bool in = s == 200 && cJSON_IsString(p) && !strcmp(p->valuestring, L->panel);
-        if (L->mode == ASKING) {
-            if (in) { joined(); return; }
-            if (s != 404 || L->late) break;
-            failed(FIG_OK);
-            because(TRN("Wrong code, or out of time"));
-            refused = true;
+        if (L->mode == WAITING) {                           // (whatever else it says, or nothing: it is asked again while there is time)
+            const double t = fig_now();
+            if (s == 200 && cJSON_IsString(p) && panel_ok(p->valuestring)) { memcpy(L->panel, p->valuestring, LINK_ID + 1); joined(); return; }
+            if (s == 404 && t >= L->codeEnd) { code_over(); return; }
+            L->next = t + (t < L->codeEnd - CODE_S + PEEK_SOON_S ? PEEK_S : PEEK_LONG_S);
             return;
         }
         if (s == 404) { lost(); return; }
@@ -707,7 +739,7 @@ static void say(void)
     if (!L) { printf("@OK link: none%s%s\n", why ? ", " : "", why ? why : ""); return; }
     const double t = fig_now();
     static const char *const EAR[] = { "shut", "opening", "open" };
-    printf("@OK link: %s %s, control %s, %s, token %s, sent %d s ago, next in %d s, history %s to slot %u hour %u, %d failed%s%s\n", ((const char *const[]){ "not in", "asking", "to", "leaving" })[L->mode], L->panel, L->key[0] ? EAR[L->ear] : "off",
+    printf("@OK link: %s %s, control %s, %s, token %s, sent %d s ago, next in %d s, history %s to slot %u hour %u, %d failed%s%s\n", ((const char *const[]){ "not in", "asking", "showing a code", "to", "leaving" })[L->mode], L->mode == ON ? L->panel : "", L->key[0] ? EAR[L->ear] : "off",
            L->job ? "asking" : "waiting", L->token && t < L->tokenEnd ? "good" : "none", L->last > 0 ? (int)(t - L->last) : -1, (int)(fmin(fmax(L->next, fmin(L->due, L->last + BEAT_S)), t + 9999) - t),
            L->round ? "going" : "sent", (unsigned)L->sentSlot, (unsigned)L->sentHour, L->fails, why ? ", " : "", why ? why : "");
 }
@@ -727,6 +759,10 @@ double link_frame(void)
     if (!L || L->mode == IDLE) return 1e30;
     const double t = fig_now();
     double when = t, ear = 1e30;
+    if (L->mode == WAITING) {
+        if (!L->job && t > L->codeEnd + CODE_LATE_S) { code_over(); return 1e30; }      // (no answer in all that time)
+        when = L->next;
+    }
     if (L->mode == ON) {
         look(t);
         when = fmin(L->due, L->last > 0 ? L->last + BEAT_S : 0);
@@ -751,13 +787,15 @@ double link_frame(void)
     if (fig_nav_moving()) return t;                         // (a transition first)
     if (!fig_http_online()) {
         if (L->mode == ON) { because(TRN("No Wi-Fi")); return t + 30; }
+        if (L->mode == WAITING) return L->next = t + PEEK_LONG_S;              // (it may come back before the code's time is over)
         failed(FIG_ERR_OFFLINE);
         return 1e30;
     }
     bool ok, none = false;
     if (!L->renew) ok = ask_signup();
     else if (!L->token || t >= L->tokenEnd) ok = ask_token();
-    else if (L->mode == ASKING) ok = ask_join();
+    else if (L->mode == ASKING) ok = ask_code();
+    else if (L->mode == WAITING) ok = ask_look();
     else if (L->mode == LEAVING) ok = ask_leave();
     else if (ear <= t) { if (!ear_open()) L->earNext = t + 30; return t; }
     else {
@@ -765,6 +803,7 @@ double link_frame(void)
         if (none) { round_over(); return t; }               // (nothing in it was new)
     }
     if (ok) return 1e30;
+    if (L->mode == WAITING) return L->next = t + PEEK_LONG_S;
     if (L->mode != ON) { failed(FIG_ERR_NO_MEM); return 1e30; }
     L->next = t + 30;                                       // (no memory for it, or others are asking)
     L->earNext = fmax(L->earNext, L->next);
@@ -773,15 +812,13 @@ double link_frame(void)
 
 // ----- the user's -----
 
-bool link_start(const char *code)
+bool link_start(void)
 {
-    if (L && L->mode == ON) return false;
+    if (L && (L->mode == ON || L->mode == WAITING)) return false;
     if (L && L->mode != IDLE) quit();                       // (one that was saying goodbye)
     if (!L) L = heap_caps_calloc(1, sizeof *L, MALLOC_CAP_SPIRAM);
     if (!L) return false;
-    snprintf(L->panel, sizeof L->panel, "%.*s", LINK_ID, code);
-    snprintf(L->pass, sizeof L->pass, "%.*s", LINK_PASS, code + strnlen(code, LINK_ID));
-    L->mode = ASKING; L->due = 1e30; L->next = 0; L->fails = 0;
+    L->mode = ASKING; L->due = 1e30; L->next = 0; L->fails = 0; L->codes = 0;
     why = NULL; sentAt = 0; ver++;
     return true;
 }

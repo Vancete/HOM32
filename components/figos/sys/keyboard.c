@@ -12,17 +12,16 @@
 #include "text_fonts.h"
 #include "widgets.h"
 
-enum { LOWER, UPPER, NUMBERS, LAST_PAGE, PAGES, CODE = PAGES };               // (the last: a password's symbols, a name's accents)
-static const char *const PAGE[PAGES + 1][4] = {
+enum { LOWER, UPPER, NUMBERS, LAST_PAGE, PAGES };               // (the last: a password's symbols, a name's accents)
+static const char *const PAGE[PAGES][3] = {
     { "qwertyuiop", "asdfghjkl", "zxcvbnm" },
     { "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM" },
     { "1234567890", "@#$%&*-_+", "!?.,:/=" },
     { "1234567890", "()[]{}<>\\", ";'\"^~|`" },
-    { "1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM" },        // (a code's: the eraser after the last row)
 };
 static const char *const ACCENTS[3] = { "áéíóúüñç", "àèìòùâêô", "äöåøãõß" };      // (each two bytes, 0xC3 first)
 
-enum { K_NONE = -1, K_PAGE = 40, K_SPACE, K_ERASE };
+enum { K_NONE = -1, K_PAGE = 30, K_SPACE, K_ERASE };
 #if FIG_GLASS_CORNER                     // (as tall as the room over the button's target allows)
 #define ROW_Y 138.0f                     // the first row's middle
 #define ROW_H 66.0f                      // from a row's middle to the next one's
@@ -56,10 +55,6 @@ static void wipe(void)
     K->n = 0; K->open = false;
 }
 
-/// How many rows of characters, how far apart the keys of one are, and the middle of the whole row.
-static int rows(void) { return K->page == CODE ? 4 : 3; }
-static float pitch(int row) { return K->page == CODE ? PITCH[0] : PITCH[row]; }
-static float middle(int row) { return row == 3 ? FIG_REF_C - (SIDE_W + FIG_SPACE_XXS) / 2 : FIG_REF_C; }
 static bool accents(void) { return K->page == LAST_PAGE && !K->k.secret; }
 static const char *row_of(int row) { return accents() ? ACCENTS[row] : PAGE[K->page][row]; }
 static int row_n(int row) { return (int)strlen(row_of(row)) / (accents() ? 2 : 1); }
@@ -79,17 +74,15 @@ static int keys(const fig_xf_t *f, float a, float x, float y)
     const fig_theme_t *th = fig_theme();
     fig_text_style_t big = FIG_TYPE_TITLE_LARGE, small = FIG_TYPE_LABEL_MEDIUM;
     big.font = small.font = TF_MONO;                       // (l, I, 1 and O, 0 told apart)
-    for (int row = 0; row < rows(); row++) {
+    for (int row = 0; row < 3; row++) {
         const int n = row_n(row);
-        float cy = ROW_Y + row * ROW_H, p = pitch(row), x0 = middle(row) - n * p / 2;
+        float cy = ROW_Y + row * ROW_H, p = PITCH[row], x0 = FIG_REF_C - n * p / 2;
         if (!f) {
             if (fabsf(y - cy) > ROW_H / 2) continue;
             int i = (int)floorf((x - x0) / p);
             if (i < 0 && x > x0 - 16) i = 0;               // (the ends reach a little past their keys)
-            if (i >= n && x < x0 + n * p + (row == 3 ? 0 : 16)) i = n - 1;
-            if (i >= 0 && i < n) return row * 10 + i;
-            if (row < 3) return K_NONE;
-            break;
+            if (i >= n && x < x0 + n * p + 16) i = n - 1;
+            return i >= 0 && i < n ? row * 10 + i : K_NONE;
         }
         for (int i = 0; i < n; i++) {
             float cx = x0 + (i + 0.5f) * p, w = p - FIG_SPACE_XXS;
@@ -104,8 +97,8 @@ static int keys(const fig_xf_t *f, float a, float x, float y)
         { K_PAGE, FIG_REF_C - SPACE_W / 2 - FIG_SPACE_XXS - SIDE_W / 2, SIDE_W }, { K_SPACE, FIG_REF_C, SPACE_W },
         { K_ERASE, FIG_REF_C + SPACE_W / 2 + FIG_SPACE_XXS + SIDE_W / 2, SIDE_W } };
     float cy = ROW_Y + 3 * ROW_H;
-    for (int i = K->page == CODE ? 2 : 0; i < 3; i++) {
-        float cx = K->page == CODE ? middle(3) + row_n(3) * pitch(3) / 2 + FIG_SPACE_XXS + SIDE_W / 2 : LAST[i].cx, w = LAST[i].w;
+    for (int i = 0; i < 3; i++) {
+        float cx = LAST[i].cx, w = LAST[i].w;
         if (!f) {
             if (fabsf(y - cy) <= ROW_H / 2 && fabsf(x - cx) <= w / 2 + FIG_SPACE_XXS / 2) return LAST[i].key;
             continue;
@@ -139,8 +132,6 @@ static void draw(const fig_xf_t *f, float a)
         fig_text_mid(&FIG_TYPE_LABEL_SMALL, c, f, x0 + w - 28, cy, th->primary, a);
     } else {                                               // the end of the text, with the cursor after it
         const char *s = K->text;
-        char two[FIG_KEYBOARD_MAX + 2];
-        if (K->k.code && K->n > K->k.part) { snprintf(two, sizeof two, "%.*s %s", K->k.part, s, s + K->k.part); s = two; }      // (as the other screen has it)
         const fig_text_layer_t *l = fig_text_layer(&FIG_TYPE_LABEL_MEDIUM, s, 0, 1, FIG_TEXT_LEFT);
         while (l && l->box_w > w - 56 && s[0]) { do s++; while ((*s & 0xC0) == 0x80); l = fig_text_layer(&FIG_TYPE_LABEL_MEDIUM, s, 0, 1, FIG_TEXT_LEFT); }
         float lw = l ? l->box_w : 0;
@@ -182,12 +173,12 @@ int fig__keyboard_where(const char *s, float *x, float *y)
 {
     if (!K || !fig_keyboard_on()) return -1;
     *y = ROW_Y + 3 * ROW_H; *x = FIG_REF_C;
-    if (*s == ' ' && K->page != CODE) return 1;
-    for (int row = 0; row < rows(); row++)
+    if (*s == ' ') return 1;
+    for (int row = 0; row < 3; row++)
         for (int i = 0; i < row_n(row); i++) {
             char c[3];
             const int n = char_of(row, i, c);
-            if (!strncmp(s, c, (size_t)n)) { *x = middle(row) + (i + 0.5f - row_n(row) / 2.0f) * pitch(row); *y = ROW_Y + row * ROW_H; return n; }
+            if (!strncmp(s, c, (size_t)n)) { *x = FIG_REF_C + (i + 0.5f - row_n(row) / 2.0f) * PITCH[row]; *y = ROW_Y + row * ROW_H; return n; }
         }
     *x = FIG_REF_C - SPACE_W / 2 - FIG_SPACE_XXS - SIDE_W / 2;
     return 0;
@@ -219,7 +210,7 @@ void fig_keyboard_open(const fig_keyboard_t *k)
     snprintf(K->title, sizeof K->title, "%s", k->title ? k->title : "");
     if (k->text) snprintf(K->text, sizeof K->text, "%s", k->text);
     K->n = (int)strlen(K->text);
-    K->page = k->code ? CODE : k->secret || K->n ? LOWER : UPPER;
+    K->page = k->secret || K->n ? LOWER : UPPER;
     K->pressed = K_NONE; K->error = NULL; K->open = true;
     fig_nav_push(&KEYBOARD, FIG_ENTER_RISE);
 }

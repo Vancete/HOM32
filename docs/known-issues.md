@@ -31,7 +31,7 @@ published it: open only releases you built yourself. Linux builds the simulator,
 - **Remotes and wall buttons** join, and what they press does nothing.
 - **Automations, scenes and groups.**
 - **Thread and Matter**, and anything over Wi-Fi but the time, the weather and HOM32.link: Home Assistant, a voice assistant.
-- **Anything commanded from the web**: HOM32.link shows, and only shows. It needs Google's servers; the hub doesn't.
+- **HOM32.link without Google**: it needs its servers; the hub doesn't.
 - **Updates over the air**, of the hub or of its devices. Firmware goes over the USB cable.
 - [design/os/hub.md](../design/os/hub.md) says what each would take.
 

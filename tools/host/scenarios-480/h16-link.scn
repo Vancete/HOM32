@@ -1,5 +1,5 @@
-# HOM32.link (hub/link.h): a panel's code typed, no Wi-Fi, a wrong code, linked; what goes to it and when; a power cut; the panel
-# not answering; unlinked here, and removed there. The Firebase project's answers are in link/.
+# HOM32.link (hub/link.h): a code asked for, with no Wi-Fi and with it; shown, out of time, typed on the web; what goes there and
+# when; a power cut; the panel not answering; unlinked here, and removed there. The Firebase project's answers are in link/.
 # (--profile waveshare-c6-amoled-2.16; 22:57:54 on Saturday 26 December 2026, UTC)
 seed 7
 set tour.done 1
@@ -30,63 +30,80 @@ shot settings-none
 touch HOM32.link
 wait 1
 expect screen link
-expect text hom32.link
+expect text also on the web
 shot not-linked
-touch Link
-wait 1
-expect screen keyboard
-shot keys-empty
-type K7P
-wait 0.3
-touch Link
-wait 0.5
-expect text It has 8 characters
-type 2QX4
-wait 0.3
-type Z
-wait 0.3
-expect text K7P2QX 4Z
-shot keys-typed
 # no Wi-Fi
 http offline on
 touch Link
 wait 1.5
 expect screen link
 expect text No Wi-Fi
-expect text Type the code again
+expect text Tap Link to get a code
 shot offline
 http offline off
-# ----- a wrong code -----
+# ----- a code, which the hub makes: shown until somebody types it on the web -----
 http reply accounts:signUp 200 link/signup.json
-http reply documents:commit 403 link/refused.json
+http reply documents:commit 200 link/commit.json
 http reply documents/boards 404 link/missing.json
-touch Link
-wait 1
-type K7P2QX4Z
-wait 0.3
 http hold
-touch Link
+# (the button: the card over it says its name too)
+tap 233 430
 wait 1.2
-expect text Linking the hub
+expect text Asking for a code
 shot asking
 film asking-ring 6 4
 http release
 wait 2.5
-expect text Wrong code, or out of time
-expect text Take a new code
-shot wrong
-# ----- the right one -----
-http reply documents:commit 200 link/commit.json
-touch Link
+expect text Sign in at hom32.l
+expect sent /documents/codes/
+expect sent "fields":{"board":{"stringValue":"BoardOne0000000000000000001x"}}
+shot code
+# (the screen stays on with it, past its fifteen seconds; the network comes and goes)
+wait 40
+expect screen link
+expect still
+http offline on
+wait 12
+http offline off
+wait 12
+expect text Sign in at hom32.l
+# ----- nobody types it, with the screen turned off meanwhile (and the token, of ten minutes here, is another by then) -----
+http reply v1/token 200 link/token.json
+button bottom double
+wait 450
+expect sent refresh_token=RENEW-one_1
+wait 360
+press top
 wait 1
-type K7P2QX4M
-wait 0.3
+push settings
+wait 1
+touch HOM32.link
+wait 1
+# (the page has gone by then, and the code hasn't)
+expect text Sign in at hom32.l
+wait 50
+expect text The code ran out of time
+expect text Tap Link to get a code
+expect no-text Sign in at
+shot over
+# (read once, it isn't said again)
+swipe right
+wait 1
+touch HOM32.link
+wait 1
+expect no-text The code ran
+# ----- another, typed there while its page isn't here: a card says so -----
 touch Link
-wait 1.2
-expect text Hub linked
-shot linked-note
+wait 3
+expect text Sign in at hom32.l
+swipe right
+wait 1
+expect screen settings
+http reply documents/boards 200 link/there.json
 wait 5
-expect sent "pass":{"stringValue":"4M"}
+shot linked-note
+expect text Hub linked
+wait 6
 expect sent \"k\":\"climate\"
 # (a plug with its counter: the total and today's, made up above; and the counter at each day's end, Saturday's here)
 expect sent \"t\":21.6
@@ -95,12 +112,14 @@ expect sent zb:00158d0001020406.e"},"last":{"integerValue":"20813"
 expect sent /days/zb:
 expect sent /months/zb:
 expect text Linked to K7P2QX
+shot settings-linked
+touch HOM32.link
+wait 1
+expect text Linked to K7P2QX
 expect text Last sent at
 shot linked
 swipe right
 wait 1
-expect text Linked to K7P2QX
-shot settings-linked
 # ----- a value: a minute after the last at the soonest -----
 zb say probe temp 23.1
 wait 75
@@ -119,16 +138,16 @@ wait 70
 expect sent \"t\":24.2
 expect no-text The web doesn
 # ----- the screen off: a new token when the last one is over (its ten minutes; a real one lasts an hour), and the ten minutes
-# that end at 23:10, of every value, once the history has written them -----
+# that end at 23:30, of every value, once the history has written them -----
 http reply v1/token 200 link/token.json
 swipe right
 wait 1
 button bottom double
-wait 580
+wait 900
 expect sent refresh_token=RENEW-one_1
-expect sent zb:00158d0001010203.t"},"last":{"integerValue":"2997210"
-expect sent zb:00158d0001010203.h"},"last":{"integerValue":"2997210"
-expect sent zb:00158d0001020406.w"},"last":{"integerValue":"2997210"
+expect sent zb:00158d0001010203.t"},"last":{"integerValue":"2997212"
+expect sent zb:00158d0001010203.h"},"last":{"integerValue":"2997212"
+expect sent zb:00158d0001020406.w"},"last":{"integerValue":"2997212"
 press top
 wait 1
 push settings
@@ -149,16 +168,20 @@ tap 330 330
 wait 1.5
 expect sent "gone":{"booleanValue":true}
 wait 4
-expect text hom32.link
+expect text also on the web
 expect no-text Linked to
-# ----- linked again, and removed on the web -----
+# ----- linked again, typed with its page here, and removed on the web -----
+http reply documents/boards 404 link/missing.json
 touch Link
-wait 1
-type K7P2QX9A
-wait 0.3
-touch Link
-wait 8
+wait 3
+expect text Sign in at hom32.l
+http reply documents/boards 200 link/there.json
+wait 4
+expect text Hub linked
+shot linked-said
+wait 6
 expect text Linked to K7P2QX
+http reply documents/boards 404 link/missing.json
 http reply documents:commit 403 link/refused.json
 zb say probe temp 19
 wait 90
@@ -175,15 +198,14 @@ wait 1
 touch HOM32.link
 wait 1
 expect no-text Se quit
-expect text hom32.link
-touch Enlazar
-wait 1
-shot es-keys
+expect text en la web
 http reply documents:commit 200 link/commit.json
-type K7P2QX9B
-wait 0.3
 touch Enlazar
-wait 8
+wait 3
+expect text Entra en hom32.l
+shot es-code
+http reply documents/boards 200 link/there.json
+wait 10
 expect text Enlazado con K7P2QX
 shot es-linked
 touch Desenlazar
